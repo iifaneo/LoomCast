@@ -17,7 +17,7 @@
 
 ## v0.4.2 图文指南、内置拟合 Skill 与发厚区间校准（2026-12-30）
 
-- **离线单文件图文教程 (`docs/tutorial.html`)**：整合原 `TUTORIAL.md` 与 `ARTIST_GUIDE.md`，以离线单文件交互网页形式覆盖窗口手势、控制台、分软件导出、头颈 DNA 拟合与 MCP 一句话遥控；同步纳入 Windows 一体包 `docs/tutorial.html` 与源码分发清单。
+- **在线图文教程（`https://iifaneo.github.io/LoomCast/`）**：整合原 `TUTORIAL.md` 与 `ARTIST_GUIDE.md`，以在线交互网页（部署于 `gh-pages` 分支）覆盖窗口手势、控制台、分软件导出、头颈 DNA 拟合与 MCP 一句话遥控；仓库主分支与安装包内仅保留在线链接。
 - **内置头颈拟合 Skill 与 MCP 指南资源扩展**：新增 `.agents/skills/fit-head-neck-dna/` 及包内镜像 `src/loomcast/assets/skills/fit-head-neck-dna/`；MCP Server 升级至 **23 个工具 / 13 个资源 / 4 个 Prompt**，将全部 5 份头颈拟合规范暴露为 `loomcast://guides/*` 资源，并强化 `calibrate_head_neck_workflow` 缺侧视冻结规则。
 - **可视化校准面板增强**：扩展拟合预设（覆盖 `头.眼窝`、`眼.闭合切面角`、`眼.上/下睑随动比`、`眼.睑褶`、`头.半轴[1]`、`颈.半轴[0/2]`、`发.顶量[1]`），并在 Qt 完整编辑器与原生画布交接层补齐 `crown` 发厚区间校验、导入/导出往返与结果摘要显示。
 
@@ -56,7 +56,7 @@ Windows 便携版将频繁使用的镜头、姿态、图层、校准和导出操
    - 新增左侧暗色毛玻璃校准面板（`Ctrl+Shift+C` 或工具栏「校准」按钮），支持直接拖入 PNG/JPG/WebP/BMP 参考图作半透明底图、交互式配准相机、画布点选锚点（`observed` / `register` / `check`）、一键检查/试算/视线反解、内存级候选 DNA 实时叠图预览，以及通过 `dna_copy` + `dna_patch` 乐观锁安全写入工作区副本。
 5. **分发升级与开源发布准备（PRD §8.2）**
    - 版本升至 `0.3.0`，完善 `pyproject.toml`（MIT 元数据、`classifiers`、`keywords`、`urls`、`uvx` 入口保持无头零 Qt）。
-   - 新增 [LICENSE](../LICENSE)、[DNA_LICENSE.md](DNA_LICENSE.md)、`ARTIST_GUIDE.md`（后整合至 [tutorial.html](tutorial.html)）、中英双语 [README.md](../README.md) / [README.en.md](../README.en.md) 以及公开原创合成校准案例 [examples/synthetic_character_calibration/](examples/synthetic_character_calibration/README.md)（**星岚 / StarMist**，零私有数据）。
+   - 新增 [LICENSE](../LICENSE)、[DNA_LICENSE.md](DNA_LICENSE.md)、`ARTIST_GUIDE.md`（后整合至[在线图文教程](https://iifaneo.github.io/LoomCast/)）、中英双语 [README.md](../README.md) / [README.en.md](../README.en.md) 以及公开原创合成校准案例 [examples/synthetic_character_calibration/](examples/synthetic_character_calibration/README.md)（**星岚 / StarMist**，零私有数据）。
    - 重建 `v0.3` Windows 绿色便携包：`D:\LoomCast\dist\LoomCast`（**143.3 MB**，零 `Qt6WebEngine*` DLL，`LoomCast.exe --smoke-test-exit` 退出码 `0`）。
 
 ### 踩坑与修复记录

@@ -1,6 +1,8 @@
 # LoomCast
 
-[中文文档](README.md) · [Illustrated Guide (ZH)](docs/tutorial.html) · [DNA License (ZH)](docs/DNA_LICENSE.md) · [MIT License](LICENSE)
+[中文文档](README.md) · [Online Illustrated Guide (ZH)](https://iifaneo.github.io/LoomCast/) · [DNA License (ZH)](docs/DNA_LICENSE.md) · [MIT License](LICENSE)
+
+> **Online Illustrated Guide (ZH)**: https://iifaneo.github.io/LoomCast/
 
 LoomCast is a cross-software 3D character construction guide engine, multi-layer vector/PSD exporter, PureRef-style floating reference stage, **AI-assisted multi-view DNA fitting engine**, and live-linked MCP server.
 

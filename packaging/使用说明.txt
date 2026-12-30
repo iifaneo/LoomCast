@@ -11,7 +11,7 @@ LoomCast 0.4.2 · Windows x64 全功能一体包使用说明
 全部留在 LoomCast.exe 同目录。升级前请先关闭旧版。
 可用 PowerShell 执行 Get-FileHash .\LoomCast-0.4.2-win-x64.zip -Algorithm SHA256
 核对压缩包旁的 .sha256 文件。该版本未做代码签名，请从可信来源取得。
-完整图文教程请直接双击打开 docs\tutorial.html；执行 loomcast-cli doctor 可自检环境
+完整在线图文教程请访问 https://iifaneo.github.io/LoomCast/ ；执行 loomcast-cli doctor 可自检环境
 并直接打印标准 mcpServers JSON 配置。
 个人 DNA 副本、预设、窗口位置记忆与导出的辅助线默认统一保存在应用目录外的：
   %LOCALAPPDATA%\LoomCast\workspace\

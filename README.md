@@ -1,6 +1,8 @@
 # LoomCast
 
-[English](README.en.md) · [图文教程](docs/tutorial.html) · [DNA 授权说明](docs/DNA_LICENSE.md) · [MIT License](LICENSE)
+[English](README.en.md) · [在线图文教程](https://iifaneo.github.io/LoomCast/) · [DNA 授权说明](docs/DNA_LICENSE.md) · [MIT License](LICENSE)
+
+> **在线图文教学**：https://iifaneo.github.io/LoomCast/
 
 LoomCast 是一个跨主流绘画软件的三维人物辅助线引擎、分图层矢量/PSD 导出器、PureRef 形态独立悬浮窗、**AI 辅助多视角 DNA 拟合引擎**与双向联动 MCP Server。
 
@@ -65,7 +67,7 @@ $env:QT_QPA_PLATFORM="offscreen"
 可选环境变量：`LOOMCAST_WORKSPACE`（覆盖默认工作区）、`LOOMCAST_DESKTOP_EXE`（显式指定 `LoomCast.exe` 绝对路径）、`LOOMCAST_PURE_PYTHON=1`（源码安装跳过 C++ 扩展编译）、`LOOMCAST_REQUIRE_NATIVE=1`（强制校验加速模块可用）。
 
 详细文档：
-- 图文教程网页（下载或克隆后双击打开，从用户视角讲解全部功能入口）：[docs/tutorial.html](docs/tutorial.html)
+- 在线图文教程（从用户视角讲解全部功能入口）：https://iifaneo.github.io/LoomCast/
 - 产品需求与设计：[docs/PRD.md](docs/PRD.md)
 - DNA 模板与衍生数据授权：[docs/DNA_LICENSE.md](docs/DNA_LICENSE.md)
 - 性能与内存实测：[docs/PERFORMANCE.md](docs/PERFORMANCE.md)

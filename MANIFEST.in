@@ -1,6 +1,5 @@
 include README.md README.en.md LICENSE install.ps1 install.sh
 include docs/*.md
-include docs/*.html
 recursive-include native *.pyx *.pxi *.hpp *.cpp *.h *.c *.manifest
 recursive-include packaging *.py *.spec *.ps1 *.txt
 include benchmarks/*.py benchmarks/*.cpp
