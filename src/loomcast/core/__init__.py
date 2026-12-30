@@ -1,0 +1,65 @@
+"""Pure Python 3D character construction geometry kernel (zero Krita/Qt dependencies)."""
+
+from .dna import (
+    ANGULAR_FIELDS,
+    FIELDS,
+    FORMAT,
+    LEGACY_EYES,
+    NODE_NAMES,
+    OPTIONAL_NODES,
+    Nodes,
+    builtin_catalog,
+    import_nodes,
+    load_builtin_dna,
+    load_dna_file,
+    validate_dna,
+)
+from .guide_styles import (
+    DIM_OCCLUDED_FACTOR,
+    EYE_PENS,
+    GUIDE_LAYERS,
+    GUIDE_PENS,
+    OCCLUSION_MODES,
+    VIEW_PROFILES,
+    GuideStyles,
+    load_guide_styles,
+    resolve_display_filters,
+)
+from .projection import Projector, compile_projection
+from .scene import FRAMES, camera_settings, make_scene, natural_pose
+from .space import ANGLES, Camera, focal_mm_to_fov, fov_to_focal_mm, preset
+
+__all__ = [
+    "ANGLES",
+    "ANGULAR_FIELDS",
+    "DIM_OCCLUDED_FACTOR",
+    "EYE_PENS",
+    "FIELDS",
+    "FORMAT",
+    "FRAMES",
+    "GUIDE_LAYERS",
+    "GUIDE_PENS",
+    "GuideStyles",
+    "LEGACY_EYES",
+    "NODE_NAMES",
+    "Nodes",
+    "OCCLUSION_MODES",
+    "OPTIONAL_NODES",
+    "Projector",
+    "VIEW_PROFILES",
+    "Camera",
+    "builtin_catalog",
+    "camera_settings",
+    "compile_projection",
+    "focal_mm_to_fov",
+    "fov_to_focal_mm",
+    "import_nodes",
+    "load_builtin_dna",
+    "load_dna_file",
+    "load_guide_styles",
+    "make_scene",
+    "natural_pose",
+    "preset",
+    "resolve_display_filters",
+    "validate_dna",
+]

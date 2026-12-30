@@ -1,0 +1,1131 @@
+{
+  "environment": {
+    "date_utc": "2026-12-30",
+    "os": "Windows 11 x64 10.0.26300",
+    "cpu": "Intel Core i5-1340P",
+    "logical_processors": 16,
+    "dpi": 144,
+    "python": "3.14.6",
+    "pillow": "13.0.0",
+    "numpy": "2.6.0",
+    "pyside6": "6.12.1",
+    "msvc": "14.37.32822",
+    "sdk": "10.0.22621.0",
+    "memory_unit": "MiB",
+    "time_unit": "ms",
+    "sha256": {
+      "reference_exe": "b4231f66e968532996a9c68eb26c87ed6b551a1fcaece82c1ef59bcc6869e707",
+      "current_exe": "96fcad3183991f7a4a992b2dc4dae115b0427f271edf0a5f5224dfcdaa51cdaf",
+      "editor": "15fc15466f330aff0eba7554bed8c1daf8ce97d047957dd5a8caeb6ff38e36e5",
+      "serial_canvas_for_pixel_check": "f7f71c424d7bf9dd38148781137c59c2d3fba23736d12b45a699db8e4b08628d",
+      "_native.cp314-win_amd64.pyd": "a28a67fe535cec62921de1a2cb2bedaa5e2fb1b3059d72173de71f0acce34db6",
+      "_preview.cp314-win_amd64.pyd": "5039b08481bcf2bdca07fd42007f806053753d197f7ec545dc3de4accebe8609"
+    },
+    "sources": {
+      "reference": {
+        "files": 56,
+        "manifest_sha256": "5ece1151edd6b2a6596e5dcb16bbf09cb804c522ee192d795ec9c99a1bb1e233"
+      },
+      "current": {
+        "files": 69,
+        "manifest_sha256": "7b6a0f1fd9694d04ea378a0c8d9b9c0c77bf9bf93df288b690b92c5bcd8dd3e0"
+      }
+    },
+    "sources_rule": "SHA-256 of sorted UTF-8 lines: hex digest, two spaces, POSIX path relative to src/loomcast, LF. Only .py and .json files."
+  },
+  "timing": {
+    "reference": {
+      "version": "0.3.0",
+      "os": "Windows-11-10.0.26300-SP0",
+      "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+      "python": "3.14.6",
+      "numpy": "2.6.0",
+      "pillow": "13.0.0",
+      "script_sha256": "0e1fb4fd8f1b12cbee58c6f023a751592b0453fa15f65b01905f0ac678a27821",
+      "results": {
+        "orbit": {
+          "median_ms": 8.2116,
+          "samples_ms": [
+            12.4886,
+            15.1696,
+            12.9995,
+            14.2778,
+            15.047,
+            13.0577,
+            5.8017,
+            5.7267,
+            6.3028,
+            5.7173,
+            6.8392,
+            5.6576,
+            5.6272,
+            6.5859,
+            7.4919,
+            11.862,
+            10.4886,
+            13.1834,
+            9.2615,
+            8.5922,
+            5.9343,
+            8.0929,
+            12.5952,
+            11.5524,
+            8.2116,
+            8.6733,
+            6.2189,
+            5.9643,
+            5.7584,
+            10.6088,
+            7.473
+          ]
+        },
+        "settle": {
+          "median_ms": 122.2386,
+          "samples_ms": [
+            140.5143,
+            133.2487,
+            83.6174,
+            106.2855,
+            122.2386
+          ]
+        },
+        "portrait": {
+          "median_ms": 133.8666,
+          "samples_ms": [
+            143.8283,
+            145.3526,
+            127.0294,
+            116.906,
+            133.8666
+          ]
+        },
+        "body": {
+          "median_ms": 315.0466,
+          "samples_ms": [
+            253.4344,
+            315.0466,
+            320.4218,
+            256.8394,
+            387.0907
+          ]
+        },
+        "occlusion": {
+          "median_ms": 178.0831,
+          "samples_ms": [
+            186.6905,
+            173.4516,
+            205.1008,
+            177.2396,
+            178.0831
+          ]
+        },
+        "svg": {
+          "median_ms": 4.4422,
+          "samples_ms": [
+            4.7045,
+            4.286,
+            4.4422,
+            5.0347,
+            4.247
+          ]
+        },
+        "split_svg": {
+          "median_ms": 6.2644,
+          "samples_ms": [
+            5.6722,
+            8.6476,
+            8.4436,
+            6.2644,
+            5.4381
+          ]
+        },
+        "psd": {
+          "median_ms": 234.7233,
+          "samples_ms": [
+            234.7233,
+            261.0759,
+            311.3842,
+            194.7672,
+            230.3798
+          ]
+        },
+        "render_rgba": {
+          "median_ms": 175.6065,
+          "samples_ms": [
+            197.5409,
+            200.0669,
+            175.6065,
+            146.2882,
+            169.008
+          ]
+        },
+        "png": {
+          "median_ms": 225.3354,
+          "samples_ms": [
+            266.2815,
+            206.9134,
+            225.3354,
+            218.2872,
+            262.3921
+          ]
+        },
+        "all_formats": {
+          "median_ms": 738.8027,
+          "samples_ms": [
+            753.0922,
+            684.6599,
+            738.8027,
+            762.8026,
+            726.7874
+          ]
+        },
+        "fit_jaw_nose": {
+          "median_ms": 7176.6766,
+          "samples_ms": [
+            7322.1107,
+            6623.8784,
+            7125.4901,
+            7333.7948,
+            7176.6766
+          ]
+        },
+        "starmist": {
+          "median_ms": 59952.3432,
+          "samples_ms": [
+            59952.3432,
+            64019.1298,
+            56404.9622,
+            61536.8054,
+            57641.6426
+          ]
+        }
+      }
+    },
+    "current": {
+      "version": "0.4.0",
+      "os": "Windows-11-10.0.26300-SP0",
+      "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+      "python": "3.14.6",
+      "numpy": "2.6.0",
+      "pillow": "13.0.0",
+      "script_sha256": "0e1fb4fd8f1b12cbee58c6f023a751592b0453fa15f65b01905f0ac678a27821",
+      "results": {
+        "orbit": {
+          "median_ms": 0.8831,
+          "samples_ms": [
+            0.9629,
+            0.7336,
+            0.8831,
+            0.9228,
+            0.9043,
+            0.8941,
+            0.8986,
+            0.8549,
+            0.8746,
+            0.9735,
+            0.8673,
+            0.8647,
+            0.8529,
+            1.2197,
+            0.9819,
+            0.7757,
+            0.4868,
+            0.4275,
+            0.9337,
+            0.9544,
+            1.0259,
+            1.0851,
+            0.9326,
+            0.8675,
+            0.8705,
+            0.8724,
+            0.9933,
+            0.8654,
+            0.8005,
+            0.7224,
+            0.8885
+          ]
+        },
+        "settle": {
+          "median_ms": 9.6492,
+          "samples_ms": [
+            9.6492,
+            9.6297,
+            8.2493,
+            9.9547,
+            10.1893
+          ]
+        },
+        "portrait": {
+          "median_ms": 32.9829,
+          "samples_ms": [
+            28.1911,
+            32.9829,
+            33.3946,
+            34.0799,
+            27.0785
+          ]
+        },
+        "body": {
+          "median_ms": 46.2103,
+          "samples_ms": [
+            51.9246,
+            46.2103,
+            43.9857,
+            33.176,
+            53.3991
+          ]
+        },
+        "occlusion": {
+          "median_ms": 17.471,
+          "samples_ms": [
+            20.6467,
+            28.0943,
+            17.3049,
+            17.471,
+            16.4737
+          ]
+        },
+        "svg": {
+          "median_ms": 1.8333,
+          "samples_ms": [
+            1.5404,
+            2.5285,
+            1.8333,
+            1.3526,
+            1.8346
+          ]
+        },
+        "split_svg": {
+          "median_ms": 6.251,
+          "samples_ms": [
+            7.8391,
+            6.256,
+            2.7968,
+            5.8763,
+            6.251
+          ]
+        },
+        "psd": {
+          "median_ms": 39.3437,
+          "samples_ms": [
+            46.4307,
+            35.9347,
+            40.686,
+            39.3437,
+            35.4694
+          ]
+        },
+        "render_rgba": {
+          "median_ms": 27.1278,
+          "samples_ms": [
+            27.1278,
+            24.4439,
+            30.6291,
+            26.9917,
+            33.4718
+          ]
+        },
+        "png": {
+          "median_ms": 29.4073,
+          "samples_ms": [
+            31.1138,
+            31.4363,
+            22.6665,
+            29.4073,
+            23.6051
+          ]
+        },
+        "all_formats": {
+          "median_ms": 249.8103,
+          "samples_ms": [
+            247.5182,
+            249.8103,
+            275.9014,
+            250.1787,
+            247.2954
+          ]
+        },
+        "fit_jaw_nose": {
+          "median_ms": 437.6292,
+          "samples_ms": [
+            408.9115,
+            362.6645,
+            437.6292,
+            479.1569,
+            494.9055
+          ]
+        },
+        "starmist": {
+          "median_ms": 5779.1176,
+          "samples_ms": [
+            4841.8732,
+            11331.7408,
+            6453.8157,
+            5705.6189,
+            5779.1176
+          ]
+        }
+      }
+    }
+  },
+  "memory": {
+    "reference": {
+      "version": "0.3.0",
+      "python": "3.14.6",
+      "os": "Windows-11-10.0.26300-SP0",
+      "script_sha256": "1255ca436e29a54d39810cd9463fab524bee66e817250ad61e3d1d937fcefc27",
+      "results": {
+        "window": {
+          "seconds": 7.441578599973582,
+          "mib": {
+            "idle": {
+              "rss": 91.043,
+              "peak": 91.043,
+              "private": 92.617,
+              "peak_commit": 92.617
+            },
+            "frame_50": {
+              "rss": 92.742,
+              "peak": 92.742,
+              "private": 94.766,
+              "peak_commit": 94.766
+            },
+            "frame_150": {
+              "rss": 92.875,
+              "peak": 92.875,
+              "private": 94.867,
+              "peak_commit": 94.867
+            },
+            "frame_300": {
+              "rss": 92.918,
+              "peak": 92.918,
+              "private": 94.934,
+              "peak_commit": 94.934
+            },
+            "end": {
+              "rss": 92.918,
+              "peak": 92.918,
+              "private": 94.934,
+              "peak_commit": 94.934
+            }
+          },
+          "peak_growth_mib": 1.875
+        },
+        "references": {
+          "seconds": 3.997021000017412,
+          "mib": {
+            "idle": {
+              "rss": 91.617,
+              "peak": 91.617,
+              "private": 93.078,
+              "peak_commit": 93.078
+            },
+            "image_1": {
+              "rss": 158.93,
+              "peak": 349.48,
+              "private": 161.465,
+              "peak_commit": 351.156
+            },
+            "image_8": {
+              "rss": 606.863,
+              "peak": 799.418,
+              "private": 609.434,
+              "peak_commit": 802.008
+            },
+            "image_16": {
+              "rss": 1118.898,
+              "peak": 1311.645,
+              "private": 1122.473,
+              "peak_commit": 1315.195
+            },
+            "end": {
+              "rss": 1118.945,
+              "peak": 1311.645,
+              "private": 1122.75,
+              "peak_commit": 1315.195
+            }
+          },
+          "peak_growth_mib": 1220.028
+        },
+        "fit": {
+          "seconds": 7.832290999998804,
+          "mib": {
+            "idle": {
+              "rss": 41.781,
+              "peak": 41.781,
+              "private": 29.977,
+              "peak_commit": 29.977
+            },
+            "end": {
+              "rss": 53.605,
+              "peak": 62.137,
+              "private": 73.727,
+              "peak_commit": 82.168
+            }
+          },
+          "peak_growth_mib": 20.356
+        },
+        "portrait": {
+          "seconds": 0.17946800001664087,
+          "mib": {
+            "idle": {
+              "rss": 35.539,
+              "peak": 35.539,
+              "private": 24.02,
+              "peak_commit": 24.02
+            },
+            "end": {
+              "rss": 38.598,
+              "peak": 47.867,
+              "private": 59.516,
+              "peak_commit": 68.398
+            }
+          },
+          "peak_growth_mib": 12.328
+        },
+        "psd": {
+          "seconds": 0.2905785000184551,
+          "mib": {
+            "idle": {
+              "rss": 44.727,
+              "peak": 45.504,
+              "private": 64.797,
+              "peak_commit": 65.105
+            },
+            "end": {
+              "rss": 46.668,
+              "peak": 67.34,
+              "private": 66.711,
+              "peak_commit": 87.828
+            }
+          },
+          "peak_growth_mib": 21.836
+        },
+        "png": {
+          "seconds": 0.26673050003591925,
+          "mib": {
+            "idle": {
+              "rss": 44.07,
+              "peak": 45.398,
+              "private": 64.938,
+              "peak_commit": 64.938
+            },
+            "end": {
+              "rss": 46.051,
+              "peak": 69.656,
+              "private": 65.773,
+              "peak_commit": 90.508
+            }
+          },
+          "peak_growth_mib": 24.258
+        },
+        "large_psd": {
+          "seconds": 3.376267399988137,
+          "mib": {
+            "idle": {
+              "rss": 44.082,
+              "peak": 45.492,
+              "private": 64.254,
+              "peak_commit": 65.078
+            },
+            "end": {
+              "rss": 53.57,
+              "peak": 375.305,
+              "private": 73.105,
+              "peak_commit": 415.078
+            }
+          },
+          "peak_growth_mib": 329.813
+        },
+        "large_png": {
+          "seconds": 3.707090399984736,
+          "mib": {
+            "idle": {
+              "rss": 43.969,
+              "peak": 45.348,
+              "private": 64.527,
+              "peak_commit": 64.902
+            },
+            "end": {
+              "rss": 45.145,
+              "peak": 413.551,
+              "private": 64.758,
+              "peak_commit": 484.098
+            }
+          },
+          "peak_growth_mib": 368.203
+        },
+        "large_bundle": {
+          "seconds": 6.909212100028526,
+          "mib": {
+            "idle": {
+              "rss": 41.895,
+              "peak": 41.895,
+              "private": 30.203,
+              "peak_commit": 30.203
+            },
+            "end": {
+              "rss": 51.344,
+              "peak": 419.797,
+              "private": 71.418,
+              "peak_commit": 491.168
+            }
+          },
+          "peak_growth_mib": 377.902
+        }
+      }
+    },
+    "current": {
+      "version": "0.4.0",
+      "python": "3.14.6",
+      "os": "Windows-11-10.0.26300-SP0",
+      "script_sha256": "1255ca436e29a54d39810cd9463fab524bee66e817250ad61e3d1d937fcefc27",
+      "results": {
+        "window": {
+          "seconds": 4.247195100004319,
+          "mib": {
+            "idle": {
+              "rss": 82.273,
+              "peak": 82.273,
+              "private": 85.324,
+              "peak_commit": 85.324
+            },
+            "frame_50": {
+              "rss": 82.957,
+              "peak": 82.957,
+              "private": 85.965,
+              "peak_commit": 85.973
+            },
+            "frame_150": {
+              "rss": 83.109,
+              "peak": 83.109,
+              "private": 86.145,
+              "peak_commit": 86.145
+            },
+            "frame_300": {
+              "rss": 83.121,
+              "peak": 83.121,
+              "private": 86.148,
+              "peak_commit": 86.148
+            },
+            "end": {
+              "rss": 83.121,
+              "peak": 83.121,
+              "private": 86.148,
+              "peak_commit": 86.148
+            }
+          },
+          "peak_growth_mib": 0.848
+        },
+        "references": {
+          "seconds": 0.9321018000482582,
+          "mib": {
+            "idle": {
+              "rss": 82.176,
+              "peak": 82.176,
+              "private": 85.352,
+              "peak_commit": 85.352
+            },
+            "image_1": {
+              "rss": 90.109,
+              "peak": 95.695,
+              "private": 91.074,
+              "peak_commit": 97.066
+            },
+            "image_8": {
+              "rss": 90.234,
+              "peak": 96.863,
+              "private": 91.762,
+              "peak_commit": 99.078
+            },
+            "image_16": {
+              "rss": 90.266,
+              "peak": 96.883,
+              "private": 91.762,
+              "peak_commit": 99.078
+            },
+            "end": {
+              "rss": 90.266,
+              "peak": 98.355,
+              "private": 91.766,
+              "peak_commit": 99.699
+            }
+          },
+          "peak_growth_mib": 16.179
+        },
+        "fit": {
+          "seconds": 0.4585252999677323,
+          "mib": {
+            "idle": {
+              "rss": 26.527,
+              "peak": 26.527,
+              "private": 16.203,
+              "peak_commit": 16.203
+            },
+            "end": {
+              "rss": 41.574,
+              "peak": 41.574,
+              "private": 60.816,
+              "peak_commit": 60.816
+            }
+          },
+          "peak_growth_mib": 15.047
+        },
+        "portrait": {
+          "seconds": 0.15280380001058802,
+          "mib": {
+            "idle": {
+              "rss": 26.105,
+              "peak": 26.105,
+              "private": 16.238,
+              "peak_commit": 16.238
+            },
+            "end": {
+              "rss": 37.707,
+              "peak": 38.508,
+              "private": 58.254,
+              "peak_commit": 58.254
+            }
+          },
+          "peak_growth_mib": 12.403
+        },
+        "psd": {
+          "seconds": 0.03572280000662431,
+          "mib": {
+            "idle": {
+              "rss": 29.211,
+              "peak": 29.211,
+              "private": 18.887,
+              "peak_commit": 18.887
+            },
+            "end": {
+              "rss": 31.133,
+              "peak": 32.59,
+              "private": 21.426,
+              "peak_commit": 22.512
+            }
+          },
+          "peak_growth_mib": 3.379
+        },
+        "png": {
+          "seconds": 0.03218899999046698,
+          "mib": {
+            "idle": {
+              "rss": 29.195,
+              "peak": 29.195,
+              "private": 18.773,
+              "peak_commit": 18.773
+            },
+            "end": {
+              "rss": 29.875,
+              "peak": 31.867,
+              "private": 19.504,
+              "peak_commit": 21.602
+            }
+          },
+          "peak_growth_mib": 2.672
+        },
+        "large_psd": {
+          "seconds": 0.21413649996975437,
+          "mib": {
+            "idle": {
+              "rss": 29.109,
+              "peak": 29.109,
+              "private": 18.754,
+              "peak_commit": 18.754
+            },
+            "end": {
+              "rss": 33.324,
+              "peak": 35.402,
+              "private": 23.105,
+              "peak_commit": 25.27
+            }
+          },
+          "peak_growth_mib": 6.293
+        },
+        "large_png": {
+          "seconds": 0.22265730000799522,
+          "mib": {
+            "idle": {
+              "rss": 29.285,
+              "peak": 29.285,
+              "private": 18.953,
+              "peak_commit": 18.953
+            },
+            "end": {
+              "rss": 33.133,
+              "peak": 34.918,
+              "private": 23.25,
+              "peak_commit": 24.77
+            }
+          },
+          "peak_growth_mib": 5.633
+        },
+        "large_bundle": {
+          "seconds": 0.6981190000078641,
+          "mib": {
+            "idle": {
+              "rss": 26.305,
+              "peak": 26.305,
+              "private": 16.125,
+              "peak_commit": 16.125
+            },
+            "end": {
+              "rss": 34.055,
+              "peak": 36.676,
+              "private": 23.48,
+              "peak_commit": 26.086
+            }
+          },
+          "peak_growth_mib": 10.371
+        }
+      }
+    }
+  },
+  "qt_references": {
+    "image_pixels": [
+      4096,
+      4096
+    ],
+    "count": 16,
+    "cases": {
+      "jpg": {
+        "reference": {
+          "seconds": 4.885607999982312,
+          "mib": {
+            "idle": {
+              "rss": 95.016,
+              "peak": 95.016,
+              "private": 96.062,
+              "peak_commit": 96.062
+            },
+            "view_1": {
+              "rss": 161.66,
+              "peak": 353.062,
+              "private": 163.145,
+              "peak_commit": 354.188
+            },
+            "view_8": {
+              "rss": 611.527,
+              "peak": 803.676,
+              "private": 614.043,
+              "peak_commit": 805.91
+            },
+            "view_16": {
+              "rss": 1123.531,
+              "peak": 1315.434,
+              "private": 1127.242,
+              "peak_commit": 1318.57
+            },
+            "end": {
+              "rss": 1123.473,
+              "peak": 1315.434,
+              "private": 1127.172,
+              "peak_commit": 1318.57
+            },
+            "panel_closed": {
+              "rss": 1123.48,
+              "peak": 1315.434,
+              "private": 1127.172,
+              "peak_commit": 1318.57
+            }
+          }
+        },
+        "current": {
+          "seconds": 0.9467416999978013,
+          "mib": {
+            "idle": {
+              "rss": 82.812,
+              "peak": 82.812,
+              "private": 86.625,
+              "peak_commit": 86.625
+            },
+            "view_1": {
+              "rss": 90.855,
+              "peak": 96.238,
+              "private": 91.566,
+              "peak_commit": 97.254
+            },
+            "view_8": {
+              "rss": 90.922,
+              "peak": 97.598,
+              "private": 93.211,
+              "peak_commit": 99.707
+            },
+            "view_16": {
+              "rss": 90.949,
+              "peak": 97.656,
+              "private": 93.211,
+              "peak_commit": 99.711
+            },
+            "end": {
+              "rss": 90.949,
+              "peak": 99.074,
+              "private": 93.211,
+              "peak_commit": 101.16
+            },
+            "panel_closed": {
+              "rss": 89.492,
+              "peak": 99.074,
+              "private": 91.734,
+              "peak_commit": 101.16
+            }
+          }
+        }
+      },
+      "png": {
+        "reference": {
+          "seconds": 4.744865700020455,
+          "mib": {
+            "idle": {
+              "rss": 95.145,
+              "peak": 95.145,
+              "private": 96.137,
+              "peak_commit": 96.137
+            },
+            "view_1": {
+              "rss": 162.422,
+              "peak": 353.039,
+              "private": 163.691,
+              "peak_commit": 355.199
+            },
+            "view_8": {
+              "rss": 611.855,
+              "peak": 804.164,
+              "private": 613.941,
+              "peak_commit": 806.738
+            },
+            "view_16": {
+              "rss": 1123.898,
+              "peak": 1315.891,
+              "private": 1127.582,
+              "peak_commit": 1318.91
+            },
+            "end": {
+              "rss": 1123.93,
+              "peak": 1315.891,
+              "private": 1127.582,
+              "peak_commit": 1318.91
+            },
+            "panel_closed": {
+              "rss": 1123.938,
+              "peak": 1315.891,
+              "private": 1127.582,
+              "peak_commit": 1318.91
+            }
+          }
+        },
+        "current": {
+          "seconds": 1.3626049000304192,
+          "mib": {
+            "idle": {
+              "rss": 82.535,
+              "peak": 82.535,
+              "private": 86.441,
+              "peak_commit": 86.441
+            },
+            "view_1": {
+              "rss": 91.25,
+              "peak": 91.25,
+              "private": 90.977,
+              "peak_commit": 90.977
+            },
+            "view_8": {
+              "rss": 91.773,
+              "peak": 92.586,
+              "private": 91.402,
+              "peak_commit": 91.453
+            },
+            "view_16": {
+              "rss": 91.855,
+              "peak": 92.672,
+              "private": 91.402,
+              "peak_commit": 91.461
+            },
+            "end": {
+              "rss": 91.855,
+              "peak": 94.145,
+              "private": 91.402,
+              "peak_commit": 92.922
+            },
+            "panel_closed": {
+              "rss": 90.398,
+              "peak": 94.145,
+              "private": 89.934,
+              "peak_commit": 92.922
+            }
+          }
+        }
+      },
+      "bmp": {
+        "reference": {
+          "seconds": 5.289971899997909,
+          "mib": {
+            "idle": {
+              "rss": 95.184,
+              "peak": 95.184,
+              "private": 96.363,
+              "peak_commit": 96.363
+            },
+            "view_1": {
+              "rss": 162.047,
+              "peak": 352.723,
+              "private": 163.785,
+              "peak_commit": 354.164
+            },
+            "view_8": {
+              "rss": 610.5,
+              "peak": 803.16,
+              "private": 613.078,
+              "peak_commit": 806.172
+            },
+            "view_16": {
+              "rss": 1123.531,
+              "peak": 1315.457,
+              "private": 1127.34,
+              "peak_commit": 1318.891
+            },
+            "end": {
+              "rss": 1123.293,
+              "peak": 1315.457,
+              "private": 1126.32,
+              "peak_commit": 1318.891
+            },
+            "panel_closed": {
+              "rss": 1123.301,
+              "peak": 1315.457,
+              "private": 1126.32,
+              "peak_commit": 1318.891
+            }
+          }
+        },
+        "current": {
+          "seconds": 1.4185169999836944,
+          "mib": {
+            "idle": {
+              "rss": 82.84,
+              "peak": 82.84,
+              "private": 86.664,
+              "peak_commit": 86.664
+            },
+            "view_1": {
+              "rss": 91.691,
+              "peak": 91.691,
+              "private": 91.289,
+              "peak_commit": 91.289
+            },
+            "view_8": {
+              "rss": 92.168,
+              "peak": 92.875,
+              "private": 91.672,
+              "peak_commit": 91.707
+            },
+            "view_16": {
+              "rss": 92.242,
+              "peak": 92.953,
+              "private": 91.672,
+              "peak_commit": 91.734
+            },
+            "end": {
+              "rss": 92.254,
+              "peak": 94.438,
+              "private": 91.672,
+              "peak_commit": 93.188
+            },
+            "panel_closed": {
+              "rss": 90.797,
+              "peak": 94.438,
+              "private": 90.203,
+              "peak_commit": 93.188
+            }
+          }
+        }
+      },
+      "webp": {
+        "reference": {
+          "seconds": 8.246029699977953,
+          "mib": {
+            "idle": {
+              "rss": 94.934,
+              "peak": 94.934,
+              "private": 96.102,
+              "peak_commit": 96.102
+            },
+            "view_1": {
+              "rss": 162.473,
+              "peak": 480.816,
+              "private": 164.387,
+              "peak_commit": 482.395
+            },
+            "view_8": {
+              "rss": 611.121,
+              "peak": 930.996,
+              "private": 614.352,
+              "peak_commit": 933.82
+            },
+            "view_16": {
+              "rss": 1124.031,
+              "peak": 1443.969,
+              "private": 1129.031,
+              "peak_commit": 1447.762
+            },
+            "end": {
+              "rss": 1123.926,
+              "peak": 1443.969,
+              "private": 1128.73,
+              "peak_commit": 1447.762
+            },
+            "panel_closed": {
+              "rss": 1123.934,
+              "peak": 1443.969,
+              "private": 1128.73,
+              "peak_commit": 1447.762
+            }
+          }
+        },
+        "current": {
+          "seconds": 1.1992981999646872,
+          "mib": {
+            "idle": {
+              "rss": 82.594,
+              "peak": 82.594,
+              "private": 86.336,
+              "peak_commit": 86.336
+            },
+            "view_1": {
+              "rss": 90.48,
+              "peak": 90.48,
+              "private": 91.195,
+              "peak_commit": 91.195
+            },
+            "view_8": {
+              "rss": 90.977,
+              "peak": 91.0,
+              "private": 91.723,
+              "peak_commit": 91.781
+            },
+            "view_16": {
+              "rss": 90.992,
+              "peak": 91.023,
+              "private": 91.723,
+              "peak_commit": 91.785
+            },
+            "end": {
+              "rss": 91.0,
+              "peak": 92.496,
+              "private": 91.723,
+              "peak_commit": 93.242
+            },
+            "panel_closed": {
+              "rss": 89.543,
+              "peak": 92.496,
+              "private": 90.25,
+              "peak_commit": 93.242
+            }
+          }
+        }
+      }
+    }
+  }
+}

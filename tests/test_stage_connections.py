@@ -1,0 +1,161 @@
+"""The IPC client can share one recent connection, never an in-flight request."""
+from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import sys
+import threading
+from unittest.mock import patch
+
+import pytest
+
+from loomcast.errors import LoomCastError
+from loomcast import cli, desktop
+from loomcast.stage.ipc import IPC_FILENAME, StageIPCClient
+from loomcast.workspace import Workspace
+
+
+def test_autolaunch_uses_python_by_default_even_with_exe_in_workspace(tmp_path, monkeypatch):
+    (tmp_path / "LoomCast.exe").write_bytes(b"ignored")
+    monkeypatch.delenv("LOOMCAST_DESKTOP_EXE", raising=False)
+    client = StageIPCClient(Workspace(tmp_path))
+    with patch.object(client, "is_alive", side_effect=(False, True)), patch("subprocess.Popen") as launch:
+        assert client.launch_ui()
+        assert launch.call_args.args[0][:5] == [sys.executable, "-X", "utf8", "-m", "loomcast.ui.app"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows desktop path")
+def test_autolaunch_portable_only_by_explicit_absolute_path(tmp_path, monkeypatch):
+    exe = tmp_path / "画布 程序" / "LoomCast.exe"
+    exe.parent.mkdir()
+    exe.write_bytes(b"mock")
+    ws = Workspace(tmp_path / "草稿 有空格")
+    client = StageIPCClient(ws)
+    with patch.object(client, "is_alive", return_value=False), patch("subprocess.Popen") as launch:
+        for bad in ("LoomCast.exe", str(exe.parent / "missing.exe"), str(exe) + ' --arg'):
+            monkeypatch.setenv("LOOMCAST_DESKTOP_EXE", bad)
+            with pytest.raises(LoomCastError, match="绝对路径"):
+                client.launch_ui()
+        launch.assert_not_called()
+    monkeypatch.setenv("LOOMCAST_DESKTOP_EXE", str(exe))
+    with patch.object(client, "is_alive", side_effect=(False, True)), patch("subprocess.Popen") as launch:
+        assert client.launch_ui()
+        assert launch.call_args.args[0] == [str(exe), "--workspace", str(ws.root)]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows desktop path")
+def test_ui_entry_preserves_options_and_smoke_result(tmp_path, monkeypatch, capsys):
+    exe = tmp_path / "LoomCast.exe"
+    exe.write_bytes(b"mock")
+    workspace = tmp_path / "中文 草稿"
+    options = ["--workspace", str(workspace), "--dna", "基础男", "--model", "半身",
+               "--lens", "三点", "--port", "5821", "--no-ipc"]
+    monkeypatch.setenv("LOOMCAST_DESKTOP_EXE", str(exe))
+    with patch("subprocess.Popen") as launch, patch("subprocess.run") as smoke:
+        smoke.return_value.returncode = 6
+        assert cli.main(["ui", *options]) == 0
+        assert launch.call_args.args[0] == [str(exe), *options]
+        assert desktop.main([*options, "--smoke-test-exit"]) == 6
+        smoke.assert_called_once_with([str(exe), *options, "--smoke-test-exit"], check=False)
+        monkeypatch.setenv("LOOMCAST_DESKTOP_EXE", "LoomCast.exe")
+        assert desktop.main(options) == 2
+        assert json.loads(capsys.readouterr().err)["code"] == "VALIDATION_ERROR"
+        launch.assert_called_once()
+
+
+def test_standalone_ui_delegates_to_qt_by_default(tmp_path, monkeypatch):
+    monkeypatch.delenv("LOOMCAST_DESKTOP_EXE", raising=False)
+    options = ["--workspace", str(tmp_path), "--no-ipc"]
+    qt = pytest.importorskip("loomcast.ui.app")
+    with patch.object(qt, "main", return_value=4) as launch:
+        assert desktop.main(options) == 4
+        launch.assert_called_once_with(options)
+
+
+@pytest.fixture()
+def session_server(tmp_path, monkeypatch):
+    monkeypatch.delenv("LOOMCAST_STAGE_IPC", raising=False)
+    calls = []
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+        disable_nagle_algorithm = True
+
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            self.answer(None)
+
+        def do_POST(self):
+            self.answer(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+
+        def answer(self, data):
+            calls.append((self.client_address, self.headers["Authorization"], self.path, data))
+            if self.path == "/stage/export":
+                self.close_connection = True
+                return
+            if self.path == "/preset/save":
+                self.send_response(307)
+                self.send_header("Location", "/stage")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            raw = json.dumps({"ok": True, "result": data or self.path}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Connection", "keep-alive")
+            self.send_header("Keep-Alive", "timeout=2")
+            self.end_headers()
+            self.wfile.write(raw)
+
+    def publish(token):
+        info = {"host": "127.0.0.1", "port": server.server_port, "token": token}
+        (tmp_path / IPC_FILENAME).write_text(json.dumps(info), encoding="utf-8")
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        publish("first")
+        thread = threading.Thread(target=server.serve_forever, args=(.02,), daemon=True)
+        thread.start()
+        client = StageIPCClient(Workspace(tmp_path), timeout=5)
+        try:
+            yield client, calls, publish
+        finally:
+            client.close()
+            server.shutdown()
+            thread.join(2)
+
+
+def test_reuse_rechecks_discovery_and_retires_old_token(session_server):
+    client, calls, publish = session_server
+    assert client.stage_get() == "/stage"
+    assert client.stage_adjust({"yaw": 3})["delta"]["yaw"] == 3
+    assert calls[0][0] == calls[1][0]
+    publish("second")
+    client.stage_adjust({"model": "头像"})
+    assert calls[2][0] != calls[1][0]
+    assert calls[2][1] == "Bearer second"
+    assert calls[2][3]["delta"]["model"] == "头像"
+    client.close()
+    assert client.is_alive()
+    assert calls[3][0] != calls[2][0]
+
+
+def test_no_redirect_or_mutation_retry_on_closed_connection(session_server):
+    client, calls, _ = session_server
+    assert client.is_alive()
+    with pytest.raises(ConnectionError):
+        client.stage_export(out_name="once")
+    assert [r[2] for r in calls] == ["/health", "/stage/export"]
+    with pytest.raises(LoomCastError):
+        client.preset_save(name="no-redirect")
+    assert [r[2] for r in calls] == ["/health", "/stage/export", "/preset/save"]
+    assert client.is_alive()
+
+
+def test_simultaneous_calls_are_not_mixed(session_server):
+    client, calls, _ = session_server
+    assert client.is_alive()
+    with ThreadPoolExecutor(6) as pool:
+        replies = list(pool.map(lambda value: client.stage_adjust({"yaw": value}), range(72)))
+    assert [r["delta"]["yaw"] for r in replies] == list(range(72))
+    assert len(calls) == 73

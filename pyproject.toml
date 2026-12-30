@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=77", "Cython>=3.2,<4"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "loomcast"
+version = "0.4.0"
+description = "Cross-software 3D character construction guides, multi-layer vector/PSD exporter, PureRef floating stage, AI-assisted DNA fitting engine, and MCP server."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "packaging/licenses/libwebp-*.txt"]
+requires-python = ">=3.10"
+keywords = ["illustration", "drawing", "3d-guides", "svg", "psd", "mcp", "pureref", "character-design"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Multimedia :: Graphics",
+]
+dependencies = [
+    "mcp>=1.30,<2",
+    "numpy>=1.24,<3",
+    "Pillow>=10.0,<14",
+]
+
+# Add [project.urls] with absolute HTTPS links once a public repository URL is published.
+
+[project.optional-dependencies]
+ui = [
+    "PySide6-Essentials>=6.6",
+]
+build = [
+    "setuptools>=77",
+    "nlohmann_json==3.12.0; sys_platform == 'win32'",
+    "pyinstaller>=6.0",
+    "build>=1.2",
+    "Cython>=3.2,<4",
+    "pywin32>=306; sys_platform == 'win32'",
+]
+dev = [
+    "pytest>=8.0",
+    "psd-tools>=1.9",
+]
+
+[project.scripts]
+loomcast = "loomcast.cli:main"
+loomcast-mcp = "loomcast.mcp_server:main"
+loomcast-ui = "loomcast.desktop:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+loomcast = ["assets/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

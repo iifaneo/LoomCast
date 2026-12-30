@@ -1,0 +1,2212 @@
+{
+  "sha256": {
+    "reference_exe": "b4231f66e968532996a9c68eb26c87ed6b551a1fcaece82c1ef59bcc6869e707",
+    "current_exe": "96fcad3183991f7a4a992b2dc4dae115b0427f271edf0a5f5224dfcdaa51cdaf",
+    "editor": "15fc15466f330aff0eba7554bed8c1daf8ce97d047957dd5a8caeb6ff38e36e5",
+    "serial_canvas_for_pixel_check": "f7f71c424d7bf9dd38148781137c59c2d3fba23736d12b45a699db8e4b08628d",
+    "_native.cp314-win_amd64.pyd": "a28a67fe535cec62921de1a2cb2bedaa5e2fb1b3059d72173de71f0acce34db6",
+    "_preview.cp314-win_amd64.pyd": "5039b08481bcf2bdca07fd42007f806053753d197f7ec545dc3de4accebe8609"
+  },
+  "suites_passed": {
+    "behavior_integration": [
+      "upgrade",
+      "dialogs",
+      "trial",
+      "custom",
+      "complex",
+      "background",
+      "handoff",
+      "cal",
+      "gaze-panel",
+      "portable",
+      "scene",
+      "panel",
+      "ipc",
+      "controls",
+      "controls-new",
+      "quick",
+      "presets",
+      "wide",
+      "pixels",
+      "mcp-old",
+      "mcp",
+      "krita"
+    ],
+    "accuracy": [
+      "fit",
+      "export-full",
+      "export-dim_occluded",
+      "export-visible_only",
+      "gaze"
+    ]
+  },
+  "tests": {
+    "accelerated_cp314": 206,
+    "pure_python_versions": [
+      "3.10",
+      "3.11",
+      "3.12",
+      "3.13",
+      "3.14",
+      "3.10_minimum_dependencies"
+    ],
+    "pure_python_per_env": {
+      "passed": 200,
+      "skipped": 6
+    },
+    "unchanged_0.3_suite_on_0.4": 73,
+    "pure_python_dependency_matrix": {
+      "columns": [
+        "Python",
+        "numpy",
+        "Pillow",
+        "mcp",
+        "PySide6-Essentials"
+      ],
+      "instances": [
+        [
+          "3.10.22",
+          "2.2.6",
+          "12.3.0",
+          "1.30.0",
+          "6.12.1"
+        ],
+        [
+          "3.11.18",
+          "2.4.6",
+          "13.0.0",
+          "1.30.0",
+          "6.12.1"
+        ],
+        [
+          "3.12.14",
+          "2.6.0",
+          "13.0.0",
+          "1.30.0",
+          "6.12.1"
+        ],
+        [
+          "3.13.18",
+          "2.6.0",
+          "13.0.0",
+          "1.30.0",
+          "6.12.1"
+        ],
+        [
+          "3.14.6",
+          "2.6.0",
+          "13.0.0",
+          "1.30.0",
+          "6.12.1"
+        ],
+        [
+          "3.10.22",
+          "1.24.0",
+          "10.0.0",
+          "1.30.0",
+          "6.6.0"
+        ]
+      ]
+    }
+  },
+  "projection": {
+    "standard": 112,
+    "extra": 1200,
+    "seed": 735190,
+    "checked": 1312,
+    "equal_ir": 1312,
+    "failures": [],
+    "audited": {
+      "基础女": 226,
+      "基础男": 226
+    }
+  },
+  "world_cache": {
+    "cases": 98,
+    "vertices": 658433,
+    "atol": 1e-07
+  },
+  "portable": {
+    "checked": 112,
+    "vertices": 878990,
+    "failures": []
+  },
+  "scene": {
+    "checked": 476,
+    "points": 3719485,
+    "max_error_px": 1.1368683772161603e-12,
+    "rejected": [
+      "header",
+      "magic",
+      "excessive metadata",
+      "excessive records",
+      "truncated",
+      "trailing",
+      "layer",
+      "pen",
+      "kind",
+      "reserved",
+      "excessive vertices",
+      "nan",
+      "sphere radius",
+      "bad stroke",
+      "bad mark",
+      "bad radius",
+      "duplicate side",
+      "bad angle",
+      "bad gain"
+    ],
+    "failures": []
+  },
+  "raster_vs_serial": {
+    "matched": 144,
+    "pixels": 269801616,
+    "failures": []
+  },
+  "portable_exports": {
+    "full": {
+      "checked": 136,
+      "layers": {
+        "4": 112,
+        "5": 24
+      },
+      "processes_max": 1,
+      "rss_sampled_mib_max": 16.156,
+      "projection_hash_list_sha256": "3c12803de4224f72f46effb006ba0c9f0bf731acc9cd81a02b7ae109ab9a4eca"
+    },
+    "dim_occluded": {
+      "checked": 136,
+      "layers": {
+        "4": 112,
+        "5": 24
+      },
+      "processes_max": 1,
+      "rss_sampled_mib_max": 16.645,
+      "projection_hash_list_sha256": "101664a29e081f9354524c1718160924b6c55ae7f2221109ce86ea31821abac8"
+    },
+    "visible_only": {
+      "checked": 136,
+      "layers": {
+        "4": 112,
+        "5": 24
+      },
+      "processes_max": 1,
+      "rss_sampled_mib_max": 16.477,
+      "projection_hash_list_sha256": "c6c2e2e5cf161742cb17de4ccd6ae6cc59500038f0bfad3e562c8295cefefda9"
+    }
+  },
+  "wide": {
+    "checked": 4,
+    "layers": {
+      "4": 2,
+      "5": 2
+    },
+    "processes_max": 1,
+    "rss_sampled_mib_max": 15.539,
+    "projection_hash_list_sha256": "ce00a9f49259015feb6840e7333c465e4940777b863d7b29bde5dfde758e68a2"
+  },
+  "fit": {
+    "total": 480,
+    "matched_results": 464,
+    "matched_rejections": {
+      "ILL_CONDITIONED_FIT": 15,
+      "VALIDATION_ERROR": 1
+    },
+    "vertices": 1670525,
+    "max_error_px": 1.7053025658242404e-12,
+    "failures": []
+  },
+  "gaze": {
+    "checked": 192,
+    "views": 219,
+    "all_views_fitted": 162,
+    "deferred": 0,
+    "failures": []
+  },
+  "gestures_composition": {
+    "colour_pointer_checks": 24
+  },
+  "controls_clients": {
+    "controls": {
+      "requests": 246,
+      "conflicts": 7,
+      "fragmented": true,
+      "idle_mib": {
+        "peak": 12.688,
+        "peak_commit": 3.863,
+        "rss": 12.688,
+        "private": 3.855
+      },
+      "final_mib": {
+        "peak": 14.449,
+        "peak_commit": 5.531,
+        "rss": 14.16,
+        "private": 5.363
+      },
+      "median_ms": 13.602199993329123,
+      "p95_ms": 28.513244999339804,
+      "first_ms": 13.053099974058568
+    },
+    "controls-new": {
+      "requests": 266,
+      "conflicts": 7,
+      "fragmented": true,
+      "idle_mib": {
+        "peak": 12.531,
+        "peak_commit": 3.594,
+        "rss": 12.531,
+        "private": 3.594
+      },
+      "final_mib": {
+        "peak": 14.402,
+        "peak_commit": 5.098,
+        "rss": 14.004,
+        "private": 4.578
+      },
+      "median_ms": 1.580699987243861,
+      "p95_ms": 6.095809966791421,
+      "first_ms": 1.6933000297285616
+    }
+  },
+  "mcp": {
+    "mcp-old": {
+      "stdio_headless": {
+        "protocol": "2025-11-25",
+        "ready_mib": {
+          "peak": 80.715,
+          "peak_commit": 63.863,
+          "rss": 80.715,
+          "private": 63.855
+        },
+        "tools": 23,
+        "resources": 9,
+        "prompts": 4,
+        "adjust_20_ms": 787.704,
+        "controls_mib": {
+          "peak": 86.668,
+          "peak_commit": 101.668,
+          "rss": 85.441,
+          "private": 100.359
+        },
+        "export_mib": {
+          "peak": 103.074,
+          "peak_commit": 118.652,
+          "rss": 86.816,
+          "private": 101.258
+        },
+        "stage_mode": "headless"
+      },
+      "http_headless": {
+        "protocol": "2025-11-25",
+        "ready_mib": {
+          "peak": 80.969,
+          "peak_commit": 65.066,
+          "rss": 80.969,
+          "private": 65.066
+        },
+        "tools": 23,
+        "resources": 9,
+        "prompts": 4,
+        "adjust_20_ms": 1067.555,
+        "controls_mib": {
+          "peak": 87.371,
+          "peak_commit": 102.875,
+          "rss": 85.461,
+          "private": 101.91
+        },
+        "export_mib": {
+          "peak": 103.945,
+          "peak_commit": 119.809,
+          "rss": 87.902,
+          "private": 102.77
+        },
+        "stage_mode": "headless",
+        "unauthorized": [
+          401,
+          401
+        ]
+      }
+    },
+    "mcp": {
+      "stdio_headless": {
+        "protocol": "2025-11-25",
+        "ready_mib": {
+          "peak": 66.0,
+          "peak_commit": 53.5,
+          "rss": 66.0,
+          "private": 53.5
+        },
+        "tools": 23,
+        "resources": 9,
+        "prompts": 4,
+        "adjust_20_ms": 272.168,
+        "controls_mib": {
+          "peak": 77.715,
+          "peak_commit": 95.211,
+          "rss": 77.715,
+          "private": 95.211
+        },
+        "export_mib": {
+          "peak": 82.906,
+          "peak_commit": 100.16,
+          "rss": 80.859,
+          "private": 98.406
+        },
+        "stage_mode": "headless"
+      },
+      "http_headless": {
+        "protocol": "2025-11-25",
+        "ready_mib": {
+          "peak": 66.008,
+          "peak_commit": 53.289,
+          "rss": 66.008,
+          "private": 53.289
+        },
+        "tools": 23,
+        "resources": 9,
+        "prompts": 4,
+        "adjust_20_ms": 612.189,
+        "controls_mib": {
+          "peak": 78.215,
+          "peak_commit": 95.398,
+          "rss": 78.215,
+          "private": 95.398
+        },
+        "export_mib": {
+          "peak": 82.953,
+          "peak_commit": 100.125,
+          "rss": 80.973,
+          "private": 98.289
+        },
+        "stage_mode": "headless",
+        "unauthorized": [
+          401,
+          401
+        ]
+      },
+      "stdio_live": {
+        "protocol": "2025-11-25",
+        "ready_mib": {
+          "peak": 66.441,
+          "peak_commit": 53.348,
+          "rss": 66.441,
+          "private": 53.34
+        },
+        "tools": 23,
+        "resources": 9,
+        "prompts": 4,
+        "adjust_20_ms": 165.202,
+        "controls_mib": {
+          "peak": 67.098,
+          "peak_commit": 53.602,
+          "rss": 67.098,
+          "private": 53.602
+        },
+        "export_mib": {
+          "peak": 67.148,
+          "peak_commit": 53.602,
+          "rss": 67.148,
+          "private": 53.602
+        },
+        "stage_mode": "live_window"
+      },
+      "http_live": {
+        "protocol": "2025-11-25",
+        "ready_mib": {
+          "peak": 65.977,
+          "peak_commit": 53.402,
+          "rss": 65.977,
+          "private": 53.402
+        },
+        "tools": 23,
+        "resources": 9,
+        "prompts": 4,
+        "adjust_20_ms": 436.96,
+        "controls_mib": {
+          "peak": 67.887,
+          "peak_commit": 54.918,
+          "rss": 67.887,
+          "private": 54.918
+        },
+        "export_mib": {
+          "peak": 67.926,
+          "peak_commit": 54.918,
+          "rss": 67.926,
+          "private": 54.918
+        },
+        "stage_mode": "live_window",
+        "unauthorized": [
+          401,
+          401
+        ]
+      }
+    }
+  },
+  "krita": {
+    "host": "5.3.4.1 (git bd6e8d0)",
+    "matches": 13,
+    "checks": [
+      {
+        "file": "empty/guides.png",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "cb228af4065a8be95006792a8199172366d0b63a4d39ce365f9591246861db16",
+          "minimum": 0,
+          "maximum": 0,
+          "ink": 0
+        },
+        "layers": [
+          {
+            "name": null,
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          }
+        ]
+      },
+      {
+        "file": "empty/guides.psd",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "cb228af4065a8be95006792a8199172366d0b63a4d39ce365f9591246861db16",
+          "minimum": 0,
+          "maximum": 0,
+          "ink": 0
+        },
+        "layers": [
+          {
+            "name": "透视",
+            "visible": false,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "结构",
+            "visible": false,
+            "opacity": 145,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "切面",
+            "visible": false,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "定位",
+            "visible": false,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          }
+        ],
+        "revealed": {
+          "sha256": "887e8e68d08e425cec1a737b738ec38356cf983c910b6e71f105d0ff638b7d75",
+          "minimum": 0,
+          "maximum": 255,
+          "ink": 85660
+        }
+      },
+      {
+        "file": "hidden/guides.png",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "ab008e8d1bcb64d96e32d5e98d6085b29c530f2645d27aba1429acad8af2dded",
+          "minimum": 0,
+          "maximum": 250,
+          "ink": 62963
+        },
+        "layers": [
+          {
+            "name": null,
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          }
+        ]
+      },
+      {
+        "file": "hidden/guides.psd",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "74142716635f2195192422eb79bc7912d573288ee096227279e350d4065d56d3",
+          "minimum": 0,
+          "maximum": 250,
+          "ink": 62963
+        },
+        "layers": [
+          {
+            "name": "透视",
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "结构",
+            "visible": true,
+            "opacity": 145,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "切面",
+            "visible": false,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "定位",
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          }
+        ],
+        "revealed": {
+          "sha256": "887e8e68d08e425cec1a737b738ec38356cf983c910b6e71f105d0ff638b7d75",
+          "minimum": 0,
+          "maximum": 255,
+          "ink": 85660
+        }
+      },
+      {
+        "file": "paper/guides.png",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "b3b582d0eb55ed76b9ae8bdbd14adf034eb257ff7950c882179f7df2365df55f",
+          "minimum": 255,
+          "maximum": 255,
+          "ink": 1152000
+        },
+        "layers": [
+          {
+            "name": null,
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          }
+        ]
+      },
+      {
+        "file": "paper/guides.psd",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "b3b582d0eb55ed76b9ae8bdbd14adf034eb257ff7950c882179f7df2365df55f",
+          "minimum": 255,
+          "maximum": 255,
+          "ink": 1152000
+        },
+        "layers": [
+          {
+            "name": "纸底",
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "透视",
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "结构",
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "切面",
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "定位",
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          }
+        ]
+      },
+      {
+        "file": "transparent/guides.png",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "644a40688819be27b7a58c3b1a4bb75c87d3ef0c96e63c26d33a1b1bc203289b",
+          "minimum": 0,
+          "maximum": 255,
+          "ink": 85660
+        },
+        "layers": [
+          {
+            "name": null,
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          }
+        ]
+      },
+      {
+        "file": "transparent/guides.psd",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "93352b41dfdb39308aab398d8f91f17bfae12b7d45b3b20ac86ec3138ee98e6f",
+          "minimum": 0,
+          "maximum": 255,
+          "ink": 85660
+        },
+        "layers": [
+          {
+            "name": "透视",
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "结构",
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "切面",
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          },
+          {
+            "name": "定位",
+            "visible": true,
+            "opacity": 255,
+            "kind": "paintlayer",
+            "shapes": null
+          }
+        ]
+      },
+      {
+        "file": "transparent/guides.svg",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "45fe382f0b4325b386a175475ff879438cfa2bc107de77a102fdc6396532180e",
+          "minimum": 0,
+          "maximum": 255,
+          "ink": 105989
+        },
+        "layers": [
+          {
+            "name": null,
+            "visible": true,
+            "opacity": 255,
+            "kind": "vectorlayer",
+            "shapes": 4
+          }
+        ]
+      },
+      {
+        "file": "transparent/layers/01-透视.svg",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "c41d5e104e2b21c65d216c90b066f56998c972e2579b786ff6f4ffcbe492603f",
+          "minimum": 0,
+          "maximum": 205,
+          "ink": 24762
+        },
+        "layers": [
+          {
+            "name": null,
+            "visible": true,
+            "opacity": 255,
+            "kind": "vectorlayer",
+            "shapes": 1
+          }
+        ]
+      },
+      {
+        "file": "transparent/layers/02-结构.svg",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "61c4eb29969e0214f6901db6190d49cec7ce7be5a33650cef40295288a908f5f",
+          "minimum": 0,
+          "maximum": 254,
+          "ink": 55257
+        },
+        "layers": [
+          {
+            "name": null,
+            "visible": true,
+            "opacity": 255,
+            "kind": "vectorlayer",
+            "shapes": 1
+          }
+        ]
+      },
+      {
+        "file": "transparent/layers/03-切面.svg",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "fd2f6e26a3e790b80cf50755518a2a312a14f3f9b2027840159cc0b13542aff8",
+          "minimum": 0,
+          "maximum": 254,
+          "ink": 32447
+        },
+        "layers": [
+          {
+            "name": null,
+            "visible": true,
+            "opacity": 255,
+            "kind": "vectorlayer",
+            "shapes": 1
+          }
+        ]
+      },
+      {
+        "file": "transparent/layers/04-定位.svg",
+        "size": [
+          960,
+          1200
+        ],
+        "image": {
+          "sha256": "00073bbdf6474be71c44b3d5c7e0da6e93cbb5ee56049a44f7b93cc5c3d3ca9d",
+          "minimum": 0,
+          "maximum": 247,
+          "ink": 1789
+        },
+        "layers": [
+          {
+            "name": null,
+            "visible": true,
+            "opacity": 255,
+            "kind": "vectorlayer",
+            "shapes": 1
+          }
+        ]
+      }
+    ]
+  },
+  "phase_format": [
+    "processes_max",
+    "sampled_rss_mib",
+    "last_sampled_rss_mib"
+  ],
+  "phases": {
+    "dialogs": {
+      "startup": [
+        1,
+        12.852,
+        12.852
+      ],
+      "typing": [
+        2,
+        45.145,
+        13.539
+      ],
+      "returned": [
+        1,
+        15.828,
+        14.594
+      ],
+      "cancel_picker": [
+        2,
+        133.989,
+        13.223
+      ],
+      "save_json": [
+        2,
+        135.215,
+        13.266
+      ],
+      "open_json": [
+        2,
+        132.829,
+        13.445
+      ],
+      "browse_image": [
+        2,
+        138.219,
+        15.828
+      ]
+    },
+    "handoff": {
+      "startup": [
+        2,
+        29.457,
+        20.199
+      ],
+      "editor_1": [
+        2,
+        244.192,
+        16.641
+      ],
+      "returned_1": [
+        1,
+        16.641,
+        16.641
+      ],
+      "editor_2": [
+        2,
+        244.625,
+        16.793
+      ],
+      "returned_2": [
+        1,
+        18.332,
+        15.246
+      ]
+    },
+    "presets": {
+      "startup": [
+        1,
+        13.598,
+        13.598
+      ],
+      "text": [
+        2,
+        31.09,
+        15.922
+      ],
+      "new": [
+        1,
+        15.895,
+        14.508
+      ],
+      "management": [
+        1,
+        16.492,
+        15.602
+      ],
+      "scopes": [
+        1,
+        19.688,
+        17.137
+      ],
+      "many": [
+        1,
+        17.273,
+        17.141
+      ],
+      "after": [
+        1,
+        16.91,
+        14.277
+      ]
+    },
+    "panel": {
+      "startup": [
+        1,
+        13.641,
+        13.641
+      ],
+      "panel": [
+        1,
+        14.605,
+        14.605
+      ],
+      "after": [
+        1,
+        14.496,
+        6.34
+      ]
+    },
+    "cal": {
+      "startup": [
+        1,
+        12.508,
+        12.508
+      ],
+      "panel": [
+        1,
+        13.527,
+        13.527
+      ],
+      "directions": [
+        1,
+        16.301,
+        16.168
+      ],
+      "pins": [
+        1,
+        16.184,
+        16.184
+      ],
+      "large_jpg": [
+        1,
+        19.82,
+        19.762
+      ],
+      "large_png": [
+        1,
+        19.926,
+        19.719
+      ],
+      "large_bmp": [
+        1,
+        19.848,
+        19.781
+      ],
+      "large_webp": [
+        1,
+        20.223,
+        19.82
+      ],
+      "views": [
+        1,
+        20.172,
+        16.781
+      ],
+      "after": [
+        1,
+        16.629,
+        14.371
+      ]
+    },
+    "trial": {
+      "startup": [
+        1,
+        13.695,
+        13.695
+      ],
+      "text": [
+        2,
+        32.3,
+        16.98
+      ],
+      "prepare": [
+        1,
+        14.492,
+        14.492
+      ],
+      "check": [
+        1,
+        15.184,
+        15.176
+      ],
+      "solve": [
+        1,
+        15.922,
+        15.84
+      ],
+      "custom": [
+        1,
+        15.84,
+        15.84
+      ],
+      "syntax": [
+        1,
+        15.297,
+        15.297
+      ],
+      "depth": [
+        1,
+        15.391,
+        15.391
+      ],
+      "empty": [
+        1,
+        15.816,
+        15.816
+      ],
+      "subset": [
+        1,
+        16.227,
+        16.059
+      ],
+      "restore": [
+        1,
+        16.461,
+        16.461
+      ],
+      "measurements": [
+        1,
+        16.598,
+        16.598
+      ],
+      "stale": [
+        1,
+        16.777,
+        15.746
+      ],
+      "invalid": [
+        1,
+        15.762,
+        15.762
+      ],
+      "repeat": [
+        1,
+        16.539,
+        16.539
+      ],
+      "copy": [
+        1,
+        16.902,
+        14.168
+      ]
+    },
+    "gaze-panel": {
+      "startup": [
+        1,
+        14.277,
+        14.277
+      ],
+      "prepare": [
+        1,
+        15.73,
+        15.496
+      ],
+      "single": [
+        1,
+        15.52,
+        15.301
+      ],
+      "stereo": [
+        1,
+        15.664,
+        15.605
+      ],
+      "two views": [
+        1,
+        16.008,
+        15.73
+      ],
+      "invalid": [
+        1,
+        15.934,
+        15.922
+      ],
+      "reset": [
+        1,
+        15.984,
+        13.367
+      ]
+    },
+    "background": {
+      "startup": [
+        1,
+        12.605,
+        12.605
+      ],
+      "editing": [
+        1,
+        15.398,
+        13.355
+      ],
+      "closing": [
+        1,
+        15.703,
+        5.312
+      ]
+    }
+  },
+  "quick": {
+    "clipboard_size": [
+      960,
+      1200
+    ],
+    "all": {
+      "startup": [
+        1,
+        13.668,
+        13.668
+      ],
+      "all": [
+        1,
+        16.664,
+        14.383
+      ],
+      "after": [
+        1,
+        14.383,
+        12.402
+      ]
+    },
+    "panel": {
+      "startup": [
+        1,
+        13.34,
+        13.34
+      ],
+      "panel": [
+        1,
+        16.633,
+        14.344
+      ],
+      "after": [
+        1,
+        14.359,
+        12.355
+      ]
+    },
+    "copy": {
+      "startup": [
+        1,
+        13.629,
+        13.629
+      ],
+      "copy": [
+        1,
+        16.469,
+        14.281
+      ],
+      "after": [
+        1,
+        14.281,
+        12.438
+      ]
+    },
+    "fallback_png": {
+      "startup": [
+        1,
+        11.656,
+        11.656
+      ],
+      "fallback_png": [
+        1,
+        15.355,
+        13.766
+      ],
+      "after": [
+        1,
+        13.766,
+        12.449
+      ]
+    },
+    "compact": {
+      "startup": [
+        1,
+        11.637,
+        11.637
+      ],
+      "compact": [
+        1,
+        14.488,
+        12.703
+      ],
+      "after": [
+        1,
+        12.703,
+        6.156
+      ]
+    },
+    "orthographic": {
+      "startup": [
+        1,
+        13.438,
+        13.438
+      ],
+      "orthographic": [
+        1,
+        16.359,
+        14.117
+      ],
+      "after": [
+        1,
+        14.117,
+        12.484
+      ]
+    },
+    "drag_svg_layered": {
+      "startup": [
+        1,
+        12.605,
+        12.605
+      ],
+      "drag": [
+        1,
+        13.891,
+        11.906
+      ]
+    },
+    "drag_svg_split": {
+      "startup": [
+        1,
+        12.555,
+        12.555
+      ],
+      "drag": [
+        1,
+        13.645,
+        12.301
+      ]
+    },
+    "drag_psd": {
+      "startup": [
+        1,
+        12.684,
+        12.684
+      ],
+      "drag": [
+        1,
+        15.062,
+        12.371
+      ]
+    },
+    "drag_png": {
+      "startup": [
+        1,
+        12.59,
+        12.59
+      ],
+      "drag": [
+        1,
+        15.312,
+        12.445
+      ]
+    }
+  },
+  "character": {
+    "custom": {
+      "头像": {
+        "startup": [
+          1,
+          13.055,
+          13.055
+        ],
+        "orbit": [
+          1,
+          13.184,
+          13.184
+        ],
+        "landmarks": [
+          1,
+          13.566,
+          13.262
+        ],
+        "export": [
+          1,
+          15.84,
+          13.324
+        ],
+        "after": [
+          1,
+          13.324,
+          13.324
+        ],
+        "reload": [
+          1,
+          13.949,
+          13.602
+        ],
+        "refreshed": [
+          1,
+          14.047,
+          14.047
+        ],
+        "switch": [
+          1,
+          14.266,
+          14.266
+        ],
+        "invalid": [
+          2,
+          54.504,
+          15.242
+        ],
+        "repair": [
+          1,
+          15.559,
+          13.609
+        ]
+      },
+      "手部": {
+        "startup": [
+          1,
+          12.672,
+          12.672
+        ],
+        "orbit": [
+          1,
+          12.852,
+          12.852
+        ],
+        "landmarks": [
+          1,
+          12.93,
+          12.93
+        ],
+        "export": [
+          1,
+          15.352,
+          13.035
+        ],
+        "after": [
+          1,
+          13.035,
+          11.91
+        ]
+      },
+      "半身": {
+        "startup": [
+          1,
+          13.418,
+          13.418
+        ],
+        "orbit": [
+          1,
+          13.703,
+          13.703
+        ],
+        "landmarks": [
+          1,
+          14.5,
+          13.973
+        ],
+        "export": [
+          1,
+          16.594,
+          13.867
+        ],
+        "after": [
+          1,
+          13.867,
+          13.867
+        ]
+      },
+      "全身": {
+        "startup": [
+          1,
+          13.547,
+          13.547
+        ],
+        "orbit": [
+          1,
+          13.969,
+          13.969
+        ],
+        "landmarks": [
+          1,
+          13.969,
+          13.953
+        ],
+        "export": [
+          1,
+          16.938,
+          14.016
+        ],
+        "after": [
+          1,
+          14.016,
+          11.992
+        ]
+      }
+    },
+    "complex": {
+      "头像": {
+        "startup": [
+          2,
+          50.93,
+          13.051
+        ],
+        "orbit": [
+          1,
+          13.242,
+          13.242
+        ],
+        "landmarks": [
+          1,
+          13.395,
+          13.395
+        ],
+        "export": [
+          1,
+          15.969,
+          13.48
+        ],
+        "after": [
+          1,
+          13.48,
+          13.48
+        ],
+        "reload": [
+          2,
+          56.059,
+          13.863
+        ],
+        "refreshed": [
+          1,
+          14.281,
+          14.281
+        ],
+        "switch": [
+          2,
+          57.672,
+          12.887
+        ]
+      },
+      "手部": {
+        "startup": [
+          2,
+          48.094,
+          12.746
+        ],
+        "orbit": [
+          1,
+          12.941,
+          12.941
+        ],
+        "landmarks": [
+          1,
+          13.16,
+          13.066
+        ],
+        "export": [
+          1,
+          15.504,
+          13.184
+        ],
+        "after": [
+          1,
+          13.184,
+          12.051
+        ]
+      },
+      "半身": {
+        "startup": [
+          2,
+          53.41,
+          13.422
+        ],
+        "orbit": [
+          1,
+          13.73,
+          13.73
+        ],
+        "landmarks": [
+          1,
+          14.613,
+          13.789
+        ],
+        "export": [
+          1,
+          16.977,
+          13.957
+        ],
+        "after": [
+          1,
+          13.957,
+          12.145
+        ]
+      },
+      "全身": {
+        "startup": [
+          2,
+          54.726,
+          13.574
+        ],
+        "orbit": [
+          1,
+          13.988,
+          13.988
+        ],
+        "landmarks": [
+          1,
+          14.203,
+          14.199
+        ],
+        "export": [
+          1,
+          17.109,
+          14.211
+        ],
+        "after": [
+          1,
+          14.211,
+          12.242
+        ]
+      }
+    }
+  },
+  "checks": {
+    "dialogs": [
+      "text accepted",
+      "cancel preserved draft",
+      "text accepted",
+      "cancel preserved draft",
+      "text accepted",
+      "cancel preserved draft",
+      "cancel_picker",
+      "save_json",
+      "open_json",
+      "cancel preserved draft",
+      "browse_image",
+      "layer key after return"
+    ],
+    "handoff": [
+      "native draft prepared",
+      "reference accepted",
+      "same listener and state in Qt",
+      "returned with edits and same discovery",
+      "reference draft retained",
+      "same listener and state in Qt",
+      "returned with edits and same discovery",
+      "unsaved preset text retained",
+      "reset point retained"
+    ],
+    "presets": [
+      "full with Unicode note",
+      "favorite",
+      "rename",
+      "overwrite",
+      "thumbnail",
+      "apply",
+      "stale revision",
+      "reset anchor",
+      "camera_only",
+      "camera_and_pose",
+      "read camera_only",
+      "read camera_and_pose",
+      "read full",
+      "IPC save camera_only",
+      "IPC save camera_and_pose",
+      "IPC save full",
+      "edit while reading presets",
+      "damaged metadata and thumbnail",
+      "scroll",
+      "favorite and scope filters",
+      "cancel scan on close"
+    ],
+    "panel": [
+      "initial",
+      "dolly",
+      "layer",
+      "layer back",
+      "pen",
+      "head",
+      "head reset",
+      "neck typed",
+      "jaw",
+      "linked",
+      "single eye",
+      "look at camera",
+      "manual",
+      "target",
+      "details",
+      "reset all"
+    ],
+    "cal": [
+      [
+        "jpg",
+        1,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "jpg",
+        2,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "jpg",
+        3,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "jpg",
+        4,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "jpg",
+        5,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "jpg",
+        6,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "jpg",
+        7,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "jpg",
+        8,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "png",
+        1,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "png",
+        2,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "png",
+        3,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "png",
+        4,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "png",
+        5,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "png",
+        6,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "png",
+        7,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "png",
+        8,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "webp",
+        1,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "webp",
+        2,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "webp",
+        3,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "webp",
+        4,
+        [
+          311,
+          227
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "webp",
+        5,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "webp",
+        6,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "webp",
+        7,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "webp",
+        8,
+        [
+          227,
+          311
+        ],
+        [
+          311,
+          227
+        ]
+      ],
+      [
+        "bmp",
+        1,
+        [
+          271,
+          229
+        ],
+        [
+          271,
+          229
+        ]
+      ],
+      [
+        "jpg",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "png",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "bmp",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "webp",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "jpg",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "png",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "bmp",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "webp",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "jpg",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "png",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "bmp",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "webp",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "jpg",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "png",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "bmp",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ],
+      [
+        "webp",
+        1,
+        [
+          4096,
+          4096
+        ],
+        [
+          930,
+          930
+        ]
+      ]
+    ],
+    "trial": [
+      "check",
+      "solve",
+      "syntax",
+      "depth",
+      "empty",
+      "subset",
+      "restore",
+      "cancel and restore custom draft",
+      "measurement round trip and invalid late view",
+      "stale fit rejected",
+      "preview invalidation",
+      "invalid",
+      "repeat",
+      "re-solve",
+      "name collision",
+      "verified new copy",
+      "reset new anchor"
+    ],
+    "gaze-panel": [
+      "single",
+      "stereo",
+      "two views",
+      "invalid"
+    ]
+  },
+  "shortcuts": {
+    "overlay_and_pin": true,
+    "opacity": [
+      0.2,
+      1.0,
+      0.95
+    ],
+    "zoom_reset": true,
+    "layers": [
+      "切面",
+      "定位",
+      "结构",
+      "透视"
+    ],
+    "resize_count": 4,
+    "persisted": true,
+    "collision_blocked": true
+  },
+  "upgrade": {
+    "launches": 6,
+    "fixed_port": 5,
+    "offline_mib": {
+      "peak": 13.898,
+      "peak_commit": 4.258,
+      "rss": 13.898,
+      "private": 4.258
+    },
+    "saved_presets": 3,
+    "unchanged_files": 5,
+    "settings": [
+      "geometry",
+      "always_on_top",
+      "background_mode",
+      "window_opacity",
+      "drag_format",
+      "hud_visible"
+    ],
+    "resident_custom_preset": true,
+    "close_after_helper_reply": true
+  },
+  "mcp_desktop_lifetime": {
+    "autolaunch": true,
+    "reused": true,
+    "export": true,
+    "manual_survived_disconnect": true,
+    "auto_survived_disconnect": false,
+    "closed": true
+  },
+  "parallel_accuracy_jobs": 4,
+  "additional_checks": [
+    "windows_shortcuts",
+    "windows_autolaunch",
+    "windows_composition"
+  ]
+}

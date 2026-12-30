@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "cheek_split": 0.155,
+  "eyelid_marks": {
+    "open": ["上睑峰", "下睑低点", "睑褶"],
+    "closed": ["闭合点", "睑褶"]
+  },
+  "portrait_neck": {
+    "head_anchors": {
+      "头根": {"param": "头.枢轴"},
+      "左乳突": {"param": "头.乳突", "mirror": true},
+      "右乳突": {"param": "头.乳突"}
+    },
+    "form": {
+      "id": "颈", "parent": "头", "origin": "头根", "pivot": "颈.颅底",
+      "orientation": "world", "surface": "loft",
+      "radii": "颈.半轴", "profile": "颈.截面",
+      "anchors": {
+        "枕下": {"param": "颈.枕下"},
+        "颈前": {"param": "颈.颈前"},
+        "颈根": {"param": "颈.根"}
+      }
+    },
+    "chest_offset": {
+      "origin": "颈根", "target": "胸骨窝",
+      "radii": "胸廓.半轴", "from": "胸廓.颈窝", "to": "胸廓.胸骨窝"
+    },
+    "guides": [
+      {"id": "颈轴", "layer": "结构", "anchors": ["颅底", "头根", "颈根"], "pen": "辅助"},
+      {"id": "枕颈支架", "layer": "结构", "anchors": ["左乳突", "枕下", "右乳突"], "pen": "背线"},
+      {"id": "颌下支架", "layer": "结构", "anchors": ["左下颌角", "颈前", "右下颌角"], "pen": "背线"},
+      {"id": "颈上截环", "layer": "结构", "form": "颈", "path": "颈.上截环", "map": "surface", "pen": "截面"},
+      {"id": "颈中截环", "layer": "结构", "form": "颈", "path": "躯干.截面环", "map": "surface", "pen": "截面"},
+      {"id": "左颈侧肌方向", "layer": "结构", "anchors": ["左乳突", "胸骨窝"], "via": ["颈上截环", "颈中截环"], "pen": "辅助"},
+      {"id": "右颈侧肌方向", "layer": "结构", "anchors": ["右乳突", "胸骨窝"], "via": ["颈上截环", "颈中截环"], "pen": "辅助"}
+    ]
+  }
+}
