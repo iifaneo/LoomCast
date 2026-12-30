@@ -1,8 +1,10 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="light">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fafafa" id="meta-theme-color">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>LoomCast 使用指南 · 3D 人物辅助线</title>
 <meta name="description" content="LoomCast 官方图文使用指南：跨绘画软件 3D 人物辅助线悬浮窗、CSP/PS/Krita 分图层矢量与 PSD 导出、AI 多视角头颈 DNA 拟合与 MCP 双向遥控。">
@@ -12,8 +14,25 @@
 <meta property="og:title" content="LoomCast 使用指南 · 3D 人物辅助线">
 <meta property="og:description" content="跨绘画软件 3D 人物辅助线悬浮窗、分图层矢量/PSD 导出、AI 多视角 DNA 拟合与 MCP 实时联动。">
 <meta property="og:url" content="https://iifaneo.github.io/LoomCast/">
+<script>
+(function () {
+  var KEY = "loomcast-tutorial-theme";
+  var pref = "system";
+  try {
+    var saved = localStorage.getItem(KEY);
+    if (saved === "light" || saved === "dark" || saved === "system") pref = saved;
+  } catch (_) {}
+  var dark = pref === "dark" || (pref === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  var root = document.documentElement;
+  root.setAttribute("data-theme", dark ? "dark" : "light");
+  root.setAttribute("data-theme-pref", pref);
+  var meta = document.getElementById("meta-theme-color");
+  if (meta) meta.setAttribute("content", dark ? "#000000" : "#fafafa");
+})();
+</script>
 <style>
 :root {
+  color-scheme: light;
   --bg: #fafafa;
   --surface: #ffffff;
   --surface-subtle: #f5f5f5;
@@ -41,6 +60,7 @@
 }
 
 html[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #000000;
   --surface: #0a0a0a;
   --surface-subtle: #111111;
@@ -60,6 +80,31 @@ html[data-theme="dark"] {
   --grid-dot: rgba(255,255,255,0.07);
   --header-bg: rgba(0,0,0,0.82);
   --cross-color: #525252;
+}
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #000000;
+    --surface: #0a0a0a;
+    --surface-subtle: #111111;
+    --surface-hover: #1a1a1a;
+    --fg: #ededed;
+    --fg-secondary: #a8a8a8;
+    --fg-muted: #8a8a8a;
+    --border: #242424;
+    --border-strong: #3d3d3d;
+    --accent-bg: #ededed;
+    --accent-fg: #0a0a0a;
+    --term-bg: #0d0d0d;
+    --term-surface: #161616;
+    --term-border: #2a2a2a;
+    --term-fg: #f2f2f2;
+    --term-muted: #8e8e8e;
+    --grid-dot: rgba(255,255,255,0.07);
+    --header-bg: rgba(0,0,0,0.82);
+    --cross-color: #525252;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -194,23 +239,54 @@ kbd {
   color: var(--fg);
   background: var(--surface-hover);
 }
-.theme-btn {
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+.theme-opt {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 28px;
-  padding: 0 9px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  height: 22px;
+  min-width: 24px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
   color: var(--fg-secondary);
-  font: 11.5px/1 var(--font-mono);
+  font: 500 11.5px/1 var(--font-sans);
   cursor: pointer;
-  transition: border-color .15s, color .15s;
+  white-space: nowrap;
+  transition: color .14s, background .14s, box-shadow .14s;
 }
-.theme-btn:hover {
-  border-color: var(--border-strong);
+.theme-opt:hover {
   color: var(--fg);
+}
+.theme-opt:focus-visible {
+  outline: 2px solid var(--status-blue);
+  outline-offset: 1px;
+}
+.theme-opt[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08), inset 0 0 0 1px var(--border);
+}
+html[data-theme="dark"] .theme-opt[aria-pressed="true"] {
+  background: var(--surface-hover);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .theme-opt[aria-pressed="true"] {
+    background: var(--surface-hover);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
 }
 
 /* Vercel Structural Frame & Crosshairs */
@@ -956,7 +1032,7 @@ kbd {
 .leg-box {
   width: 9px;
   height: 9px;
-  border: 1px solid rgba(0,0,0,0.25);
+  border: 1px solid var(--border-strong);
 }
 
 /* Scope Notice Banner (Section 04) */
@@ -1443,7 +1519,11 @@ kbd {
 
     <div class="topbar-right">
       <a class="repo-link" href="https://github.com/iifaneo/LoomCast" target="_blank" rel="noopener" aria-label="前往 GitHub 仓库"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
-      <button type="button" class="theme-btn" id="theme-toggle" aria-label="切换深浅色主题">☾ 深色</button>
+      <div class="theme-switch" id="theme-switch" role="group" aria-label="主题模式">
+        <button type="button" class="theme-opt" data-theme-opt="system" aria-pressed="true" aria-label="跟随系统主题" title="跟随系统自动切换">自动</button>
+        <button type="button" class="theme-opt" data-theme-opt="light" aria-pressed="false" aria-label="浅色主题" title="浅色主题"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button>
+        <button type="button" class="theme-opt" data-theme-opt="dark" aria-pressed="false" aria-label="深色主题" title="深色主题"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+      </div>
     </div>
   </div>
 </header>
@@ -2190,16 +2270,74 @@ kbd {
     if (u) img.src = u;
   });
 
-  // Theme toggle (Light Geist default / Dark Geist toggle)
-  const themeBtn = document.getElementById("theme-toggle");
-  if (themeBtn) {
-    themeBtn.addEventListener("click", function () {
-      const root = document.documentElement;
-      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
-      root.setAttribute("data-theme", next);
-      themeBtn.textContent = next === "dark" ? "☀ 浅色" : "☾ 深色";
+  // Theme controller (Auto system detection + manual Light/Dark override + live sync)
+  (function initTheme() {
+    const STORAGE_KEY = "loomcast-tutorial-theme";
+    const root = document.documentElement;
+    const metaTheme = document.getElementById("meta-theme-color");
+    const group = document.getElementById("theme-switch");
+    const btns = group ? Array.from(group.querySelectorAll("[data-theme-opt]")) : [];
+    const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+
+    function readPref() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved === "light" || saved === "dark" || saved === "system") return saved;
+      } catch (_) {}
+      return "system";
+    }
+
+    function savePref(pref) {
+      try {
+        if (pref === "system") localStorage.removeItem(STORAGE_KEY);
+        else localStorage.setItem(STORAGE_KEY, pref);
+      } catch (_) {}
+    }
+
+    function systemIsDark() {
+      return !!(mq && mq.matches);
+    }
+
+    function applyTheme(pref) {
+      const mode = (pref === "light" || pref === "dark") ? pref : "system";
+      const sysDark = systemIsDark();
+      const resolved = mode === "system" ? (sysDark ? "dark" : "light") : mode;
+      root.setAttribute("data-theme", resolved);
+      root.setAttribute("data-theme-pref", mode);
+      if (metaTheme) metaTheme.setAttribute("content", resolved === "dark" ? "#000000" : "#fafafa");
+      btns.forEach(function (btn) {
+        const opt = btn.getAttribute("data-theme-opt");
+        btn.setAttribute("aria-pressed", opt === mode ? "true" : "false");
+        if (opt === "system") {
+          const label = "跟随系统（当前：" + (sysDark ? "深色" : "浅色") + "）";
+          btn.setAttribute("title", label);
+          btn.setAttribute("aria-label", label);
+        }
+      });
+    }
+
+    btns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const next = btn.getAttribute("data-theme-opt") || "system";
+        savePref(next);
+        applyTheme(next);
+      });
     });
-  }
+
+    const onSystemChange = function () {
+      applyTheme(readPref());
+    };
+    if (mq) {
+      if (typeof mq.addEventListener === "function") mq.addEventListener("change", onSystemChange);
+      else if (typeof mq.addListener === "function") mq.addListener(onSystemChange);
+    }
+
+    window.addEventListener("storage", function (e) {
+      if (e.key === STORAGE_KEY || e.key === null) applyTheme(readPref());
+    });
+
+    applyTheme(readPref());
+  })();
 
   // Safe clipboard helper supporting offline file:// origins
   function copyText(text, btn) {
