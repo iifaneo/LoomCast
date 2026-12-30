@@ -11,7 +11,8 @@ struct Trial {
 
     bool solve(const wstring &root,const Json &state,const Ordered &views,const Ordered &adjust) {
         if (!adjust.is_object() || views.empty() || views.size()>16 || visibilityMode(state)) return false;
-        for (auto &v:views) if (v.at("fit_gaze")!=false) return false;
+        for (auto &v:views) if (v.at("fit_gaze")!=false ||
+                               (v.contains("crown") && !v.at("crown").is_null())) return false;
         bool jaw=adjust.contains("头.下颌角[0]") || adjust.contains("头.下颌角[1]") || adjust.contains("头.下颌角[2]");
         Capture before(jaw);
         Triple span{};

@@ -1,6 +1,6 @@
 # LoomCast
 
-[中文文档](README.md) · [Tutorial (ZH)](docs/TUTORIAL.md) · [Artist Guide (ZH)](docs/ARTIST_GUIDE.md) · [DNA License (ZH)](docs/DNA_LICENSE.md) · [MIT License](LICENSE)
+[中文文档](README.md) · [Illustrated Guide (ZH)](docs/tutorial.html) · [DNA License (ZH)](docs/DNA_LICENSE.md) · [MIT License](LICENSE)
 
 LoomCast is a cross-software 3D character construction guide engine, multi-layer vector/PSD exporter, PureRef-style floating reference stage, **AI-assisted multi-view DNA fitting engine**, and live-linked MCP server.
 
@@ -34,10 +34,10 @@ All components share a single default workspace out of the box (Windows: `%LOCAL
 - **Native Windows floating canvas (`LoomCast.exe`)**: 11.7 MiB idle working set, 75ms startup; frameless, always-on-top (`Ctrl+Shift+T`), opacity (`Ctrl+Wheel`), click-through overlay (`Ctrl+Shift+O`), HUD (`Tab`), visual calibration (`Ctrl+Shift+C`), quick export (`Ctrl+E`), and native Drag-Out handle.
 - **On-demand Qt full editor (`LoomCastEditor.exe`)**: Seamlessly handles complex fits, custom lenses, and updates to existing character copies, returning to the lightweight canvas when panels close and the scene is compatible.
 - **Built-in CLI & offline landmark atlas (`loomcast-cli.exe` / `loomcast`)**: `doctor` health check and MCP config output, `dna` management/audit, `project` multi-layer export, `fit` multi-view solver, and `atlas` single-file HTML head/neck landmark atlas.
-- **Live-linked MCP Server v0.4.1 (23 Tools / 9 Resources / 4 Prompts)**: Supports `stdio` and loopback-only Bearer-token `streamable-http`. Bundled MCP auto-detects the sibling `LoomCast.exe` and shares the default workspace and local IPC (`127.0.0.1` + Bearer token) without setting `LOOMCAST_DESKTOP_EXE`.
+- **Live-linked MCP Server v0.4.2 (23 Tools / 13 Resources / 4 Prompts)**: Supports `stdio` and loopback-only Bearer-token `streamable-http`. Bundled MCP auto-detects the sibling `LoomCast.exe` and shares the default workspace and local IPC (`127.0.0.1` + Bearer token) without setting `LOOMCAST_DESKTOP_EXE`.
   - *Note*: Some Windows MCP clients terminate child processes they auto-launched on disconnect. To keep the canvas open after disconnecting, launch `LoomCast.exe` separately first.
 - **Four First-Class Exporters (`loomcast.render`)**: `guides.svg` (4-layer named vector SVG), `layers/01-透视.svg` ~ `04-定位.svg` (split SVGs for CSP), `guides.psd` (4-layer RGBA PSD with PackBits RLE), and `guides.png` (transparent/paper, zoom crop, labels & legend).
-- **Multi-View DNA Fitting Engine**: 6-stage bounded damped Gauss-Newton solver enforcing 7 anti-coupling red lines (`COUPLING_VIOLATION`), SVD ill-conditioning checks (`ILL_CONDITIONED_FIT`), and 2/3-DoF gaze inversion (`fit_gaze`).
+- **Multi-View DNA Fitting Engine & Bundled Fitting Skill**: 6-stage bounded damped Gauss-Newton solver enforcing 7 anti-coupling red lines (`COUPLING_VIOLATION`), SVD ill-conditioning checks (`ILL_CONDITIONED_FIT`), and 2/3-DoF gaze inversion (`fit_gaze`), paired with the standalone Agent Skill (`.agents/skills/fit-head-neck-dna/`) and 5 `loomcast://guides/*` MCP resources (`head-neck-spec`, `fitting-workflow`, `fitting-methodology`, `eye-fitting`, `measurements-and-reports`).
 
 See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for measured memory and latency results.
 
@@ -52,11 +52,11 @@ $env:QT_QPA_PLATFORM="offscreen"
 .\.venv\Scripts\python.exe -X utf8 -m pytest --basetemp=.work/pytest-tmp -v
 
 # Build the Windows x64 All-in-One bundle (requires VS 2022 C++ tools & Windows SDK)
-# Outputs dist\LoomCast-0.4.1-win-x64\, ZIP, and SHA-256 file
+# Outputs dist\LoomCast-0.4.2-win-x64\, ZIP, and SHA-256 file
 .\packaging\build_portable.ps1
 
 # Test installer locally without modifying PATH or shortcuts
-.\install.ps1 -LocalZip .\dist\LoomCast-0.4.1-win-x64.zip -InstallDir .work\test-install\app -NoPath -NoShortcut
+.\install.ps1 -LocalZip .\dist\LoomCast-0.4.2-win-x64.zip -InstallDir .work\test-install\app -NoPath -NoShortcut
 
 # Run the synthetic calibration example (StarMist / 星岚)
 .\.venv\Scripts\python.exe -X utf8 docs\examples\synthetic_character_calibration\run_example.py --out .work\example_check

@@ -62,7 +62,8 @@ inline bool importMeasurements(Stage &stage,Calibration &cal,const Options &opt,
     Stage first;
     for (auto &row:rows) {
         if (!row.is_object() || !row.contains("scene") ||
-                (row.contains("image") && !row.at("image").is_null())) return false;
+                (row.contains("image") && !row.at("image").is_null()) ||
+                (row.contains("crown") && !row.at("crown").is_null())) return false;
         Ordered view=Calibration::newView(stage,int(next.at("views").size())+1);
         view["scene"]=row.at("scene");
         view["size"]=row.value("size",Ordered::array({960,1200}));

@@ -1,6 +1,7 @@
 """In-window visual calibration mode: reference underlay, camera registration, pin picking, and trial fit."""
 from copy import deepcopy
 import json
+from math import hypot
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +28,8 @@ from PySide6.QtWidgets import (
 
 from ..core.dna import builtin_catalog
 from ..core.scene import camera_settings
-from ..core.validation import fingerprint, read_json, write_json
+from ..core.space import scalar, vector
+from ..core.validation import fingerprint, keys, read_json, write_json
 from ..errors import LoomCastError
 from ..services.dna_service import dna_copy, dna_patch, resolve_dna
 from ..stage.calculation import calculate, view_payload
@@ -36,6 +38,29 @@ from ..stage.state import StageManager
 from ..workspace import Workspace
 from .canvas import GuideCanvas
 from .references import load_reference, reference_size
+
+
+def _validate_crown(crown: Any, w: int, h: int, view_idx: int) -> dict[str, Any]:
+    if not isinstance(crown, dict):
+        raise ValueError(f"视图 {view_idx} 的 crown 须为 JSON 对象")
+    keys(crown, {"outer", "inward", "range_px", "basis", "sigma_px"})
+    x, y = vector(crown["outer"], 2)
+    dx, dy = vector(crown["inward"], 2)
+    lo, hi = vector(crown["range_px"], 2)
+    if (
+        not 0 <= x < w
+        or not 0 <= y < h
+        or hypot(dx, dy) < 1e-10
+        or not 0 <= lo <= hi
+    ):
+        raise ValueError(f"视图 {view_idx} 的发厚区间、内收方向或外发点不合法")
+    if "sigma_px" in crown and (
+        scalar(crown["sigma_px"]) <= 0
+        or not isinstance(crown.get("basis"), str)
+        or not crown["basis"].strip()
+    ):
+        raise ValueError("试算头高时请给出正的 sigma_px 和独立的发厚依据 basis")
+    return deepcopy(crown)
 
 
 class CalibrationPanel(QFrame):
@@ -66,6 +91,7 @@ class CalibrationPanel(QFrame):
         self._last_result: dict | None = None
         self._last_fit_sig: tuple[str, str, str, str] | None = None
         self._candidate_dna: dict | None = None
+        self._crown_error: str | None = None
         self._syncing = False
 
         self._views.append(self._make_view_entry("视图 1"))
@@ -184,6 +210,15 @@ class CalibrationPanel(QFrame):
         self.fit_gaze_chk = QCheckBox("开启本图视线反解 (fit_gaze)")
         self.fit_gaze_chk.toggled.connect(self._on_fit_gaze_toggled)
         c1l.addWidget(self.fit_gaze_chk)
+
+        crown_lbl = QLabel("发厚区间 crown（可选 JSON）")
+        crown_lbl.setObjectName("MutedText")
+        c1l.addWidget(crown_lbl)
+        self.crown_edit = QPlainTextEdit()
+        self.crown_edit.setFixedHeight(44)
+        self.crown_edit.setPlaceholderText('{"outer":[480,69],"inward":[0,1],"range_px":[50,62]}')
+        self.crown_edit.textChanged.connect(self._on_crown_changed)
+        c1l.addWidget(self.crown_edit)
         lay.addWidget(c1)
 
         # Card 2: Landmark Picking
@@ -317,15 +352,26 @@ class CalibrationPanel(QFrame):
             self._suggestion = f"{cur}_校准" if cur in builtin_catalog() else cur
             self.dest_edit.setText(self._suggestion)
 
+    def _view_label(self, v: dict[str, Any]) -> str:
+        n_pins = len(v["observed"]) + len(v["register"]) + len(v["check"])
+        tag = " [图]" if v.get("image_path") else ""
+        if v.get("crown") is not None:
+            tag += " [顶]"
+        return f"{v['name']}{tag} ({n_pins}点)"
+
     def _refresh_view_combo(self) -> None:
         self._syncing = True
         self.view_combo.clear()
         for v in self._views:
-            n_pins = len(v["observed"]) + len(v["register"]) + len(v["check"])
-            tag = " [图]" if v.get("image_path") else ""
-            self.view_combo.addItem(f"{v['name']}{tag} ({n_pins}点)")
+            self.view_combo.addItem(self._view_label(v))
         self.view_combo.setCurrentIndex(self._current_idx)
-        self.fit_gaze_chk.setChecked(bool(self._current_view().get("fit_gaze")))
+        cur = self._current_view()
+        self.fit_gaze_chk.setChecked(bool(cur.get("fit_gaze")))
+        if self._crown_error is None:
+            crown_val = cur.get("crown")
+            self.crown_edit.setPlainText(
+                json.dumps(crown_val, ensure_ascii=False) if crown_val is not None else ""
+            )
         self._syncing = False
 
     def _push_pins_to_canvas(self) -> None:
@@ -393,6 +439,8 @@ class CalibrationPanel(QFrame):
         )
 
     def _raw_views_payload(self) -> list[dict]:
+        if self._crown_error is not None:
+            raise ValueError(self._crown_error)
         self._sync_current_scene_from_stage()
         return view_payload(self._views)
 
@@ -465,6 +513,7 @@ class CalibrationPanel(QFrame):
         if sync_previous:
             self._sync_current_scene_from_stage()
         self._current_idx = index
+        self._crown_error = None
         v = self._current_view()
         self.manager.set_state(
             self.workspace,
@@ -511,6 +560,8 @@ class CalibrationPanel(QFrame):
 
     def _run_trial(self, tool, *, save_report=False, **kwargs):
         self._invalidate_fit_result()
+        if self._crown_error is not None:
+            raise ValueError(self._crown_error)
         self._sync_current_scene_from_stage()
         trial = calculate(self.workspace, self.manager, self._views, self._current_idx,
                           tool, save_report=save_report, **kwargs)
@@ -662,6 +713,29 @@ class CalibrationPanel(QFrame):
             v["fit_gaze"] = False
         self._invalidate_fit_result()
 
+    def _on_crown_changed(self) -> None:
+        if self._syncing:
+            return
+        v = self._current_view()
+        raw = self.crown_edit.toPlainText().strip()
+        if not raw:
+            v.pop("crown", None)
+            self._crown_error = None
+            self.view_combo.setItemText(self._current_idx, self._view_label(v))
+            self._invalidate_fit_result()
+            return
+        try:
+            parsed = json.loads(raw)
+            validated = _validate_crown(parsed, v["size"][0], v["size"][1], self._current_idx + 1)
+        except Exception as exc:
+            self._crown_error = f"crown 配置无效: {exc}"
+            self._invalidate_fit_result()
+            return
+        v["crown"] = validated
+        self._crown_error = None
+        self.view_combo.setItemText(self._current_idx, self._view_label(v))
+        self._invalidate_fit_result()
+
     def _on_canvas_point_picked(self, x: float, y: float) -> None:
         name = self.pin_name_combo.currentText().strip()
         group = self.pin_group_combo.currentText()
@@ -790,7 +864,11 @@ class CalibrationPanel(QFrame):
                 fg = row.get("fit_gaze", False)
                 if not isinstance(fg, (bool, dict)):
                     raise ValueError(f"视图 {i} 的 fit_gaze 须为布尔值或对象")
-                parsed_views.append({
+                crown_raw = row.get("crown")
+                validated_crown = (
+                    _validate_crown(crown_raw, w_v, h_v, i) if crown_raw is not None else None
+                )
+                entry: dict[str, Any] = {
                     "name": f"视图 {i}",
                     "image_path": img_path,
                     "size": [w_v, h_v],
@@ -799,10 +877,14 @@ class CalibrationPanel(QFrame):
                     "register": deepcopy(row.get("register", {})),
                     "check": deepcopy(row.get("check", {})),
                     "fit_gaze": deepcopy(fg),
-                })
+                }
+                if validated_crown is not None:
+                    entry["crown"] = validated_crown
+                parsed_views.append(entry)
 
             # Commit only after the entire file validates cleanly.
             self._views = parsed_views
+            self._crown_error = None
             self._invalidate_fit_result()
             if parsed_adjust is not None:
                 self._syncing = True

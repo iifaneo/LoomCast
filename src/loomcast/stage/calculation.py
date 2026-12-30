@@ -42,6 +42,8 @@ def view_payload(views) -> list[dict]:
             entry["check"] = deepcopy(v["check"])
         if v.get("fit_gaze"):
             entry["fit_gaze"] = deepcopy(v["fit_gaze"])
+        if v.get("crown") is not None:
+            entry["crown"] = deepcopy(v["crown"])
         payload.append(entry)
     return payload
 
@@ -64,6 +66,17 @@ def format_summary(res: dict) -> str:
         if g.get("fitted"):
             ang = g["head_angles_deg"]
             lines.append(f"视图{g['view']}视线: yaw={ang['yaw']:+.2f}° pitch={ang['pitch']:+.2f}°")
+    report = res.get("report")
+    if isinstance(report, dict):
+        for i, row in enumerate(report.get("views", []), 1):
+            crown = row.get("crown")
+            if isinstance(crown, dict):
+                role = crown.get("role", "只复查")
+                dist_px = crown.get("distance_to_segment_px")
+                if dist_px is None:
+                    lines.append(f"视图{i}发厚区间({role}): 超出相机深度")
+                else:
+                    lines.append(f"视图{i}发厚区间({role}): 距推定线段 {dist_px:.2f} px")
     if res.get("warnings"):
         lines.append("警告:")
         for w in res["warnings"][:5]:

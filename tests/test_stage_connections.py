@@ -233,4 +233,4 @@ def test_cli_doctor_outputs_valid_json_without_importing_qt(tmp_path):
         encoding="utf-8",
         check=True,
     )
-    assert "DOCTOR_OK 0.4.1" in res.stdout
+    assert "DOCTOR_OK 0.4.2" in res.stdout

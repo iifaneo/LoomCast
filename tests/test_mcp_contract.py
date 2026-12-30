@@ -1,4 +1,4 @@
-"""End-to-end MCP contract tests (23 v0.3 tools, 9 resources, 4 prompts, live IPC, Streamable HTTP) and CLI smoke."""
+"""End-to-end MCP contract tests (23 v0.3 tools, 13 resources, 4 prompts, live IPC, Streamable HTTP) and CLI smoke."""
 import asyncio
 import json
 import subprocess
@@ -60,16 +60,36 @@ def _run_mcp_contract(tmp_path):
             "loomcast://presets/models",
             "loomcast://presets/guide-styles",
             "loomcast://guides/head-neck-spec",
+            "loomcast://guides/fitting-workflow",
+            "loomcast://guides/fitting-methodology",
+            "loomcast://guides/eye-fitting",
+            "loomcast://guides/measurements-and-reports",
         }
         assert res_uris == expected_uris
 
+        guide_uris = {
+            "loomcast://guides/head-neck-spec",
+            "loomcast://guides/fitting-workflow",
+            "loomcast://guides/fitting-methodology",
+            "loomcast://guides/eye-fitting",
+            "loomcast://guides/measurements-and-reports",
+        }
+        forbidden_tokens = (
+            "paint.ps1", "projects/", "project.json", "dna_local", "Krita", "bridge/",
+            "library/README", "books read", "books plate", "头手素描", "下颌角与面部转折.png",
+            "drawing/dna.py", "drawing/lids.py", "drawing/eyes.py", "drawing/aperture.py",
+            "drawing/guides/", "drawing/models.py", "drawing/neck.py", "drawing/node_fields.json",
+            r"D:\AI-painting", "codex-primary-runtime",
+        )
         for uri in expected_uris:
             actual_uri = uri.replace("{name}", "基础女")
             contents = await mcp.read_resource(actual_uri)
             assert contents
             text = contents[0].content
-            if uri.endswith("head-neck-spec"):
+            if uri in guide_uris:
                 assert len(text) > 100
+                for tok in forbidden_tokens:
+                    assert tok not in text, f"Forbidden token {tok!r} found in {uri}"
             else:
                 json.loads(text)
 
@@ -83,6 +103,16 @@ def _run_mcp_contract(tmp_path):
         }
         rendered = await mcp.get_prompt("nl_to_camera_stage", {"description": "微仰视四分之三侧脸"})
         assert rendered.messages
+        cal_prompt = await mcp.get_prompt(
+            "calibrate_head_neck_workflow",
+            {"character": "星岚", "view_count": 2, "has_side_view": False},
+        )
+        assert cal_prompt.messages
+        cal_text = cal_prompt.messages[0].content.text
+        for uri in guide_uris:
+            assert uri in cal_text
+        assert "has_side_view=False" in cal_text
+        assert "冻结深度与经度" in cal_text
 
         # Tool flow: dna_list -> dna_copy -> dna_patch -> scene_init -> project_guides -> query -> preview
         async def call(name, args=None):

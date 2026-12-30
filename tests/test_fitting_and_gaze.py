@@ -337,3 +337,60 @@ def test_atlas_exporter_and_service(tmp_path):
     leg_fields = archive_fields(fields, legacy["nodes"])
     leg_data = portrait(legacy, leg_fields, levels)
     assert leg_data["legacy"] is True
+
+
+def test_bundled_fitting_skill_mirror_and_examples(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    assets_skill = root / "src" / "loomcast" / "assets" / "skills" / "fit-head-neck-dna"
+    mirror_skill = root / ".agents" / "skills" / "fit-head-neck-dna"
+    atlas_landmarks = root / "src" / "loomcast" / "assets" / "atlas" / "landmarks.md"
+
+    rel_files = (
+        "SKILL.md",
+        "references/fitting.md",
+        "references/eyes.md",
+        "references/measurements.md",
+        "references/landmarks.md",
+    )
+    forbidden = (
+        "paint.ps1", "projects/", "project.json", "dna_local", "Krita", "bridge/",
+        "library/README", "books read", "books plate", "头手素描", "下颌角与面部转折.png",
+        "drawing/dna.py", "drawing/lids.py", "drawing/eyes.py", "drawing/aperture.py",
+        "drawing/guides/", "drawing/models.py", "drawing/neck.py", "drawing/node_fields.json",
+        r"D:\AI-painting", "codex-primary-runtime",
+    )
+
+    for rel in rel_files:
+        p_asset = assets_skill / rel
+        p_mirror = mirror_skill / rel
+        assert p_asset.is_file(), f"Missing {p_asset}"
+        assert p_mirror.is_file(), f"Missing {p_mirror}"
+        assert p_asset.read_bytes() == p_mirror.read_bytes(), f"Mirror mismatch: {rel}"
+        text = p_asset.read_text(encoding="utf-8")
+        assert "\x07" not in text and "\x0c" not in text
+        for tok in forbidden:
+            assert tok not in text, f"Forbidden legacy token {tok!r} in {rel}"
+
+    # All headings and table rows in skill landmarks.md match atlas/landmarks.md
+    def _structure_lines(path: Path) -> list[str]:
+        return [
+            line for line in path.read_text(encoding="utf-8").splitlines()
+            if line.startswith("## ") or line.startswith("| ")
+        ]
+
+    assert _structure_lines(assets_skill / "references" / "landmarks.md") == _structure_lines(atlas_landmarks)
+
+    # Every embedded JSON simulation example in eyes.md & measurements.md runs through fit_core
+    ws = Workspace(tmp_path / "skill_examples_ws")
+    base = load_builtin_dna("基础女")
+    total_examples = 0
+    for md_rel in ("references/eyes.md", "references/measurements.md"):
+        md_text = (assets_skill / md_rel).read_text(encoding="utf-8")
+        blocks = re.findall(r"```json\s*(.*?)\s*```", md_text, re.S)
+        assert blocks, f"No JSON blocks found in {md_rel}"
+        for raw in blocks:
+            case = json.loads(raw)
+            res = fit_core(base, prepare_views(ws, case["views"]), case.get("adjust", {}))
+            assert "errors_px" in res
+            total_examples += 1
+    assert total_examples == 5

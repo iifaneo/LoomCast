@@ -1,4 +1,4 @@
-"""LoomCast MCP Server (23 tools, 9 resources, 4 prompts, stdio + loopback Streamable HTTP)."""
+"""LoomCast MCP Server (23 tools, 13 resources, 4 prompts, stdio + loopback Streamable HTTP)."""
 import argparse
 import base64
 import hmac
@@ -47,6 +47,7 @@ from .stage import StageIPCClient, StageManager
 from .workspace import Workspace, default_workspace
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+SKILL_DIR = ASSETS_DIR / "skills" / "fit-head-neck-dna"
 LOOPBACK_HOSTS = frozenset(("127.0.0.1", "localhost", "::1"))
 
 
@@ -617,7 +618,7 @@ def create_server(
         except Exception as exc:
             return _err(exc)
 
-    # ── Resources (9) ─────────────────────────────────────────────────────
+    # ── Resources (13) ────────────────────────────────────────────────────
 
     @mcp.resource("loomcast://presets/camera-vocabulary", mime_type="application/json")
     def res_camera_vocabulary() -> str:
@@ -679,7 +680,23 @@ def create_server(
 
     @mcp.resource("loomcast://guides/head-neck-spec", mime_type="text/markdown")
     def res_head_neck_spec() -> str:
-        return (ASSETS_DIR / "atlas" / "landmarks.md").read_text(encoding="utf-8")
+        return (SKILL_DIR / "references" / "landmarks.md").read_text(encoding="utf-8")
+
+    @mcp.resource("loomcast://guides/fitting-workflow", mime_type="text/markdown")
+    def res_fitting_workflow() -> str:
+        return (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+
+    @mcp.resource("loomcast://guides/fitting-methodology", mime_type="text/markdown")
+    def res_fitting_methodology() -> str:
+        return (SKILL_DIR / "references" / "fitting.md").read_text(encoding="utf-8")
+
+    @mcp.resource("loomcast://guides/eye-fitting", mime_type="text/markdown")
+    def res_eye_fitting() -> str:
+        return (SKILL_DIR / "references" / "eyes.md").read_text(encoding="utf-8")
+
+    @mcp.resource("loomcast://guides/measurements-and-reports", mime_type="text/markdown")
+    def res_measurements_and_reports() -> str:
+        return (SKILL_DIR / "references" / "measurements.md").read_text(encoding="utf-8")
 
     # ── Prompts (4) ───────────────────────────────────────────────────────
 
@@ -706,14 +723,37 @@ def create_server(
         view_count: int = 3,
         has_side_view: bool = True,
     ) -> str:
+        side_note = (
+            "- 已具备侧视图：可结合正面与侧面分别约束宽度/高度与深度/经度（如 `头.下颌角[0/2]`、`头.鼻尖[2]`、`头.后颅深度比`、`眼.球心后退比`）。"
+            if has_side_view
+            else (
+                "- **缺少侧视图（`has_side_view=False`）**：必须冻结深度与经度分量（例如 `头.下颌角[0]`、`头.鼻尖[2]`、`头.后颅深度比`、`眼.球心后退比`、`眼.外眦退深比`），"
+                "保留模板原值并在结论中将未测方向明确标注为「推定 / 未观测」。"
+            )
+        )
         return (
             f"你正在为角色副本「{character}」执行多视角头颈 DNA 校准（{view_count} 个视图，"
-            f"含正侧视图：{has_side_view}）。\n"
-            "请严格遵守 6 阶段拟合顺序与 7 条防耦合红线：\n"
-            "1. 先用 `dna_copy` 从 `基础女` 或 `基础男` 复制工作区副本，绝不修改内置只读模板。\n"
-            "2. 依次处理 geometry -> `眼.外眦退深比` -> 眼球半径/后退比 -> 视线反解 -> 虹膜立体角 -> 眼睑分步。\n"
-            "3. 禁止混调裸头与 `发.*`；禁止 `crown` 试算同时改 `头.颅顶`；禁止 `fit_gaze` 视图参与眼窝/眼球求解。\n"
-            "4. 采纳参数前核对 `errors_px` 与叠图，仅通过携带 `expected_before` 的 `dna_patch` 写入副本。"
+            f"含正侧视图：{has_side_view}）。\n\n"
+            "请先读取以下 5 份 LoomCast 方法论资源再开始量取与求解：\n"
+            "- `loomcast://guides/fitting-workflow`（总流程与 7 条防耦合硬红线）\n"
+            "- `loomcast://guides/head-neck-spec`（逐点定位表）\n"
+            "- `loomcast://guides/fitting-methodology`（配准、去发厚、下颌角与验收规范）\n"
+            "- `loomcast://guides/eye-fitting`（眼部六项分工、三维眦距 `W`、视线反解与睑部阶段）\n"
+            "- `loomcast://guides/measurements-and-reports`（截面取样、`crown` 发厚区间、`report.json` 与叠图判读）\n\n"
+            f"{side_note}\n\n"
+            "执行顺序：\n"
+            "1. 先用 `dna_copy` 从 `基础女` 或 `基础男` 复制工作区副本（必要时 `dna_validate` 辨认旧档），绝不修改内置只读模板。\n"
+            "2. 首轮调用 `fit_check` 建立只读基准（提供参考图时设 `render_overlay=True` 并确认目录已授权），核对配准误差、遮挡排除与发厚检查。\n"
+            "3. 分轮次调用 `fit_solve` / `fit_gaze`，严格遵守顺序：\n"
+            "   - 裸头体块（有独立依据时配合 `crown` `basis` + `sigma_px` 软约束）→ 下颌角/鼻唇颏/耳颈（`头截面`/`颈截面` 须相对该体正交平视）\n"
+            "   - 眼部六项：`头.内眦`/`头.外眦` → `眼.外眦退深比` → `头.眼窝` → `眼.球半径比`/`眼.球心后退比` → 视图级 `fit_gaze`（2/3-DoF）→ `眼.虹膜立体角` → `眼.闭合切面角` → `眼.上睑切面角`/`眼.下睑切面角` → `眼.上睑随动比`/`眼.下睑随动比` → `眼.睑褶`\n"
+            "   - 裸头与五官确认后，再单独校准 `发.*`。\n"
+            "4. 严格遵守 7 条防耦合红线：禁止混调裸头与 `发.*`；禁止 `crown` 试算同时改 `头.颅顶`；禁止 `头.眼窝` 与球体同轮放开；"
+            "禁止 `眼.外眦退深比` 与两眦/眼窝/球体同轮放开；禁止随动比与对应中性睑角同轮放开；禁止 `眼.睑褶` 与上睑切面角/上睑随动比同轮放开；"
+            "禁止 `fit_gaze` 视图参与眼窝/眼球求解。\n"
+            "5. 写回前必须核查：`eye_calibration.width_changed`（`W` 变动）、`errors_px.check`（留出点误差）、`visibility_changed`、`limits_reached` 与 `view-*.png` 叠图。\n"
+            "6. 仅通过携带 `expected_before` 的 `dna_patch`（对应 `suggested_patches`）写入获准副本；"
+            "写回后换新 `out_name` 重跑 `fit_check` 复投，再完成 `dna_compare`、`dna_audit`（确认 `unverified` 为空）与可选 `generate_atlas`。"
         )
 
     @mcp.prompt(name="create_character_guides")

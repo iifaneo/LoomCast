@@ -1,4 +1,4 @@
-LoomCast 0.4.1 · Windows x64 全功能一体包使用说明
+LoomCast 0.4.2 · Windows x64 全功能一体包使用说明
 ==============================================
 
 本包已内置全部功能（无需安装 Python）：
@@ -9,9 +9,9 @@ LoomCast 0.4.1 · Windows x64 全功能一体包使用说明
 通过一键安装脚本安装后，程序位于 %LOCALAPPDATA%\LoomCast\app\ 且已加入 PATH。
 手动解压使用时，请将 LoomCastEditor.exe、loomcast-cli.exe、geometry 和 _internal
 全部留在 LoomCast.exe 同目录。升级前请先关闭旧版。
-可用 PowerShell 执行 Get-FileHash .\LoomCast-0.4.1-win-x64.zip -Algorithm SHA256
+可用 PowerShell 执行 Get-FileHash .\LoomCast-0.4.2-win-x64.zip -Algorithm SHA256
 核对压缩包旁的 .sha256 文件。该版本未做代码签名，请从可信来源取得。
-配合 AI / MCP 的使用方法见 docs/TUTORIAL.md；执行 loomcast-cli doctor 可自检环境
+完整图文教程请直接双击打开 docs\tutorial.html；执行 loomcast-cli doctor 可自检环境
 并直接打印标准 mcpServers JSON 配置。
 个人 DNA 副本、预设、窗口位置记忆与导出的辅助线默认统一保存在应用目录外的：
   %LOCALAPPDATA%\LoomCast\workspace\
@@ -61,13 +61,13 @@ LoomCast 0.4.1 · Windows x64 全功能一体包使用说明
 五、参考图校准模式（Ctrl+Shift+C）
 - 直接将 PNG / JPG / WebP / BMP 参考图拖进浮窗，或点击左侧「载入参考图…」。
 - 切换「🎥 配准相机」用鼠标对齐角色头位与镜头；切换「🎯 画布标点」在画布上点选锚点并区分 observed / register / check 分组。
-- 选好调整范围后，可点右侧「编辑」修改各参数的最大改变量。点「取消」会保留先前输入。
+- 选好调整范围（含眼窝、闭眼角、随动比、睑褶、头高、颈宽深与发顶等预设）后，可点右侧「编辑」修改各参数的最大改变量；完整编辑器同时支持可选的 `crown` 发厚区间 JSON 输入与导入/导出往返校验。点「取消」会保留先前输入。
 - 点击「检查 / 试算 / 反解视线」就地预览拟合前后误差与结构叠图，遵循 7 条防耦合红线保护。
 - 「导出量取」保存镜头、标点、参数和图片路径。请单独保管参考图，关窗前保存草稿。
 - 「导入量取」可以继续编辑已保存的量取数据。试算前请核对每张图与标点是否对齐。
 - 选「写入新副本…」并输入新名称，程序会核对试算并保留同名文件。变更镜头或标点后请重新试算。
 - 更新已有角色时请进入「完整编辑器」，核对副本名后点击「写入副本」。基础女和基础男始终只读。
-- 如需查看全部 95 个头颈字段与定位说明，可在命令行版执行 loomcast atlas 生成离线单文件 HTML 定位图谱。
+- 如需查看全部 95 个头颈字段与定位说明，可在命令行执行 loomcast-cli atlas 生成离线单文件 HTML 定位图谱。
 
 六、内存、导出与退出
 - 常用操作在轻量画布内完成。一次只解码当前视图的预览，标点仍按原图尺寸计算。

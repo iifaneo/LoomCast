@@ -401,3 +401,99 @@ def test_click_through_exit_clears_transparent_flag_and_defers_hotkey(tmp_path):
     finally:
         win.close()
         app.processEvents()
+
+
+def test_ui_calibration_crown_roundtrip_and_validation(tmp_path):
+    import json
+    from unittest.mock import patch
+    from PySide6.QtWidgets import QFileDialog
+
+    app = _get_app()
+    ws = Workspace(tmp_path / "crown_ui_ws")
+    mgr = StageManager(dna="基础女", model="头像", lens="平行")
+    win = LoomCastWindow(ws, mgr)
+    try:
+        win.show()
+        _pump(20)
+        win.toggle_calibration()
+        p = win.calibration_panel
+
+        crown = {
+            "outer": [480, 69],
+            "inward": [0, 1],
+            "range_px": [50, 62],
+            "basis": "同角色贴发参考内弧推定",
+            "sigma_px": 6.0,
+        }
+        meas = {
+            "views": [
+                {
+                    "size": [960, 1200],
+                    "scene": {
+                        "version": 1, "model": "头像", "gaze": {},
+                        "pose": {"头": {"position": [0, 0, 0]}, "颈": {"rotation": [0, 0, 0]}},
+                        "camera": {"lens": "平行", "target": [0, -0.1, 0], "extent": 1.5},
+                    },
+                    "observed": {"左外眦": [299, 551, 1], "右外眦": [661, 551, 1]},
+                    "register": {"眉心": [480, 491], "颏点": [480, 899]},
+                    "crown": crown,
+                }
+            ],
+            "adjust": {"头.半轴[1]": 0.08},
+        }
+        m_path = tmp_path / "crown_meas.json"
+        m_path.write_text(json.dumps(meas, ensure_ascii=False), encoding="utf-8")
+
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(m_path), "JSON")):
+            p._import_measurements()
+        _pump(15)
+
+        assert p._raw_views_payload()[0]["crown"] == crown
+        assert "[顶]" in p.view_combo.itemText(0)
+        assert json.loads(p.crown_edit.toPlainText()) == crown
+
+        # Export preserves crown verbatim
+        exp_path = tmp_path / "crown_exported.json"
+        with patch.object(QFileDialog, "getSaveFileName", return_value=(str(exp_path), "JSON")):
+            p._export_measurements()
+        exported = json.loads(exp_path.read_text(encoding="utf-8"))
+        assert exported["views"][0]["crown"] == crown
+
+        # Check & solve produce crown metrics in report and summary box
+        chk = p.run_check()
+        assert "crown" in chk["report"]["views"][0]
+        assert "发厚区间(只复查)" in p.result_box.toPlainText()
+
+        solved = p.run_solve({"头.半轴[1]": 0.08})
+        assert solved["report"]["views"][0]["crown"]["role"] == "推定区间试算"
+        assert "发厚区间(推定区间试算)" in p.result_box.toPlainText()
+
+        # Invalid crown import fails atomically without mutating current views
+        bad_path = tmp_path / "bad_crown.json"
+        bad_meas = {
+            "views": [
+                {
+                    **meas["views"][0],
+                    "crown": {"outer": [480, 69], "inward": [0, 0], "range_px": [50, 62]},
+                }
+            ]
+        }
+        bad_path.write_text(json.dumps(bad_meas, ensure_ascii=False), encoding="utf-8")
+        with patch.object(QFileDialog, "getOpenFileName", return_value=(str(bad_path), "JSON")):
+            p._import_measurements()
+        assert p._raw_views_payload()[0]["crown"] == crown
+
+        # Editing crown_edit with invalid JSON invalidates result and blocks trial until fixed/cleared
+        p.crown_edit.setPlainText("{")
+        assert p._last_result is None
+        with pytest.raises(ValueError, match="crown"):
+            p.run_check()
+
+        # Clearing crown_edit removes crown cleanly
+        p.crown_edit.setPlainText("")
+        assert "crown" not in p._raw_views_payload()[0]
+        assert "[顶]" not in p.view_combo.itemText(0)
+        assert "crown" not in p.run_check()["report"]["views"][0]
+    finally:
+        win.close()
+        app.processEvents()

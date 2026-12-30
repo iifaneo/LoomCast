@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "loomcast"
-version = "0.4.1"
+version = "0.4.2"
 description = "Cross-software 3D character construction guides, multi-layer vector/PSD exporter, PureRef floating stage, AI-assisted DNA fitting engine, and MCP server."
 readme = "README.md"
 license = "MIT"

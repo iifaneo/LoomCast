@@ -149,7 +149,7 @@ def copy_docs(folder):
     """Ship the tutorial's linked calibration example, with no local test outputs."""
     dest = folder / "docs"
     dest.mkdir(exist_ok=True)
-    for name in ("TUTORIAL.md", "DNA_LICENSE.md", "ARTIST_GUIDE.md", "PERFORMANCE.md"):
+    for name in ("tutorial.html", "DNA_LICENSE.md", "PERFORMANCE.md"):
         shutil.copyfile(ROOT / "docs" / name, dest / name)
     example = Path("examples/synthetic_character_calibration")
     (dest / example).mkdir(parents=True, exist_ok=True)
@@ -170,7 +170,7 @@ REQUIRED = ("LoomCast.exe", "LoomCastEditor.exe", "loomcast-cli.exe",
             "geometry/index.json", "geometry/controls.json",
             "geometry/calibration.json", "geometry/check.json", "geometry/word.json",
             "LICENSE", "THIRD-PARTY-NOTICES.txt", "使用说明.txt", "docs/DNA_LICENSE.md",
-            "docs/TUTORIAL.md", "docs/ARTIST_GUIDE.md", "docs/PERFORMANCE.md",
+            "docs/tutorial.html", "docs/PERFORMANCE.md",
             "licenses/libwebp-COPYING.txt", "licenses/libwebp-PATENTS.txt")
 FORBIDDEN = frozenset(("workspace", ".stage_ipc.json", ".ui_settings.json", ".env", ".git",
                        "__pycache__", ".drag_cache", ".locks", "canvas-error.json",
