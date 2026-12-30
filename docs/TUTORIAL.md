@@ -39,88 +39,56 @@
 
 ---
 
-## 第 1 章：零基础安装与启动（不会敲命令？用 AI Agent 一句话部署）
+## 第 1 章：零基础安装与启动（一句话让 AI Agent 装完全部功能）
 
-### 情况 A：你拿到的是绿色便携版（文件夹里有 `LoomCast.exe`）
+现在**不用再区分什么“便携版 / 源码版 / Python wheel / 独立 UI 版”**了。只有一个完整版，装完就能用全部功能：
 
-这是最省心的方式，**不需要安装任何东西**：
+- 轻量悬浮画布（`LoomCast.exe`，平时画画双击它，仅占约 12 MB 内存）
+- 完整编辑模式（`LoomCastEditor.exe`，复杂拟合/写回角色时自动切换）
+- 内置命令行、离线定位图谱与 **23 工具 MCP 服务**（`loomcast-cli.exe`，**无需单独安装 Python**）
 
-1. 把压缩包**完整解压**到一个你找得到的文件夹（比如 `D:\Tools\LoomCast\`）。
-   - 小提醒：不要直接在压缩包预览界面里双击打开，先解压出来。
-2. 打开解压后的文件夹，找到 **`LoomCast.exe`**，直接**双击**。
-3. 看到浮窗就可以开始使用。请把 `geometry`、`_internal` 和 `LoomCastEditor.exe` 留在原位。升级时先退出旧版，再解压到新文件夹。
+### 最省心的方法：直接对 AI Agent 说一句话
 
-0.4.0 的 Windows 主程序会直接打开轻量画布。复杂拟合、需特殊处理的量取文件或其他场景可能短时启动计算进程，或打开完整编辑器。编辑结束后收起面板，兼容场景会自动返回画布。两边使用相同工作区和本地连接。Python 的 `loomcast ui` 和 `loomcast-ui` 默认启动 Qt 编辑器。如需从命令行打开轻量画布，请先设置 `LOOMCAST_DESKTOP_EXE` 为主程序的完整路径。
+打开任意一款支持操作电脑的 AI 工具（Cursor、Trae、Windsurf、Antigravity、Claude Code 等），直接发这一句：
+
+> **💬 发给 AI Agent 的一句话（一键安装全部功能）**
+>
+> 帮我安装 GitHub 上的 LoomCast
+
+AI 会自动帮你跑完官方一键安装脚本、校验压缩包、创建桌面快捷方式，并把 `doctor` 输出的 MCP 配置接进当前 AI 工具里。以后你只要双击桌面上的 **`LoomCast`** 图标（或者直接跟 AI 说“帮我打开 LoomCast”）就能用了。
 
 > **你的数据存在哪里？**  
-> 绿色便携版会自动把你的角色副本、预设、窗口位置记忆和导出的文件保存在应用文件夹外面的 `%LOCALAPPDATA%\LoomCast\workspace\`（在文件管理器地址栏粘贴这一串回车就能打开）。以后升级或重新解压新版本便携包，你的个人存档**不会丢失**。
-
----
-
-### 情况 B：你拿到的是源码文件夹（里面没有 `LoomCast.exe`）
-
-完全不用慌，你不需要学怎么敲命令，只要让 AI Agent 替你装好就行。
-
-#### 第 1 步：打开一个能帮你操作电脑的 AI Agent
-
-在电脑上打开任意一款支持操作本地文件夹和运行命令的 AI 工具（常见如 **Cursor**、**Trae**、**Windsurf**、**Antigravity**、**Claude Code** 等）。
-
-#### 第 2 步：把 `LoomCast` 文件夹交给它
-
-点击工具界面里的 **「打开文件夹 / Open Folder」**，选中你存放 LoomCast 的那个文件夹（里面能看到 `README.md`、`docs`、`src` 这些东西的那一层）。
-
-#### 第 3 步：复制下面的一句话发给它
-
-把下面整段话复制粘贴到 AI 聊天框里发送：
-
-> **💬 发给 AI Agent 的一句话（自动部署并启动悬浮窗）**
+> 无论用悬浮窗、命令行还是 AI / MCP，现在**默认统一保存在同一个文件夹**：
+> - Windows：`%LOCALAPPDATA%\LoomCast\workspace\`（在文件管理器地址栏粘贴这串回车就能打开）
+> - macOS / Linux：`~/.loomcast/workspace/`
 >
-> 请帮我部署并启动当前文件夹里的 LoomCast 桌面悬浮窗：先检查电脑上是否安装了 Python 3.10 或更高版本（没有的话告诉我怎么安装或帮我安装）；在这个文件夹里创建 `.venv` 虚拟环境并安装包含桌面界面的依赖 `.[ui]`；然后用 UTF-8 模式启动 `loomcast.cli ui --workspace workspace`。全程自动完成，最后用通俗中文告诉我是否启动成功以及以后怎么一键打开。
-
-接下来你只需要做一件事：**当 AI 弹出确认框询问是否允许执行安装/运行操作时，点击「允许 / Run / Accept」**，泡杯茶等它跑完。几分钟后，LoomCast 悬浮窗就会自动弹出来！
-
-#### 顺手再做一个「一劳永逸」的选择
-
-如果你不想以后每次打开都要找 AI，可以再复制下面**任意一句**发给它：
-
-> **💬 发给 AI Agent 的一句话（打包成双击就能开的绿色便携版 `LoomCast.exe`）**
->
-> 请帮我把当前 LoomCast 打包成 Windows 绿色便携版：安装 `.[ui,build]` 依赖并运行 `.\packaging\build_portable.ps1`，完成后告诉我 `LoomCast.exe` 在哪个文件夹里，并帮我打开那个文件夹。
-
-打包完成后，你以后只要像普通软件一样**双击 `dist\LoomCast-0.4.0-win-x64\LoomCast.exe`** 就能打开了。
-
-如果不想打包，只想在桌面留一个双击启动图标，也可以发这一句：
-
-> **💬 发给 AI Agent 的一句话（创建桌面一键启动快捷方式）**
->
-> 请在我的电脑桌面上创建一个名为「LoomCast」的一键启动脚本或快捷方式，双击就能用当前 `.venv` 启动 LoomCast 悬浮窗（记得加 `-X utf8` 并使用当前目录的 `workspace`），不要弹出报错黑框。
-
-当然，最简单的时候也可以随时重新打开这个文件夹，对 AI 说一句：**「帮我启动 LoomCast 悬浮窗」**。
+> 升级或重新安装时，你的角色副本、预设、窗口位置记忆和导出的文件**都不会丢失**。
 
 <details>
-<summary>🔧 给 AI 或进阶玩家看的技术参考（部署命令，不懂可完全忽略）</summary>
-
-环境要求：Python `>= 3.10`（便携版无需 Python）。Windows PowerShell 5.1 下调用 Python 建议加 `-X utf8`，避免中文 JSON 乱码。
+<summary>🔧 给 AI 或进阶玩家看的技术参考（一键安装命令与自检，不懂可完全忽略）</summary>
 
 ```powershell
-# 1. 创建虚拟环境并安装（不含 UI 的纯核心用 -e . ；含悬浮窗用 -e ".[ui]" ；含测试与打包用 -e ".[dev,ui,build]"）
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e ".[ui]"
+# Windows x64（全功能一体包，无需 Python；自动装到 %LOCALAPPDATA%\LoomCast\app 并加入 PATH）
+irm https://raw.githubusercontent.com/iifaneo/LoomCast/main/install.ps1 | iex
 
-# 2. 启动单视角 PureRef 独立悬浮窗（带参考图校准与本地 IPC）
-.\.venv\Scripts\python.exe -X utf8 -m loomcast.cli ui --workspace workspace
+# 检查安装与 MCP 就绪状态，并打印标准 mcpServers JSON 配置
+loomcast-cli doctor
 
-# 3. 安装 Visual Studio 2022 C++ 工具和 Windows SDK 后，在 Windows x64 上构建绿色便携版（输出到 dist\LoomCast-0.4.0-win-x64\LoomCast.exe，不含 Qt6WebEngine*）
-.\.venv\Scripts\python.exe -m pip install -e ".[ui,build]"
-.\packaging\build_portable.ps1
-
-# 4. 可选：使用 uvx 免管理虚拟环境直接运行无头 CLI / MCP
-uvx --from . loomcast --help
-uvx --from . loomcast-mcp --workspace .\workspace
+# 启动悬浮窗 / 离线图谱 / MCP 服务
+loomcast-cli ui
+loomcast-cli atlas --out-name head_neck_atlas
+loomcast-cli mcp
 ```
 
-三个注册命令入口：`loomcast`（统一 CLI）、`loomcast-ui`（直接开悬浮窗）、`loomcast-mcp`（直接开 MCP 服务）。  
-工作区优先级：`--workspace` > `LOOMCAST_WORKSPACE` 环境变量 > 默认值（源码运行为 `./workspace`；便携版为 `%LOCALAPPDATA%\LoomCast\workspace`）。
+```bash
+# macOS / Linux（全功能 Python 包：已默认含 UI + CLI + MCP）
+curl -fsSL https://raw.githubusercontent.com/iifaneo/LoomCast/main/install.sh | bash
+loomcast doctor
+```
+
+工作区优先级：`--workspace` > `LOOMCAST_WORKSPACE` 环境变量 > 默认用户数据目录（Windows：`%LOCALAPPDATA%\LoomCast\workspace`；macOS/Linux：`~/.loomcast/workspace`）。
+
+Windows 全功能一体包内置的 `loomcast-cli.exe` 会自动识别同目录的 `LoomCast.exe`，**无需再手动配置 `LOOMCAST_DESKTOP_EXE`**。
 
 </details>
 
@@ -276,9 +244,9 @@ uvx --from . loomcast-mcp --workspace .\workspace
 
 > **💬 发给 AI Agent 的一句话（自动配置 LoomCast MCP 实时联动）**
 >
-> 请帮我配置 LoomCast 的 MCP 服务（使用本机 `stdio` 模式），让你可以实时控制我正在运行的 LoomCast 悬浮窗。注意让 MCP 使用的 `--workspace` 路径与悬浮窗保持完全一致（源码运行用当前目录的 `workspace`；如果我用的是绿色便携版，用 `%LOCALAPPDATA%\LoomCast\workspace`）。配置好之后告诉我下一步需要重启什么或怎么测试是否连通。
+> 请帮我运行 `loomcast-cli doctor`（macOS/Linux 运行 `loomcast doctor`），把输出的 `mcp_config` 注册到当前工具的 MCP 配置里，让你可以实时控制我的 LoomCast 悬浮窗。配置完成后告诉我是否需要重启以及怎么测试连通。
 
-若希望 AI 在你允许自动启动时打开轻量画布，可在 MCP 宿主的环境变量中设置 `LOOMCAST_DESKTOP_EXE`，填写可信便携包中 `LoomCast.exe` 的完整路径。`stage_set` 的 `auto_launch` 默认关闭。你也可以先双击主程序，再连接同一个工作区。
+Windows 全功能一体包内置的 `loomcast-cli.exe` 会自动识别同目录的 `LoomCast.exe`，并且悬浮窗、CLI 与 MCP 默认共用同一个工作区（`%LOCALAPPDATA%\LoomCast\workspace`），**不需要手动设置 `--workspace` 或 `LOOMCAST_DESKTOP_EXE`**。
 
 **如果要在退出 AI 客户端后继续绘图，请先单独打开 LoomCast，再连接 MCP。** 在本机 Windows 测试中，Python MCP 客户端关闭 stdio 会话时会结束它自动启动的子进程，包括画布。单独打开的窗口可以在断开后继续使用。切换客户端或关闭会话前，建议先保存预设或导出文件。
 
@@ -306,22 +274,32 @@ uvx --from . loomcast-mcp --workspace .\workspace
 
 #### `stdio` 配置示例（推荐默认方式）
 
+Windows 一体包安装后，直接运行 `loomcast-cli doctor` 即可获取精确路径：
+
 ```json
 {
   "mcpServers": {
     "loomcast": {
-      "command": "D:\\LoomCast\\.venv\\Scripts\\python.exe",
-      "args": [
-        "-X", "utf8",
-        "-m", "loomcast.mcp_server",
-        "--workspace", "D:\\LoomCast\\workspace"
-      ]
+      "command": "C:\\Users\\<你的用户名>\\AppData\\Local\\LoomCast\\app\\loomcast-cli.exe",
+      "args": ["mcp"]
     }
   }
 }
 ```
 
-也可改用 `uvx` 启动（`command: "uvx"`, `args: ["--from", "D:\\LoomCast", "loomcast-mcp", "--workspace", "D:\\LoomCast\\workspace"]`）。  
+macOS / Linux 或源码环境：
+
+```json
+{
+  "mcpServers": {
+    "loomcast": {
+      "command": "loomcast-mcp",
+      "args": []
+    }
+  }
+}
+```
+
 拟合时需要读取工作区之外的参考图目录，在 `args` 中追加 `"--allow-ref-dir", "D:\\MyRefs"`（可重复）。
 
 #### 本机回环 `streamable-http` 模式（可选，强制 Bearer Token 鉴权）

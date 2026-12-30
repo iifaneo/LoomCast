@@ -4,84 +4,66 @@
 
 LoomCast is a cross-software 3D character construction guide engine, multi-layer vector/PSD exporter, PureRef-style floating reference stage, **AI-assisted multi-view DNA fitting engine**, and live-linked MCP server.
 
-## Windows portable 0.4.0
+## One-Sentence Install (All Features Included)
 
-Extract the whole `LoomCast-0.4.0-win-x64.zip` into a fresh folder and open **`LoomCast.exe`**. Keep `LoomCastEditor.exe`, `_internal` and `geometry` beside it. Exit the old version before upgrading. The default workspace is `%LOCALAPPDATA%\LoomCast\workspace`. Use `--workspace` or `LOOMCAST_WORKSPACE` to change it.
+No edition matrix, no Python setup on Windows, and no manual environment variables. Tell your AI Agent (Cursor, Trae, Windsurf, Antigravity, Claude Code, etc.):
 
-The Win32 canvas handles everyday drawing, preset cards, reference images and common trial fits. Press `Tab` for controls, `Ctrl+Shift+C` for calibration and `Ctrl+E` to export. Large PNG and PSD files are rendered in strips. Complex fits, custom scenes and updates to existing characters can use the full editor. When the panels are closed and a scene is compatible, the idle editor returns control to the canvas.
+> **Install LoomCast from GitHub for me**
 
-The Python commands `loomcast ui` and `loomcast-ui` open the Qt editor by default. On Windows, set `LOOMCAST_DESKTOP_EXE` to launch the portable canvas and exit the launcher. See the [memory measurements and reproduction steps](docs/PERFORMANCE.md) for the scope of the desktop results.
+### One-Liner Install Commands
 
-## Highlights in v0.4
+- **Windows x64 (All-in-One bundle, no Python required)** — downloads and verifies SHA-256, installs to `%LOCALAPPDATA%\LoomCast\app`, adds to `PATH`, creates shortcuts, runs `doctor`, and prints ready-to-paste MCP JSON:
+  ```powershell
+  irm https://raw.githubusercontent.com/iifaneo/LoomCast/main/install.ps1 | iex
+  ```
+- **macOS / Linux (All-in-One Python package: UI + CLI + MCP)**:
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/iifaneo/LoomCast/main/install.sh | bash
+  ```
 
-- **Python geometry kernel with optional C++ acceleration (`loomcast.core`)**: Headless core with zero GUI or `PySide6` dependencies. Supports Digital Node Archive (223 required + 3 optional fields), 4 models (`头像`, `手部`, `半身`, `全身`) × 14 lens presets, 8 detail-mark groups, eyelid openings, gaze fixation, and a vectorized `WorldGuideCache` for smooth interactive orbiting.
-- **Single-viewport floating stage (Windows canvas and optional Qt editor)**:
-  - Frameless, always-on-top (`Ctrl+Shift+T`), window opacity (`Ctrl+Wheel`), OS-level click-through overlay (`Ctrl+Shift+O` for quick shape checking), and screen-edge snapping.
-  - PureRef mouse gestures, dark HUD (`Tab`), `Yaw`/`Pitch`/`Roll` & 35mm equivalent focal-length `12–200mm` ⇄ `FOV` sliders with **Dolly Zoom (subject-size lock)** enabled by default, 6 view profiles, 4 layer toggles / `Alt`-click solo / opacity sliders, collapsible 12-pen controls, 3 occlusion modes, and preset thumbnail cards.
-  - **Visual Calibration Mode (`Ctrl+Shift+C`)**: Drag reference images onto the canvas as translucent underlays, register camera angles interactively, pick `observed`/`register`/`check` landmarks, run trial fits and gaze solves with live in-memory overlays, and safely write approved patches to workspace DNA copies via optimistic locking.
-  - Native OS Drag-Out handle and quick export bar (`Ctrl+E`).
-- **Multi-View Fitting & Offline Landmark Atlas (`fitting_service` / `overlay_renderer` / `atlas_exporter`)**:
-  - 6-stage bounded damped Gauss-Newton solver enforcing 7 hard anti-coupling red lines (`COUPLING_VIOLATION`), SVD ill-conditioning checks (`ILL_CONDITIONED_FIT`), 2/3-DoF gaze inversion (`fit_gaze`), and diagnostic PNG overlays.
-  - Standalone single-file offline HTML head/neck landmark atlas (`loomcast atlas` / `generate_atlas`).
-- **Four First-Class Exporters (`loomcast.render`)**:
-  - `guides.svg` (4-layer named vector SVG) · `layers/01-透视.svg` ~ `04-定位.svg` (split equal-size vector SVGs for Clip Studio Paint) · `guides.psd` (4-layer RGBA PSD with UTF-16BE layer names & PackBits RLE) · `guides.png` (transparent/paper, zoom crop, labels & legend).
-- **MCP Server v0.4 (23 Tools / 9 Resources / 4 Prompts)**:
-  - Supports default `stdio` and loopback-only Bearer-token `streamable-http`.
-  - Syncs live with a running floating stage over `127.0.0.1` token-authenticated IPC. Use the same workspace for both processes.
+### Agent Checklist (3 Steps)
 
-To let `stage_set(auto_launch=true)` start the Windows canvas, set `LOOMCAST_DESKTOP_EXE` in the MCP host to the absolute path of your trusted `LoomCast.exe`. Both processes must use the same workspace. The Python editor remains the default when this variable is unset.
+1. Run the one-liner for the current OS.
+2. Register the `mcpServers.loomcast` JSON printed by the installer (or by `loomcast-cli doctor` / `loomcast doctor`) into the current Agent/IDE MCP configuration.
+3. Confirm ready (or call `stage_set(auto_launch=true)` to open the floating stage and verify live sync).
 
-## Installation & `uvx`
+## Everything in One Unified Package
 
-The portable desktop package is self-contained. For the CLI, MCP server or Python API on Windows x64 with CPython 3.14, run `python -m pip install .\loomcast-0.4.0-cp314-cp314-win_amd64.whl` from the wheel directory. Append `[ui]` to the filename to install the standalone Qt editor. Other supported Python versions can install from source.
+All components share a single default workspace out of the box (Windows: `%LOCALAPPDATA%\LoomCast\workspace`; macOS/Linux: `~/.loomcast/workspace`):
 
-```powershell
-# Editable install (headless core, zero Qt)
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+- **Native Windows floating canvas (`LoomCast.exe`)**: 11.7 MiB idle working set, 75ms startup; frameless, always-on-top (`Ctrl+Shift+T`), opacity (`Ctrl+Wheel`), click-through overlay (`Ctrl+Shift+O`), HUD (`Tab`), visual calibration (`Ctrl+Shift+C`), quick export (`Ctrl+E`), and native Drag-Out handle.
+- **On-demand Qt full editor (`LoomCastEditor.exe`)**: Seamlessly handles complex fits, custom lenses, and updates to existing character copies, returning to the lightweight canvas when panels close and the scene is compatible.
+- **Built-in CLI & offline landmark atlas (`loomcast-cli.exe` / `loomcast`)**: `doctor` health check and MCP config output, `dna` management/audit, `project` multi-layer export, `fit` multi-view solver, and `atlas` single-file HTML head/neck landmark atlas.
+- **Live-linked MCP Server v0.4.1 (23 Tools / 9 Resources / 4 Prompts)**: Supports `stdio` and loopback-only Bearer-token `streamable-http`. Bundled MCP auto-detects the sibling `LoomCast.exe` and shares the default workspace and local IPC (`127.0.0.1` + Bearer token) without setting `LOOMCAST_DESKTOP_EXE`.
+  - *Note*: Some Windows MCP clients terminate child processes they auto-launched on disconnect. To keep the canvas open after disconnecting, launch `LoomCast.exe` separately first.
+- **Four First-Class Exporters (`loomcast.render`)**: `guides.svg` (4-layer named vector SVG), `layers/01-透视.svg` ~ `04-定位.svg` (split SVGs for CSP), `guides.psd` (4-layer RGBA PSD with PackBits RLE), and `guides.png` (transparent/paper, zoom crop, labels & legend).
+- **Multi-View DNA Fitting Engine**: 6-stage bounded damped Gauss-Newton solver enforcing 7 anti-coupling red lines (`COUPLING_VIOLATION`), SVD ill-conditioning checks (`ILL_CONDITIONED_FIT`), and 2/3-DoF gaze inversion (`fit_gaze`).
 
-# Optional: PureRef floating stage (PySide6-Essentials, zero WebEngine)
-.\.venv\Scripts\python.exe -m pip install -e ".[ui]"
+See [docs/PERFORMANCE.md](docs/PERFORMANCE.md) for measured memory and latency results.
 
-# Run headless CLI / MCP directly with uvx
-uvx --from . loomcast --help
-uvx --from . loomcast-mcp --workspace .\workspace
-```
-
-## Quick Start
-
-Some Windows MCP clients close all the processes they started when the session ends. To keep the canvas open after disconnecting, start `LoomCast.exe` separately and connect the client to the same workspace.
+## Developers / Building from Source
 
 ```powershell
-# Launch the floating stage (with live IPC and Calibration Mode)
-.\.venv\Scripts\python.exe -X utf8 -m loomcast.cli ui --workspace workspace
+# Editable install (now includes PySide6-Essentials, CLI, MCP, and build tools)
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,build]"
 
-# Generate the offline interactive HTML head/neck landmark atlas
-.\.venv\Scripts\python.exe -X utf8 -m loomcast.cli atlas --out-name head_neck_atlas --workspace workspace
+# Run full test suite
+$env:QT_QPA_PLATFORM="offscreen"
+.\.venv\Scripts\python.exe -X utf8 -m pytest --basetemp=.work/pytest-tmp -v
 
-# Run the reproducible synthetic calibration example (StarMist / 星岚)
-.\.venv\Scripts\python.exe -X utf8 docs\examples\synthetic_character_calibration\run_example.py --out .work\example_check
-
-# Windows x64 requires Visual Studio 2022 C++ tools and the Windows SDK
-.\.venv\Scripts\python.exe -m pip install -e ".[ui,build]"
-# Build dist\LoomCast-0.4.0-win-x64\ plus the ZIP archive and SHA-256 file
+# Build the Windows x64 All-in-One bundle (requires VS 2022 C++ tools & Windows SDK)
+# Outputs dist\LoomCast-0.4.1-win-x64\, ZIP, and SHA-256 file
 .\packaging\build_portable.ps1
 
-# Build a source archive and a native wheel for this interpreter with WebP support
-.\.venv\Scripts\python.exe packaging\build_sdk.py
+# Test installer locally without modifying PATH or shortcuts
+.\install.ps1 -LocalZip .\dist\LoomCast-0.4.1-win-x64.zip -InstallDir .work\test-install\app -NoPath -NoShortcut
 
-# Start MCP server (stdio or loopback Streamable HTTP)
-.\.venv\Scripts\python.exe -X utf8 -m loomcast.cli mcp --workspace workspace
-.\.venv\Scripts\python.exe -X utf8 -m loomcast.cli mcp --transport streamable-http --host 127.0.0.1 --port 8765 --workspace workspace
+# Run the synthetic calibration example (StarMist / 星岚)
+.\.venv\Scripts\python.exe -X utf8 docs\examples\synthetic_character_calibration\run_example.py --out .work\example_check
 ```
+
+Optional environment variables: `LOOMCAST_WORKSPACE` (override default workspace), `LOOMCAST_DESKTOP_EXE` (explicit absolute path to `LoomCast.exe`), `LOOMCAST_PURE_PYTHON=1` (skip C++ extension build), `LOOMCAST_REQUIRE_NATIVE=1` (require native accelerator).
 
 ## License
 
-Code is licensed under the [MIT License](LICENSE). Optional desktop UI builds dynamically link `PySide6-Essentials` (LGPLv3). See [docs/DNA_LICENSE.md](docs/DNA_LICENSE.md) for built-in and user-derived DNA template terms.
-
-## Testing
-
-```powershell
-# Run full test suite (install .[dev,ui] to include desktop stage tests; .[dev] skips UI tests cleanly)
-$env:QT_QPA_PLATFORM="offscreen"
-.\.venv\Scripts\python.exe -X utf8 -m pytest --basetemp=.work/pytest-tmp -v
-```
+Code is licensed under the [MIT License](LICENSE). Bundled desktop UI dynamically links `PySide6-Essentials` (LGPLv3). See [docs/DNA_LICENSE.md](docs/DNA_LICENSE.md) for built-in and derived DNA template terms.

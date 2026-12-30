@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "loomcast"
-version = "0.4.0"
+version = "0.4.1"
 description = "Cross-software 3D character construction guides, multi-layer vector/PSD exporter, PureRef floating stage, AI-assisted DNA fitting engine, and MCP server."
 readme = "README.md"
 license = "MIT"
@@ -27,14 +27,16 @@ dependencies = [
     "mcp>=1.30,<2",
     "numpy>=1.24,<3",
     "Pillow>=10.0,<14",
-]
-
-# Add [project.urls] with absolute HTTPS links once a public repository URL is published.
-
-[project.optional-dependencies]
-ui = [
     "PySide6-Essentials>=6.6",
 ]
+
+[project.urls]
+Homepage = "https://github.com/iifaneo/LoomCast"
+Repository = "https://github.com/iifaneo/LoomCast"
+Issues = "https://github.com/iifaneo/LoomCast/issues"
+
+[project.optional-dependencies]
+ui = []
 build = [
     "setuptools>=77",
     "nlohmann_json==3.12.0; sys_platform == 'win32'",

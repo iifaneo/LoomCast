@@ -9,23 +9,13 @@ from PySide6.QtWidgets import QApplication
 
 from ..stage.ipc import StageIPCServer
 from ..stage.state import StageManager
-from ..workspace import Workspace
+from ..workspace import Workspace, default_workspace
 from .win_hotkeys import GlobalHotkeyManager
 from .window import LoomCastWindow
 
 
 def _default_workspace() -> str:
-    env = os.environ.get("LOOMCAST_WORKSPACE")
-    if env:
-        return env
-    # In PyInstaller frozen portable builds, store user data outside the app directory
-    # so rebuilding or upgrading the package never wipes user DNAs, presets, or exports.
-    if getattr(sys, "frozen", False):
-        if os.name == "nt":
-            base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
-            return str(base / "LoomCast" / "workspace")
-        return str(Path.home() / ".loomcast" / "workspace")
-    return "workspace"
+    return default_workspace()
 
 
 def launch_app(

@@ -1,4 +1,4 @@
-include README.md README.en.md LICENSE
+include README.md README.en.md LICENSE install.ps1 install.sh
 include docs/*.md
 recursive-include native *.pyx *.pxi *.hpp *.cpp *.h *.c *.manifest
 recursive-include packaging *.py *.spec *.ps1 *.txt

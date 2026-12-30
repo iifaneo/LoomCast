@@ -51,16 +51,24 @@ def resources(folder):
     rc.extend(['END', 'END', 'BLOCK "VarFileInfo"', 'BEGIN',
                'VALUE "Translation", 0x409, 1200', 'END', 'END', ''])
     (folder / "LoomCast.rc").write_text("\n".join(rc), encoding="ascii")
-    fields.update(InternalName="LoomCastEditor", OriginalFilename="LoomCastEditor.exe",
-                  FileDescription="LoomCast Editor")
-    strings = ", ".join(f"StringStruct({k!r}, {v!r})" for k, v in fields.items())
-    version = (
-        f"VSVersionInfo(ffi=FixedFileInfo(filevers={VERSION}, prodvers={VERSION}, "
-        "mask=63, flags=0, OS=0x40004, fileType=1, subtype=0, date=(0,0)), "
-        f"kids=[StringFileInfo([StringTable('040904B0', [{strings}])]), "
-        "VarFileInfo([VarStruct('Translation', [1033, 1200])])])"
-    )
-    (folder / "editor-version.txt").write_text(version, encoding="ascii")
+    def write_version_info(filename, internal_name, original_filename, description):
+        entry_fields = {
+            **fields,
+            "InternalName": internal_name,
+            "OriginalFilename": original_filename,
+            "FileDescription": description,
+        }
+        strings = ", ".join(f"StringStruct({k!r}, {v!r})" for k, v in entry_fields.items())
+        version = (
+            f"VSVersionInfo(ffi=FixedFileInfo(filevers={VERSION}, prodvers={VERSION}, "
+            "mask=63, flags=0, OS=0x40004, fileType=1, subtype=0, date=(0,0)), "
+            f"kids=[StringFileInfo([StringTable('040904B0', [{strings}])]), "
+            "VarFileInfo([VarStruct('Translation', [1033, 1200])])])"
+        )
+        (folder / filename).write_text(version, encoding="ascii")
+
+    write_version_info("editor-version.txt", "LoomCastEditor", "LoomCastEditor.exe", "LoomCast Editor")
+    write_version_info("cli-version.txt", "loomcast-cli", "loomcast-cli.exe", "LoomCast CLI & MCP Server")
 
 
 def notices(folder):
@@ -73,13 +81,22 @@ def notices(folder):
     for item in ("COPYING", "PATENTS"):
         shutil.copyfile(webp / item, licenses / f"libwebp-{item}.txt")
     shutil.copyfile(Path(sys.base_prefix) / "LICENSE.txt", licenses / "Python.txt")
+    mcp_deps = [
+        "mcp", "pydantic", "pydantic-core", "pydantic-settings", "starlette",
+        "sse-starlette", "uvicorn", "anyio", "httpx", "httpcore", "httpx-sse",
+        "h11", "click", "jsonschema", "jsonschema-specifications", "referencing",
+        "rpds-py", "attrs", "idna", "certifi", "python-dotenv",
+        "python-multipart", "pyjwt", "typing-extensions", "typing-inspection",
+        "annotated-types",
+    ]
     deps = ["Pillow", "numpy", "pywin32", "PyInstaller", "PySide6-Essentials", "shiboken6",
-            "Cython", "nlohmann_json"]
+            "Cython", "nlohmann_json", *mcp_deps]
     versions = {pkg: metadata.version(pkg) for pkg in deps}
-    for pkg in deps[:4]:
+    for pkg in [*deps[:4], *mcp_deps]:
         dist = metadata.distribution(pkg)
-        texts = [f for f in dist.files or [] if ".dist-info/licenses/" in str(f)
-                 or (".dist-info/" in str(f) and f.name.upper().startswith(("LICENSE", "COPYING")))]
+        texts = [f for f in dist.files or [] if ".dist-info/licenses/" in str(f).replace("\\", "/")
+                 or (".dist-info/" in str(f).replace("\\", "/")
+                     and f.name.upper().startswith(("LICENSE", "COPYING", "NOTICE")))]
         if not texts:
             raise RuntimeError(f"No copyright notices found for {pkg}")
         for f in texts:
@@ -101,7 +118,9 @@ https://pypi.org/project/pillow/13.0.0/
 https://www.zlib.net/
 The Windows preview module uses libwebp 1.6.0 (BSD-3-Clause).
 https://developers.google.com/speed/webp/download
-The editor uses CPython, Pillow, NumPy and pywin32. The PyInstaller
+The editor uses CPython, Pillow, NumPy and pywin32. The bundled CLI and MCP
+server additionally include mcp, pydantic, starlette, uvicorn, and their
+runtime dependencies (licenses copied into licenses/). The PyInstaller
 bootloader is distributed under its GPL license with the bootloader
 exception. Cython is a build tool. OpenSSL 3 uses Apache-2.0.
 
@@ -147,7 +166,8 @@ def manifest(folder):
 
 
 SUMS = "SHA256SUMS.txt"
-REQUIRED = ("LoomCast.exe", "LoomCastEditor.exe", "geometry/index.json", "geometry/controls.json",
+REQUIRED = ("LoomCast.exe", "LoomCastEditor.exe", "loomcast-cli.exe",
+            "geometry/index.json", "geometry/controls.json",
             "geometry/calibration.json", "geometry/check.json", "geometry/word.json",
             "LICENSE", "THIRD-PARTY-NOTICES.txt", "使用说明.txt", "docs/DNA_LICENSE.md",
             "docs/TUTORIAL.md", "docs/ARTIST_GUIDE.md", "docs/PERFORMANCE.md",

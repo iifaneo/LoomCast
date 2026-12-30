@@ -159,3 +159,78 @@ def test_simultaneous_calls_are_not_mixed(session_server):
         replies = list(pool.map(lambda value: client.stage_adjust({"yaw": value}), range(72)))
     assert [r["delta"]["yaw"] for r in replies] == list(range(72))
     assert len(calls) == 73
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows desktop path")
+def test_frozen_sibling_desktop_autodetection(tmp_path, monkeypatch):
+    monkeypatch.delenv("LOOMCAST_DESKTOP_EXE", raising=False)
+    bundle = tmp_path / "LoomCast"
+    bundle.mkdir()
+    cli_exe = bundle / "loomcast-cli.exe"
+    desktop_exe = bundle / "LoomCast.exe"
+    cli_exe.write_bytes(b"mock-cli")
+    desktop_exe.write_bytes(b"mock-desktop")
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(cli_exe))
+    assert desktop.configured_desktop() == desktop_exe.resolve()
+
+    override_exe = tmp_path / "custom" / "LoomCast.exe"
+    override_exe.parent.mkdir()
+    override_exe.write_bytes(b"mock-override")
+    monkeypatch.setenv("LOOMCAST_DESKTOP_EXE", str(override_exe))
+    assert desktop.configured_desktop() == override_exe
+
+    monkeypatch.setenv("LOOMCAST_DESKTOP_EXE", "LoomCast.exe")
+    with pytest.raises(LoomCastError, match="绝对路径"):
+        desktop.configured_desktop()
+
+
+def test_default_workspace_prefers_env_then_canonical_user_dir(tmp_path, monkeypatch):
+    from loomcast.workspace import default_workspace
+
+    custom = str(tmp_path / "custom_ws")
+    monkeypatch.setenv("LOOMCAST_WORKSPACE", custom)
+    assert default_workspace() == custom
+
+    monkeypatch.delenv("LOOMCAST_WORKSPACE", raising=False)
+    if sys.platform == "win32":
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "LocalAppData"))
+        assert default_workspace() == str(tmp_path / "LocalAppData" / "LoomCast" / "workspace")
+    else:
+        assert default_workspace().endswith("/.loomcast/workspace")
+
+
+def test_cli_doctor_outputs_valid_json_without_importing_qt(tmp_path):
+    import subprocess
+
+    ws = tmp_path / "doctor_ws"
+    res = subprocess.run(
+        [
+            sys.executable,
+            "-X",
+            "utf8",
+            "-c",
+            (
+                "import io, json, sys, contextlib; "
+                "from loomcast import cli, __version__; "
+                "buf = io.StringIO(); "
+                "code = 0\n"
+                "with contextlib.redirect_stdout(buf):\n"
+                "    code = cli.main(['doctor', '--workspace', sys.argv[1]])\n"
+                "assert code == 0, code\n"
+                "assert 'PySide6' not in sys.modules, 'PySide6 leaked into doctor'\n"
+                "data = json.loads(buf.getvalue())\n"
+                "assert data['ok'] is True, data\n"
+                "assert data['version'] == __version__, data\n"
+                "assert 'loomcast' in data['mcp_config']['mcpServers'], data\n"
+                "print('DOCTOR_OK', data['version'], data['desktop_mode'])\n"
+            ),
+            str(ws),
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    assert "DOCTOR_OK 0.4.1" in res.stdout

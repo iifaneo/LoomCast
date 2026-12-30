@@ -1,15 +1,24 @@
-LoomCast 0.4.0 · Windows x64 便携版使用说明
-========================================
+LoomCast 0.4.1 · Windows x64 全功能一体包使用说明
+==============================================
 
-将 ZIP 完整解压到新文件夹，双击 LoomCast.exe。升级前请先关闭旧版。
-请把 LoomCastEditor.exe、geometry 和 _internal 留在主程序旁边。
-可用 PowerShell 执行 Get-FileHash .\LoomCast-0.4.0-win-x64.zip -Algorithm SHA256
+本包已内置全部功能（无需安装 Python）：
+  - LoomCast.exe       低内存原生 Windows 悬浮画布（日常使用双击此程序）
+  - LoomCastEditor.exe 完整 Qt 编辑器（复杂拟合/特殊镜头/写回角色时自动衔接）
+  - loomcast-cli.exe   内置命令行、离线定位图谱与 23 工具 MCP Server
+
+通过一键安装脚本安装后，程序位于 %LOCALAPPDATA%\LoomCast\app\ 且已加入 PATH。
+手动解压使用时，请将 LoomCastEditor.exe、loomcast-cli.exe、geometry 和 _internal
+全部留在 LoomCast.exe 同目录。升级前请先关闭旧版。
+可用 PowerShell 执行 Get-FileHash .\LoomCast-0.4.1-win-x64.zip -Algorithm SHA256
 核对压缩包旁的 .sha256 文件。该版本未做代码签名，请从可信来源取得。
-配合 AI / MCP 的使用方法见 docs/TUTORIAL.md。
-个人 DNA 副本、预设、窗口位置记忆与导出的辅助线默认保存在应用目录外的：
+配合 AI / MCP 的使用方法见 docs/TUTORIAL.md；执行 loomcast-cli doctor 可自检环境
+并直接打印标准 mcpServers JSON 配置。
+个人 DNA 副本、预设、窗口位置记忆与导出的辅助线默认统一保存在应用目录外的：
   %LOCALAPPDATA%\LoomCast\workspace\
 如需指定其他位置，可设置 LOOMCAST_WORKSPACE 或传入 --workspace <目录>。
-与 MCP 联动时让两边使用相同目录。请勿同时开启两个使用相同工作区的窗口。
+悬浮画布、CLI 与 MCP 默认自动共享同一工作区并经本地 IPC 实时同步；内置 MCP 自动
+识别同目录的 LoomCast.exe，无需手动配置 LOOMCAST_DESKTOP_EXE。
+请勿同时开启两个使用相同工作区的窗口。
 希望断开 AI 后仍保留画布时，请先双击 LoomCast.exe，再连接 MCP。
 部分客户端退出时会同时关闭由它自动启动的画布，退出前请保存预设或导出。
 首次升级建议备份个人文件，尤其是 dna 和 presets。

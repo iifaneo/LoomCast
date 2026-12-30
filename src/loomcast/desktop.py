@@ -10,14 +10,20 @@ from .errors import VALIDATION_ERROR, LoomCastError
 
 
 def configured_desktop() -> Path | None:
-    """Only the host may choose a binary. Never search workspace files or PATH."""
-    configured = os.environ.get("LOOMCAST_DESKTOP_EXE") if sys.platform == "win32" else None
-    if not configured:
+    """Only the host or a sibling executable in a frozen bundle may choose LoomCast.exe."""
+    if sys.platform != "win32":
         return None
-    exe = Path(configured)
-    if not exe.is_absolute() or exe.name.casefold() != "loomcast.exe" or not exe.is_file():
-        raise LoomCastError(VALIDATION_ERROR, "LOOMCAST_DESKTOP_EXE 需要指向 LoomCast.exe 的绝对路径")
-    return exe
+    configured = os.environ.get("LOOMCAST_DESKTOP_EXE")
+    if configured:
+        exe = Path(configured)
+        if not exe.is_absolute() or exe.name.casefold() != "loomcast.exe" or not exe.is_file():
+            raise LoomCastError(VALIDATION_ERROR, "LOOMCAST_DESKTOP_EXE 需要指向 LoomCast.exe 的绝对路径")
+        return exe
+    if getattr(sys, "frozen", False):
+        sibling = Path(sys.executable).resolve().with_name("LoomCast.exe")
+        if sibling.is_file():
+            return sibling
+    return None
 
 
 def launch_configured(args) -> int | None:
@@ -37,8 +43,12 @@ def launch_configured(args) -> int | None:
 
 def main(argv=None):
     """Preserve the standalone loomcast-ui command and its existing arguments."""
-    if sys.platform != "win32" or not os.environ.get("LOOMCAST_DESKTOP_EXE"):
-        from .ui.app import main as qt_main
-        return qt_main(argv)
-    from .cli import main as cli
-    return cli(["ui", *(sys.argv[1:] if argv is None else argv)])
+    if sys.platform == "win32":
+        if os.environ.get("LOOMCAST_DESKTOP_EXE"):
+            from .cli import main as cli
+            return cli(["ui", *(sys.argv[1:] if argv is None else argv)])
+        if configured_desktop() is not None:
+            from .cli import main as cli
+            return cli(["ui", *(sys.argv[1:] if argv is None else argv)])
+    from .ui.app import main as qt_main
+    return qt_main(argv)

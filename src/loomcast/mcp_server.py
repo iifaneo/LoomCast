@@ -44,7 +44,7 @@ from .services import (
     scene_init,
 )
 from .stage import StageIPCClient, StageManager
-from .workspace import Workspace
+from .workspace import Workspace, default_workspace
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 LOOPBACK_HOSTS = frozenset(("127.0.0.1", "localhost", "::1"))
@@ -822,8 +822,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="LoomCast MCP Server (stdio / loopback Streamable HTTP)")
     parser.add_argument(
         "--workspace",
-        default=os.environ.get("LOOMCAST_WORKSPACE", "workspace"),
-        help="可写工作区根目录（默认读取 LOOMCAST_WORKSPACE 或 ./workspace）",
+        default=default_workspace(),
+        help="可写工作区根目录（默认读取 LOOMCAST_WORKSPACE 或用户数据目录）",
     )
     parser.add_argument(
         "--allow-ref-dir",

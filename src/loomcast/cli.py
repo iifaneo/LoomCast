@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sys
 
+from . import __version__
 from .core.validation import keys, read_json
 from .errors import VALIDATION_ERROR, LoomCastError
 from .services import (
@@ -23,7 +24,7 @@ from .services import (
     project_guides,
     scene_init,
 )
-from .workspace import Workspace
+from .workspace import Workspace, default_workspace
 
 
 def _dump(obj) -> None:
@@ -37,9 +38,88 @@ def _ws(args) -> Workspace:
 def _add_ws_arg(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--workspace",
-        default=os.environ.get("LOOMCAST_WORKSPACE", "workspace"),
-        help="可写工作区根目录",
+        default=default_workspace(),
+        help="可写工作区根目录（默认读取 LOOMCAST_WORKSPACE 或用户数据目录）",
     )
+
+
+def _doctor_report(ws: Workspace) -> dict:
+    from importlib.util import find_spec
+    from ._backend import native
+    from .desktop import configured_desktop
+    from .stage.ipc import StageIPCClient
+
+    exe_path = Path(sys.executable).resolve()
+    is_frozen = bool(getattr(sys, "frozen", False))
+    install_mode = "portable_windows" if is_frozen and sys.platform == "win32" else "python"
+
+    desktop_exe = None
+    desktop_error = None
+    try:
+        desktop_path = configured_desktop()
+        desktop_exe = str(desktop_path) if desktop_path is not None else None
+    except LoomCastError as exc:
+        desktop_error = exc.message
+
+    if desktop_exe:
+        desktop_mode = "native_win32"
+    elif find_spec("PySide6") is not None:
+        desktop_mode = "qt"
+    else:
+        desktop_mode = "unavailable"
+
+    workspace_writable = False
+    try:
+        ws.root.mkdir(parents=True, exist_ok=True)
+        workspace_writable = os.access(ws.root, os.W_OK)
+    except OSError:
+        workspace_writable = False
+
+    if is_frozen:
+        mcp_command = str(exe_path)
+        mcp_args: list[str] = ["mcp"]
+    else:
+        script_name = "loomcast-mcp.exe" if sys.platform == "win32" else "loomcast-mcp"
+        sibling_script = exe_path.with_name(script_name)
+        if sibling_script.is_file():
+            mcp_command = str(sibling_script)
+            mcp_args = []
+        else:
+            mcp_command = str(exe_path)
+            mcp_args = ["-X", "utf8", "-m", "loomcast.mcp_server"]
+
+    if ws.root != Path(default_workspace()).resolve():
+        mcp_args.extend(["--workspace", str(ws.root)])
+
+    live_stage_connected = False
+    try:
+        live_stage_connected = StageIPCClient(ws).is_alive()
+    except Exception:
+        live_stage_connected = False
+
+    report = {
+        "ok": bool(workspace_writable and desktop_mode != "unavailable" and desktop_error is None),
+        "version": __version__,
+        "install_mode": install_mode,
+        "executable": str(exe_path),
+        "desktop_exe": desktop_exe,
+        "desktop_mode": desktop_mode,
+        "native_acceleration": native is not None,
+        "workspace": str(ws.root),
+        "workspace_writable": workspace_writable,
+        "live_stage_connected": live_stage_connected,
+        "mcp_config": {
+            "mcpServers": {
+                "loomcast": {
+                    "command": mcp_command,
+                    "args": mcp_args,
+                }
+            }
+        },
+    }
+    if desktop_error is not None:
+        report["desktop_error"] = desktop_error
+    return report
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -176,6 +256,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_atlas.add_argument("--dna", default=None, help="主角色 DNA（省略时默认对照基础女与基础男）")
     p_atlas.add_argument("--compare", default=None, help="可选对比角色 DNA")
     p_atlas.add_argument("--out-name", default="head_neck_atlas", help="atlas/ 下的输出文件名")
+
+    # doctor
+    p_doc = sub.add_parser("doctor", help="检查安装环境、桌面画布与 MCP 就绪状态，并输出标准 MCP 配置")
+    _add_ws_arg(p_doc)
 
     return parser
 
@@ -331,6 +415,8 @@ def main(argv: list[str] | None = None) -> int:
                     out_name=args.out_name,
                 )
             )
+        elif args.command == "doctor":
+            _dump(_doctor_report(ws))
         return 0
     except LoomCastError as exc:
         print(json.dumps(exc.to_dict(), ensure_ascii=False, indent=2), file=sys.stderr)

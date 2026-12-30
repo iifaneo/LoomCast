@@ -1,11 +1,23 @@
 """Workspace directory sandbox with symlink/junction rejection and allowlisted reference dirs."""
 from collections.abc import Sequence
 from contextlib import contextmanager
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .core.validation import child, slug
 from .errors import CONFLICT_OR_EXISTS, SANDBOX_VIOLATION, VALIDATION_ERROR, LoomCastError
+
+
+def default_workspace() -> str:
+    """Return the canonical user workspace shared by desktop canvas, CLI, and MCP."""
+    env = os.environ.get("LOOMCAST_WORKSPACE")
+    if env:
+        return env
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+        return str(base / "LoomCast" / "workspace")
+    return str(Path.home() / ".loomcast" / "workspace")
 
 
 class Workspace:

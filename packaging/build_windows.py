@@ -77,12 +77,70 @@ def build_canvas(stage, data):
 
 
 def smoke_tests(stage, bundle):
+    import json
+
     for exe in ("LoomCast.exe", "LoomCastEditor.exe"):
         workspace = stage / ("smoke_" + exe[:-4])
         run(bundle/exe, "--smoke-test-exit", "--workspace", workspace,
             creationflags=subprocess.CREATE_NO_WINDOW, timeout=60)
         if not workspace.is_dir() or (workspace / ".stage_ipc.json").exists():
             raise RuntimeError(f"Invalid smoke test workspace for {exe}")
+
+    cli_exe = bundle / "loomcast-cli.exe"
+    cli_ws = stage / "smoke_cli"
+    env = {k: v for k, v in os.environ.items() if k.upper() != "LOOMCAST_DESKTOP_EXE"}
+    env["PYTHONUTF8"] = "1"
+
+    def run_cli(*args):
+        res = subprocess.run(
+            [str(cli_exe), *map(str, args)],
+            cwd=ROOT, env=env, capture_output=True, text=True, encoding="utf-8",
+            creationflags=subprocess.CREATE_NO_WINDOW, timeout=60, check=True,
+        )
+        return res.stdout
+
+    doctor = json.loads(run_cli("doctor", "--workspace", cli_ws))
+    if (not doctor.get("ok") or doctor.get("install_mode") != "portable_windows"
+            or doctor.get("desktop_mode") != "native_win32"
+            or Path(doctor.get("desktop_exe", "")).resolve() != (bundle / "LoomCast.exe").resolve()
+            or not doctor.get("native_acceleration")):
+        raise RuntimeError(f"Unexpected doctor output: {doctor}")
+
+    dnas = json.loads(run_cli("dna", "list", "--workspace", cli_ws))
+    dna_names = {item["name"] for item in dnas}
+    if not {"基础女", "基础男"}.issubset(dna_names):
+        raise RuntimeError(f"Missing builtin DNA in cli dna list: {dna_names}")
+
+    run_cli("atlas", "--out-name", "smoke_atlas", "--workspace", cli_ws)
+    atlas_file = cli_ws / "atlas" / "smoke_atlas.html"
+    if not atlas_file.is_file() or atlas_file.stat().st_size <= 10000:
+        raise RuntimeError(f"Invalid smoke atlas output: {atlas_file}")
+
+    run_cli("ui", "--smoke-test-exit", "--workspace", cli_ws)
+    if (cli_ws / ".stage_ipc.json").exists():
+        raise RuntimeError("Leftover .stage_ipc.json after loomcast-cli ui smoke test")
+
+    # MCP stdio handshake check against the frozen CLI executable.
+    mcp_check = (
+        "import asyncio, json, sys\n"
+        "from mcp import ClientSession, StdioServerParameters\n"
+        "from mcp.client.stdio import stdio_client\n"
+        "async def main():\n"
+        "    params = StdioServerParameters(command=sys.argv[1], args=['mcp', '--workspace', sys.argv[2]])\n"
+        "    async with stdio_client(params) as streams, ClientSession(*streams) as session:\n"
+        "        await session.initialize()\n"
+        "        tools = await session.list_tools()\n"
+        "        assert len(tools.tools) == 23, f'expected 23 tools, got {len(tools.tools)}'\n"
+        "        r1 = await session.call_tool('dna_list', {})\n"
+        "        assert not r1.isError and '基础女' in r1.content[0].text\n"
+        "        r2 = await session.call_tool('stage_get', {})\n"
+        "        assert not r2.isError and json.loads(r2.content[0].text)['stage_mode'] == 'headless'\n"
+        "asyncio.run(main())\n"
+    )
+    subprocess.run(
+        [sys.executable, "-X", "utf8", "-c", mcp_check, str(cli_exe), str(cli_ws)],
+        cwd=ROOT, env=env, creationflags=subprocess.CREATE_NO_WINDOW, timeout=60, check=True,
+    )
 
 
 def main():
