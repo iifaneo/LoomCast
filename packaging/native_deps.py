@@ -104,8 +104,11 @@ def canvas_libs(directory):
         "adler32", "crc32", "deflate", "trees", "zutil", "inflate", "inftrees", "inffast", "uncompr",
     )]
     files = [pil / "Draw.c", pil / "Mode.c", ROOT / "native/stage/mask.c", *zfiles]
+    # Pillow includes Python.h for types only. Before Python 3.14, pyconfig.h
+    # needs Py_NO_ENABLE_SHARED to suppress MSVC's automatic pythonXY.lib link.
+    no_python_lib = "/DPy_NO_LINK_LIB" if sys.version_info >= (3, 14) else "/DPy_NO_ENABLE_SHARED"
     subprocess.run(["cl.exe", "/nologo", "/MP4", "/MT", "/c", "/O2", "/Gy", "/DNDEBUG",
-                    "/DPy_NO_LINK_LIB", "/D_CRT_SECURE_NO_WARNINGS", f"/I{pil}",
+                    no_python_lib, "/D_CRT_SECURE_NO_WARNINGS", f"/I{pil}",
                     "/I" + sysconfig.get_path("include"), *files], cwd=root, check=True)
     subprocess.run(["lib.exe", "/nologo", "/OUT:graphics.lib",
                     *(p.stem + ".obj" for p in files)], cwd=root, check=True)
