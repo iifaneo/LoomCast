@@ -52,7 +52,7 @@ def _layout(
     if layers is not None:
         unknown = set(layers) - set(GUIDE_LAYERS)
         if unknown:
-            raise ValueError("未知图层 " + ", ".join(sorted(unknown)))
+            raise ValueError("Unknown layer " + ", ".join(sorted(unknown)))
         selected = set(layers)
         merged_layer_vis = {layer: (layer in selected) for layer in GUIDE_LAYERS}
 
@@ -68,10 +68,10 @@ def _layout(
     src_w, src_h = int(ir["width"]), int(ir["height"])
     if box is not None:
         if len(box) != 4:
-            raise ValueError("box 需为 [x, y, w, h]")
+            raise ValueError("Supply box as [x, y, w, h]")
         bx, by, bw, bh = [float(v) for v in box]
         if bw <= 0 or bh <= 0:
-            raise ValueError("box 宽高必须为正")
+            raise ValueError("Box width and height must be positive")
         eff_zoom = float(number(2 if zoom is None else zoom, 1, 8, "zoom"))
         render_scale = eff_zoom
         out_w = max(1, int(round(bw * render_scale)))

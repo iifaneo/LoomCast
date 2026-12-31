@@ -3,8 +3,8 @@
 
 namespace lc {
 inline V triple(const Json &value) {
-    require(value.is_array() && value.size()==3,"无效的视线方向");
-    for (auto &d:value) require(d.is_number() && std::abs(d.get<double>())<1e15,"无效的视线坐标");
+    require(value.is_array() && value.size()==3,"Invalid gaze direction");
+    for (auto &d:value) require(d.is_number() && std::abs(d.get<double>())<1e15,"Invalid gaze coordinates");
     return {value[0],value[1],value[2]};
 }
 
@@ -17,10 +17,9 @@ struct Eye {
     double radius,iris,openness;
     std::array<double,3> angles{};
     std::array<double,2> gain{};
-    std::array<int,9> strokes{},marks{};
+    std::array<int,9> strokes{};
     int ring=-1, equator=-1;
     bool open=true;
-    std::array<V,4> details{};
     std::array<V,9> landmarks{};
     V direction{},horizontal{},verticalAxis{};
     double pitchAngle=0,amount=1;
@@ -28,27 +27,27 @@ struct Eye {
     static V arc(V a,V b,double t) {return a*std::cos(t)+b*std::sin(t);}
     Eye(const Json &s,const vector<Guide> &guides) {
         side=s.at("side").get<string>();
-        require(side=="左" || side=="右","无效的眼睛方向");
+        require(side=="Left" || side=="Right","Invalid eye direction");
         center=triple(s.at("center"));across=triple(s.at("across"));up=triple(s.at("up"));
         front=triple(s.at("front"));inner=triple(s.at("inner"));outer=triple(s.at("outer"));
         outerRay=triple(s.at("outer_ray"));crease=triple(s.at("crease"));
         radius=s.at("radius");iris=s.at("iris");openness=s.at("openness");
         require(radius>0 && radius<1e9 && iris>=0 && iris<=radius && openness>=0 && openness<=1,
-                "无效的眼球尺寸");
-        for (auto [name,n]:{std::pair{"angles",3},{"gain",2},{"strokes",9},{"marks",9}})
-            require(s.at(name).is_array() && s.at(name).size()==size_t(n),"无效的眼睑数据长度");
+                "Invalid eye size");
+        for (auto [name,n]:{std::pair{"angles",3},{"gain",2},{"strokes",9}})
+            require(s.at(name).is_array() && s.at(name).size()==size_t(n),"Invalid eyelid record length");
         angles=s.at("angles").get<std::array<double,3>>();
         gain=s.at("gain").get<std::array<double,2>>();
         require(angles[1]>-pi/2 && angles[1]<angles[2] && angles[2]<angles[0] &&
-                angles[0]<pi/2 && gain[0]>=0 && gain[0]<=1 && gain[1]>=0 && gain[1]<=1,"无效的眼睑参数");
+                angles[0]<pi/2 && gain[0]>=0 && gain[0]<=1 && gain[1]>=0 && gain[1]<=1,"Invalid eyelid parameters");
         const int sizes[]={97,2,0,25,2,33,25,2,33};
         auto index=[&](const char *key,int kind,int n) {
             auto &i=s.at(key);
-            require(i.is_number_integer() && i>=-1 && i<int(guides.size()),"无效的眼球索引");
+            require(i.is_number_integer() && i>=-1 && i<int(guides.size()),"Invalid eyeball index");
             int id=i.get<int>();
             if (id>=0) {
                 auto r=guides[id].record;
-                require(r.kind==kind && r.count==unsigned(n),"无效的眼球笔路");
+                require(r.kind==kind && r.count==unsigned(n),"Invalid eye stroke");
             }
             return id;
         };
@@ -57,16 +56,15 @@ struct Eye {
         for (int k=0;k<9;k++) {
             auto load=[&](const char *name) {
                 auto &v=s.at(name).at(k);
-                require(v.is_number_integer() && v>=-1 && v<int(guides.size()),"无效的视线索引");
+                require(v.is_number_integer() && v>=-1 && v<int(guides.size()),"Invalid gaze index");
                 return v.get<int>();
             };
-            strokes[k]=load("strokes");marks[k]=load("marks");
+            strokes[k]=load("strokes");
             if (strokes[k]>=0) {
                 auto &r=guides.at(strokes[k]).record;
                 require(!r.kind && (k==2 ? r.count>=129 && r.count<=131 : r.count==unsigned(sizes[k])),
-                        "无效的视线曲线");
+                        "Invalid gaze curve");
             }
-            if (marks[k]>=0) require(guides.at(marks[k]).record.count==1,"无效的视线定位点");
         }
     }
     bool validTarget(V t) const {
@@ -75,7 +73,7 @@ struct Eye {
     }
     bool supports(double open) const {
         if ((open==0.)==(openness==0.)) return true;
-        if (!openness || marks[5]>=0 || marks[6]>=0 || marks[7]>=0) return false;
+        if (!openness) return false;
         for (int k=6;k<9;++k) if (strokes[k]<0 || strokes[k]==strokes[k-3]) return false;
         return true;
     }
@@ -110,8 +108,8 @@ struct Eye {
         V pins[9]={pole,pupil-right*iris,pupil+right*iris,pupil+vertical*iris,pupil-vertical*iris,
                    {},{},center+arc(front,up,angles[2])*radius,{}};
         double pitch=gaze ? std::asin(clamp(aim.dot(up),-1.,1.)) : 0.;
-        double open=scene.contains("expression")?scene.at("expression").value(side+"眼开度",1.):1.;
-        require(open>=0. && open<=1. && supports(open), "眼睑开度需要重新载入笔路");
+        double open=scene.contains("expression")?scene.at("expression").value(side+"EyeOpenness",1.):1.;
+        require(open>=0. && open<=1. && supports(open), "Reload strokes to update eyelid openness");
         if (openness) for (int k=6;k<9;++k)
             if (strokes[k]>=0) guides[strokes[k]].hidden=!open;
         double levels[2]{};
@@ -152,14 +150,10 @@ struct Eye {
             guides[strokes[2]].points.resize(count);
             for (int i=0;i<count;++i) set(2,i,center+arc(front,up,values[i])*radius);
         }
-        for (int i=0;i<9;++i) {
-            if (marks[i]>=0) guides[marks[i]].points.at(0)=pins[i];
-        }
         std::copy(pins,pins+9,landmarks.begin());
         direction=aim;horizontal=right;verticalAxis=vertical;
         pitchAngle=pitch; amount=open;
         this->open=open>0;
-        for (int i=0;i<4;++i) details[i]=pins[i+5];
     }
 };
 } // namespace lc

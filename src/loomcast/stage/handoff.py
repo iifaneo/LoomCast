@@ -83,9 +83,9 @@ def process_batch(stream, packet):
             result = calculate(ws, manager, panel["views"], panel["index"], tool, text=panel["adjust"])
             panel.update(result)
         except (LoomCastError, ValueError, TypeError, ArithmeticError, KeyError, OSError, RuntimeError) as exc:
-            operation = {"check": "检查", "gaze": "视线反解", "solve": "试算"}[tool]
+            operation = {"check": "Check", "gaze": "Solve gaze", "solve": "Trial fit"}[tool]
             message = exc.message if isinstance(exc, LoomCastError) else str(exc)
-            packet["feedback"] = panel["summary"] = f"{operation}失败：{message}"
+            packet["feedback"] = panel["summary"] = f"{operation} failed. {message}"
         packet.update(manager.session(), trial=True, drafts=encode(drafts).decode("utf-8"))
         if not packet.get("peers"):
             return return_packet(stream, packet, ws)
@@ -101,19 +101,19 @@ def process_batch(stream, packet):
         else:
             if copy:
                 copied = result.get("clipboard", {}).get("copied")
-                packet["feedback"] = "已复制到剪贴板" if copied else "剪贴板不可用（已保存 PNG）"
+                packet["feedback"] = "Copied to clipboard" if copied else "Clipboard unavailable. PNG saved"
             else:
                 packet["quick"]["visible"] = False
-                packet["feedback"] = f"已导出到 projections/{result['name']}"
+                packet["feedback"] = f"Exported to projections/{result['name']}"
         if not packet.get("peers"):
             return return_packet(stream, packet, ws)
     if packet["command"] == "preset":
         try:
             name = packet["action"]["name"]
             manager.apply_preset(ws, preset_get(ws, name), source="preset")
-            packet["feedback"] = f"已应用预设「{name}」"
+            packet["feedback"] = f"Applied preset “{name}”"
         except (LoomCastError, ValueError, KeyError, TypeError, OSError) as exc:
-            packet["feedback"] = f"应用预设失败：{exc}"
+            packet["feedback"] = f"Cannot apply preset. {exc}"
         packet.update(manager.session())
         if not packet.get("peers"):
             return return_packet(stream, packet, ws)

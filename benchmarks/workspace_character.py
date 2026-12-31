@@ -19,21 +19,21 @@ from windows_session import Session, finish_frame, frame
 
 
 def exercise(exe, root, model, complex_rig=False):
-    ws, old = Workspace(root / "当前"), Workspace(root / "旧版")
-    name = "星岚 试算-2"
+    ws, old = Workspace(root / "Current"), Workspace(root / "Legacy")
+    name = "StarMist trial-2"
     for workspace in (ws, old):
         workspace.root.mkdir()
-        dna_copy(workspace, "基础女", name)
+        dna_copy(workspace, "base_female", name)
         nodes = resolve_dna(workspace, name)[0]["nodes"]
         dna_patch(workspace, name, [
-            {"key": "头.下颌角", "expected_before": nodes["头.下颌角"], "after": [110., -.63, .029]},
-            {"key": "头.鼻尖", "expected_before": nodes["头.鼻尖"], "after": [0., -.36, .25]},
-            {"key": "头.眉心", "expected_before": nodes["头.眉心"],
-             "after": [0., nodes["头.眉心"][1] + .014, nodes["头.眉心"][2]]},
+            {"key": "Head.JawAngle", "expected_before": nodes["Head.JawAngle"], "after": [110., -.63, .029]},
+            {"key": "Head.NoseTip", "expected_before": nodes["Head.NoseTip"], "after": [0., -.36, .25]},
+            {"key": "Head.Glabella", "expected_before": nodes["Head.Glabella"],
+             "after": [0., nodes["Head.Glabella"][1] + .014, nodes["Head.Glabella"][2]]},
         ])
         if complex_rig:
-            dna_patch(workspace, name, [{"key": "头.半轴", "expected_before": nodes["头.半轴"],
-                                          "after": [v*1.013 for v in nodes["头.半轴"]]}])
+            dna_patch(workspace, name, [{"key": "Head.SemiAxes", "expected_before": nodes["Head.SemiAxes"],
+                                          "after": [v*1.013 for v in nodes["Head.SemiAxes"]]}])
     reference = StageManager(dna=name, model=model)
     reference.set_state(old, background_mode="gray", source="ui", update_anchor=False)
     client = StageIPCClient(ws, timeout=30)
@@ -54,12 +54,12 @@ def exercise(exe, root, model, complex_rig=False):
         for n in range(24):
             delta = {"yaw": -.75, "pitch": .25}
             if n == 12:
-                if model == "手部":
-                    delta.update(detail_marks=["指垫", "指甲"])
+                if model == "hand":
+                    delta.update(detail_marks=["FingerPad", "Nails"])
                 else:
                     delta.update(left_eye_open=.45, jaw_angle=8.25, head_rot=[4.25, 7., -3.5],
-                                 gaze_mode="camera", detail_marks=["口唇", "鼻耳", "眼睑"])
-                    if model == "头像":
+                                 gaze_mode="camera", detail_marks=["Lips", "NoseAndEar", "Eyelids"])
+                    if model == "portrait":
                         delta["neck_rot"] = [3., 1.5, -4.]
                 delta.update(occlusion_mode="dim_occluded")
             ref = reference.adjust(old, delta)
@@ -70,17 +70,17 @@ def exercise(exe, root, model, complex_rig=False):
         before = client.stage_get(include_landmarks=True)
         equal(reference.snapshot(old, include_landmarks=True), before)
         session.phase = "export"
-        options = dict(out_name="工作区自检", formats=["ir", "svg_layered", "svg_split", "psd", "png"])
+        options = dict(out_name="Workspace check", formats=["ir", "svg_layered", "svg_split", "psd", "png"])
         actual = client.stage_export(**options)
         time.sleep(.15)
         session.phase = "after"
         assert not list(ws.root.glob(".canvas-*.tmp"))
         layers = compare_exports(reference.export_current(old, **options), actual)
-        if model == "头像":
+        if model == "portrait":
             count = frame(hwnd, True)
             session.phase = "reload"
             for workspace in (old, ws):
-                dna_patch(workspace, name, [{"key": "头.鼻尖", "expected_before": [0., -.36, .25],
+                dna_patch(workspace, name, [{"key": "Head.NoseTip", "expected_before": [0., -.36, .25],
                                               "after": [0., -.36, .269]}])
             wait_for(lambda: frame(hwnd, True) > count, 12)
             wait_for(lambda: session.pids() == [proc.pid] and not list(ws.root.glob(".canvas-*.tmp")), 35)
@@ -100,7 +100,7 @@ def exercise(exe, root, model, complex_rig=False):
             finish_frame(hwnd, expected["revision"])
             time.sleep(.25)
             session.phase = "switch"
-            for target in ("基础女", name):
+            for target in ("base_female", name):
                 actual = client.stage_set(dna=target, occlusion_mode="full")
                 equal(reference.set_state(old, dna=target, occlusion_mode="full"), actual)
                 finish_frame(hwnd, actual["revision"])
@@ -114,18 +114,18 @@ def exercise(exe, root, model, complex_rig=False):
                 for field in ("references", "nodes"):
                     broken = json.loads(previous)
                     if field == "nodes":
-                        broken[field]["头.鼻尖"][0] = False
+                        broken[field]["Head.NoseTip"][0] = False
                     else:
-                        broken[field] = ["　\u2002"]
+                        broken[field] = ["\u3000\u2002"]
                     path.write_text(json.dumps(broken, ensure_ascii=False), encoding="utf-8")
                     try:
-                        client.stage_export(out_name="禁止旧值", formats=["png"])
+                        client.stage_export(out_name="Stale value forbidden", formats=["png"])
                     except LoomCastError as exc:
-                        assert exc.code == "VALIDATION_ERROR" and ("references" in str(exc) or "头.鼻尖" in str(exc)), exc
+                        assert exc.code == "VALIDATION_ERROR" and ("references" in str(exc) or "Head.NoseTip" in str(exc)), exc
                     else:
-                        raise AssertionError("使用了无效角色导出")
+                        raise AssertionError("Export used an invalid character")
                     wait_for(lambda: session.pids() == [proc.pid] and not list(ws.root.glob(".canvas-*.tmp")), 20)
-                    assert not (ws.projections_dir / "禁止旧值").exists()
+                    assert not (ws.projections_dir / "Stale value forbidden").exists()
                     equal(unchanged, client.stage_get())
                 count = frame(hwnd, True)
                 path.write_bytes(previous + b" ")
@@ -151,7 +151,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("exe", type=Path)
     cli.add_argument("--out", required=True, type=Path)
-    cli.add_argument("--models", nargs="+", default=["头像", "手部", "半身", "全身"])
+    cli.add_argument("--models", nargs="+", default=["portrait", "hand", "half_body", "full_body"])
     cli.add_argument("--complex", action="store_true", help="Change the entire underlying head shape")
     args = cli.parse_args()
     args.out.parent.mkdir(parents=True, exist_ok=True)

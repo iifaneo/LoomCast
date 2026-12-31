@@ -117,8 +117,8 @@
     "equal_ir": 1312,
     "failures": [],
     "audited": {
-      "基础女": 226,
-      "基础男": 226
+      "base_female": 226,
+      "base_male": 226
     }
   },
   "world_cache": {
@@ -482,28 +482,28 @@
         },
         "layers": [
           {
-            "name": "透视",
+            "name": "Perspective",
             "visible": false,
             "opacity": 255,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "结构",
+            "name": "Structure",
             "visible": false,
             "opacity": 145,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "切面",
+            "name": "Planes",
             "visible": false,
             "opacity": 255,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "定位",
+            "name": "Markers",
             "visible": false,
             "opacity": 255,
             "kind": "paintlayer",
@@ -553,28 +553,28 @@
         },
         "layers": [
           {
-            "name": "透视",
+            "name": "Perspective",
             "visible": true,
             "opacity": 255,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "结构",
+            "name": "Structure",
             "visible": true,
             "opacity": 145,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "切面",
+            "name": "Planes",
             "visible": false,
             "opacity": 255,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "定位",
+            "name": "Markers",
             "visible": true,
             "opacity": 255,
             "kind": "paintlayer",
@@ -624,35 +624,35 @@
         },
         "layers": [
           {
-            "name": "纸底",
+            "name": "Paper",
             "visible": true,
             "opacity": 255,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "透视",
+            "name": "Perspective",
             "visible": true,
             "opacity": 255,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "结构",
+            "name": "Structure",
             "visible": true,
             "opacity": 255,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "切面",
+            "name": "Planes",
             "visible": true,
             "opacity": 255,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "定位",
+            "name": "Markers",
             "visible": true,
             "opacity": 255,
             "kind": "paintlayer",
@@ -696,28 +696,28 @@
         },
         "layers": [
           {
-            "name": "透视",
+            "name": "Perspective",
             "visible": true,
             "opacity": 255,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "结构",
+            "name": "Structure",
             "visible": true,
             "opacity": 255,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "切面",
+            "name": "Planes",
             "visible": true,
             "opacity": 255,
             "kind": "paintlayer",
             "shapes": null
           },
           {
-            "name": "定位",
+            "name": "Markers",
             "visible": true,
             "opacity": 255,
             "kind": "paintlayer",
@@ -748,7 +748,7 @@
         ]
       },
       {
-        "file": "transparent/layers/01-透视.svg",
+        "file": "transparent/layers/01-Perspective.svg",
         "size": [
           960,
           1200
@@ -770,7 +770,7 @@
         ]
       },
       {
-        "file": "transparent/layers/02-结构.svg",
+        "file": "transparent/layers/02-Structure.svg",
         "size": [
           960,
           1200
@@ -792,7 +792,7 @@
         ]
       },
       {
-        "file": "transparent/layers/03-切面.svg",
+        "file": "transparent/layers/03-Planes.svg",
         "size": [
           960,
           1200
@@ -814,7 +814,7 @@
         ]
       },
       {
-        "file": "transparent/layers/04-定位.svg",
+        "file": "transparent/layers/04-Markers.svg",
         "size": [
           960,
           1200
@@ -1308,7 +1308,7 @@
   },
   "character": {
     "custom": {
-      "头像": {
+      "portrait": {
         "startup": [
           1,
           13.055,
@@ -1360,7 +1360,7 @@
           13.609
         ]
       },
-      "手部": {
+      "hand": {
         "startup": [
           1,
           12.672,
@@ -1387,7 +1387,7 @@
           11.91
         ]
       },
-      "半身": {
+      "half_body": {
         "startup": [
           1,
           13.418,
@@ -1414,7 +1414,7 @@
           13.867
         ]
       },
-      "全身": {
+      "full_body": {
         "startup": [
           1,
           13.547,
@@ -1443,7 +1443,7 @@
       }
     },
     "complex": {
-      "头像": {
+      "portrait": {
         "startup": [
           2,
           50.93,
@@ -1485,7 +1485,7 @@
           12.887
         ]
       },
-      "手部": {
+      "hand": {
         "startup": [
           2,
           48.094,
@@ -1512,7 +1512,7 @@
           12.051
         ]
       },
-      "半身": {
+      "half_body": {
         "startup": [
           2,
           53.41,
@@ -1539,7 +1539,7 @@
           12.145
         ]
       },
-      "全身": {
+      "full_body": {
         "startup": [
           2,
           54.726,
@@ -2164,10 +2164,10 @@
     ],
     "zoom_reset": true,
     "layers": [
-      "切面",
-      "定位",
-      "结构",
-      "透视"
+      "Planes",
+      "Markers",
+      "Structure",
+      "Perspective"
     ],
     "resize_count": 4,
     "persisted": true,

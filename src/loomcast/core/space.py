@@ -15,13 +15,13 @@ def linspace(start, stop, count):
 
 def scalar(x):
     if type(x) not in (int, float) or not isfinite(x):
-        raise ValueError(f"需要有限数值，收到 {x!r}")
+        raise ValueError(f"Expected a finite number, got {x!r}")
     return float(x)
 
 
 def vector(x, n=3):
     if not isinstance(x, (list, tuple)) or len(x) != n:
-        raise ValueError(f"需要 {n} 个分量，收到 {x!r}")
+        raise ValueError(f"Expected {n} components, got {x!r}")
     return tuple(map(scalar, x))
 
 
@@ -65,7 +65,7 @@ def cross(a, b):
 def unit(a):
     length = sqrt(dot(a, a))
     if length <= EPS:
-        raise ValueError("轴线长度为零，或相机向上方向与视线平行")
+        raise ValueError("The axis has zero length or the camera up vector is parallel to the viewing direction")
     return scale(a, 1/length)
 
 
@@ -95,7 +95,7 @@ def fov_to_focal_mm(fov_deg: float) -> float:
     """Convert vertical FOV (degrees) to 35mm full-frame equivalent focal length (24mm height)."""
     fov = scalar(fov_deg)
     if not 0 < fov < 180:
-        raise ValueError("垂直视角必须在 (0, 180) 度之间")
+        raise ValueError("Vertical field of view must be in (0, 180) degrees")
     return 12.0 / tan(radians(fov) / 2.0)
 
 
@@ -103,7 +103,7 @@ def focal_mm_to_fov(focal_mm: float) -> float:
     """Convert 35mm full-frame equivalent focal length (mm) to vertical FOV (degrees)."""
     focal = scalar(focal_mm)
     if focal <= EPS:
-        raise ValueError("等效焦距必须为正")
+        raise ValueError("Equivalent focal length must be positive")
     return degrees(2.0 * atan(12.0 / focal))
 
 
@@ -137,22 +137,22 @@ class Camera:
     def create(cls, settings, width, height):
         kind = settings["type"]
         if kind not in ("perspective", "orthographic", "fisheye"):
-            raise ValueError(f"未知相机类型 {kind}")
+            raise ValueError(f"Unknown camera type {kind}")
         eye = vector(settings["eye"])
         forward = unit(sub(vector(settings["target"]), eye))
         side = unit(cross(forward, vector(settings.get("up", [0, 1, 0]))))
         up = unit(cross(side, forward))
         near, far = scalar(settings["near"]), scalar(settings["far"])
         if not 0 < near < far:
-            raise ValueError("需要 0 < near < far")
+            raise ValueError("Expected 0 < near < far")
         center = vector(settings.get("center", [width/2, height/2]), 2)
         if kind != "orthographic":
             if ("focal_px" in settings) == ("fov_y" in settings):
-                raise ValueError("透视镜头需要且仅需 focal_px 或 fov_y 之一")
+                raise ValueError("A perspective camera needs exactly one of focal_px and fov_y")
             if "fov_y" in settings:
                 fov = scalar(settings["fov_y"])
                 if not (0 < fov < 180 or (kind == "fisheye" and fov == 180)):
-                    raise ValueError("垂直视角必须在 0 与 180 度之间")
+                    raise ValueError("Vertical field of view must be between 0 and 180 degrees")
                 f = (height/radians(fov) if kind == "fisheye"
                      else height / (2*tan(radians(fov)/2)))
             else:
@@ -160,7 +160,7 @@ class Camera:
         else:
             f = scalar(settings["px_per_unit"])
         if f <= EPS:
-            raise ValueError("焦距或正交比例必须为正")
+            raise ValueError("Focal length or orthographic scale must be positive")
         return cls(eye, (side, up, forward), center, f, near, far,
                    kind != "orthographic", kind == "fisheye")
 
@@ -170,7 +170,7 @@ class Camera:
     def screen(self, p):
         x, y, depth = p
         if depth < self.near-EPS or depth > self.far+EPS or depth <= 0:
-            raise ValueError("投影点在可见深度之外，先做裁剪")
+            raise ValueError("Clip the point to the visible depth range before projection")
         k = self.f / depth if self.perspective else self.f
         if self.fisheye and (radius := hypot(x, y)) > EPS:
             k = self.f * atan2(radius, depth) / radius
@@ -224,33 +224,33 @@ class Camera:
 
 
 ANGLES = {
-    "一点": (0, 0), "两点": (32, 0), "三点": (32, 25), "俯视": (0, 40),
-    "仰视": (0, -32), "鸟瞰": (25, 68), "虫视": (30, -60),
-    "平行": (0, 0), "等距": (45, 35.264389682754654), "鱼眼": (0, 0),
-    "广角": (17, 12), "长焦": (16, 0), "正上方": (0, 90), "正下方": (0, -90),
+    "one_point": (0, 0), "two_point": (32, 0), "three_point": (32, 25), "high_angle": (0, 40),
+    "low_angle": (0, -32), "birds_eye": (25, 68), "worms_eye": (30, -60),
+    "orthographic": (0, 0), "isometric": (45, 35.264389682754654), "fisheye": (0, 0),
+    "wide": (17, 12), "telephoto": (16, 0), "top_down": (0, 90), "bottom_up": (0, -90),
 }
 
 
 def preset(name, target, extent, height, yaw=None, pitch=None, roll=0, fov=None, distance=None):
     """Orbit camera around the subject, fitting the requested height at the target plane."""
     if name not in ANGLES:
-        raise ValueError(f"请选择镜头 {', '.join(ANGLES)}")
+        raise ValueError(f"Choose a lens from {', '.join(ANGLES)}")
     target = vector(target)
     h, v = ANGLES[name]
     h, v = map(radians, (h if yaw is None else scalar(yaw), v if pitch is None else scalar(pitch)))
-    ortho = name in ("平行", "等距")
-    angle = {"鱼眼": 118, "广角": 78, "长焦": 16}.get(name, 34) if fov is None else scalar(fov)
-    if not 0 < angle < 180 and not (name == "鱼眼" and angle == 180):
-        raise ValueError("视角超出镜头范围")
+    ortho = name in ("orthographic", "isometric")
+    angle = {"fisheye": 118, "wide": 78, "telephoto": 16}.get(name, 34) if fov is None else scalar(fov)
+    if not 0 < angle < 180 and not (name == "fisheye" and angle == 180):
+        raise ValueError("Field of view exceeds the lens range")
     extent = scalar(extent)
     if extent <= 0:
-        raise ValueError("取景高度应为正")
-    dist = (extent/(2*tan(radians(angle)/2)) if name != "鱼眼"
+        raise ValueError("Frame height must be positive")
+    dist = (extent/(2*tan(radians(angle)/2)) if name != "fisheye"
             else max(.64*extent, extent/(2*tan(radians(angle)/2))))
     if distance is not None:
         dist = scalar(distance)
     if dist <= 0:
-        raise ValueError("相机距离应为正")
+        raise ValueError("Camera distance must be positive")
     view = (sin(h)*cos(v), sin(v), cos(h)*cos(v))
     eye = add(target, scale(view, dist))
     up = (-sin(h)*sin(v), cos(v), -cos(h)*sin(v))
@@ -259,7 +259,7 @@ def preset(name, target, extent, height, yaw=None, pitch=None, roll=0, fov=None,
     result = dict(eye=eye, target=target, up=up, near=dist/1000, far=dist*100+extent)
     if ortho:
         return dict(result, type="orthographic", px_per_unit=height/extent)
-    return dict(result, type="fisheye" if name == "鱼眼" else "perspective", fov_y=angle)
+    return dict(result, type="fisheye" if name == "fisheye" else "perspective", fov_y=angle)
 
 
 def screen_clip(a, b, width, height):

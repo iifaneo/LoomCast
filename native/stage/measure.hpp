@@ -56,11 +56,11 @@ struct Measurements {
                 if (!a.at("in_frame").get<bool>()) continue;
                 auto &name=body.name;
                 bool surface=a.at("surface"),own=a.at("form")==name;
-                if (!surface && (own || (joints && key==name+"根") ||
-                        (src.report.contains("neck") && name=="颈" && key=="头根"))) continue;
+                if (!surface && (own || (joints && key==name+"Root") ||
+                        (src.report.contains("neck") && name=="Neck" && key=="HeadRoot"))) continue;
                 V end=triple(a.at("world")),start=sight.ray(cam,end);
                 bool hit;
-                if (body.head && (a.value("detail",string())=="眼睑" || a.value("attachment",string())=="眼球")) {
+                if (body.head && (a.value("detail",string())=="Eyelids" || a.value("attachment",string())=="Eyeball")) {
                     V skin=body.skin(end);
                     hit=body.blocks(sight.ray(cam,skin),skin) || body.bridge(start,end);
                 } else hit=body.blocks(start,end);
@@ -81,10 +81,10 @@ struct Measurements {
     }
     void wedge() {
         auto add=[&](V a,V b,V c) {triangles.push_back({a,b-a,c-a});};
-        for (string s:{"左","右"}) {
-            V root=point("鼻根"),tip=point("鼻尖"),bend=point("鼻梁折"),foot=point("鼻下点"),
-                base=point("鼻底"),a=point(s+"鼻根侧"),b=point(s+"鼻梁侧"),
-                c=point(s+"鼻翼根"),d=point(s+"鼻翼");
+        for (string s:{"Left","Right"}) {
+            V root=point("NoseRoot"),tip=point("NoseTip"),bend=point("NasalBreak"),foot=point("Subnasale"),
+                base=point("NoseBase"),a=point(s+"NoseRootSide"),b=point(s+"NoseBridgeSide"),
+                c=point(s+"NoseWingRoot"),d=point(s+"NoseWing");
             add(root,a,b);add(root,b,bend);add(bend,b,tip);add(tip,b,c);
             add(tip,c,d);add(tip,d,foot);add(foot,d,base);
             V edge[]={root,a,b,c,d,base};
@@ -94,30 +94,30 @@ struct Measurements {
             }
         }
         for (auto &[name,p]:pins.items()) {
-            if (p.at("form")!="头" || !p.at("in_frame").get<bool>()) continue;
-            if (!p.at("surface").get<bool>() && (!p.contains("eye") || name==p.at("eye").get<string>()+"眼球心")) continue;
-            if (nose(triple(p.at("world")))) p.at("blocked_by").push_back("鼻楔");
+            if (p.at("form")!="Head" || !p.at("in_frame").get<bool>()) continue;
+            if (!p.at("surface").get<bool>() && (!p.contains("eye") || name==p.at("eye").get<string>()+"EyeballCenter")) continue;
+            if (nose(triple(p.at("world")))) p.at("blocked_by").push_back("NoseWedge");
         }
     }
     void ear(const string &side) {
         auto &head=*skull;
         auto &r=head.radii;
-        auto &root=pins.at(side+"耳根");
+        auto &root=pins.at(side+"EarRoot");
         V q=head.rows.transpose().apply(triple(root.at("world"))-head.origin);
         double x=q.x/r.x,y=q.y/r.y,z=q.z/r.z;
         auto s=head.at(clamp(y,-1.,1.));
         double v=(z-s[1])/std::max(eps,z<s[1]?head.thickness(y,s[3]):s[3]);
-        double limit=s[2]*std::sqrt(std::max(0.,1.-v*v)),sign=side=="左"?-1.:1.;
+        double limit=s[2]*std::sqrt(std::max(0.,1.-v*v)),sign=side=="Left"?-1.:1.;
         double edge=s[0]+sign*std::max(sign*(x-s[0]),limit);
         V p=head.origin+head.rows.apply({edge*r.x,y*r.y,z*r.z});
         auto &blocked=root.at("blocked_by");
-        if (head.blocks(sight.ray(cam,p),p) && !has(blocked,"头")) blocked.push_back("头");
+        if (head.blocks(sight.ray(cam,p),p) && !has(blocked,"Head")) blocked.push_back("Head");
     }
     void nostril(const string &side) {
-        if (!pins.contains("鼻小柱")) return;
-        auto &pin=pins.at(side+"鼻孔");
-        V center=triple(pin.at("world")),wing=point(side+"鼻翼"),root=point(side+"鼻翼根");
-        V foot=point("鼻下点"),base=point("鼻底"),column=point("鼻小柱");
+        if (!pins.contains("Columella")) return;
+        auto &pin=pins.at(side+"Nostril");
+        V center=triple(pin.at("world")),wing=point(side+"NoseWing"),root=point(side+"NoseWingRoot");
+        V foot=point("Subnasale"),base=point("NoseBase"),column=point("Columella");
         V across=(wing-foot).unit();
         V normal=across.cross((wing-root).unit()+(column-base).unit()).unit();
         if (normal.dot(skull->rows.transpose().y)>0.) normal=normal*(-1.);
@@ -132,11 +132,11 @@ struct Measurements {
         }
         double clear=count/120.;
         auto &list=pin.at("blocked_by");
-        src.report.at("face")["nostrils"][side]={{"anchor",side+"鼻孔"},{"normal",xyz(normal)},{"facing",cos},
+        src.report.at("face")["nostrils"][side]={{"anchor",side+"Nostril"},{"normal",xyz(normal)},{"facing",cos},
             {"pin_clear",pin.at("in_frame").get<bool>() && list.empty()},{"clear_fraction",clear},
             {"exposure",std::max(0.,cos)*clear},{"estimated",true}};
-        if (cos<=eps) list.push_back("鼻底背面");
-        else if (!count && list.empty()) list.push_back("鼻底遮挡");
+        if (cos<=eps) list.push_back("NoseBaseBack");
+        else if (!count && list.empty()) list.push_back("NoseBaseOcclusion");
     }
 
     struct Aperture {
@@ -148,12 +148,12 @@ struct Measurements {
         Point medial,edges[2];
         Aperture(Measurements &measure,Eye &e):m(measure),eye(e) {
             auto &src=m.src;
-            sign=e.side=="左"?-1.:1.;
+            sign=e.side=="Left"?-1.:1.;
             auto &spec=src.data.at("attachment");
             auto axes=src.frame.basis.transpose();
             front=axes.z;across=axes.x*sign;up=axes.y;
             src.frame.attach(spec,e.side,center,radius,outer);
-            inner=src.frame.point(spec,e.side+"内眦");
+            inner=src.frame.point(spec,e.side+"InnerCanthus");
             iris=radius*spec.at("iris").get<double>();
             axis=front;
             if (src.scene.contains("gaze")) {
@@ -165,7 +165,7 @@ struct Measurements {
             if (right.dot(right)<1.e-10) right=front.cross(axis);
             right=preciseUnit(right);
             vertical=preciseUnit(axis.cross(right));
-            const char *marks[]={"虹膜心","虹膜左","虹膜右","虹膜上","虹膜下"};
+            const char *marks[]={"IrisCenter","IrisLeft","IrisRight","IrisTop","IrisBottom"};
             for (int i=0;i<5;++i) {
                 double u=i==1?-iris:i==2?iris:0.,v=i==3?iris:i==4?-iris:0.;
                 double z=std::sqrt(std::max(0.,radius*radius-(u*u+v*v)));
@@ -266,23 +266,23 @@ struct Measurements {
             info["visibility"]={{"iris",area},{"sclera_upper",upper},{"sclera_lower",lower},
                                 {"nose_on_axis",noseCount/128.},{"clear_axis",clearCount/128.}};
             auto &side=eye.side;
-            if (!innerVisible(inner)) m.pins.at(side+"内眦").at("blocked_by").push_back("眼球");
-            for (auto key:{"外眦","闭合点","上睑峰","下睑低点"})
-                if (!facing(m.point(side+key))) m.pins.at(side+key).at("blocked_by").push_back("眼球背面");
-            for (auto &[key,pin]:m.pins.items()) if (pin.value("eye",string())==side && key!=side+"眼球心") {
+            if (!innerVisible(inner)) m.pins.at(side+"InnerCanthus").at("blocked_by").push_back("Eyeball");
+            for (auto key:{"OuterCanthus","ClosedPoint","UpperLidPeak","LowerLidLow"})
+                if (!facing(m.point(side+key))) m.pins.at(side+key).at("blocked_by").push_back("EyeballBack");
+            for (auto &[key,pin]:m.pins.items()) if (pin.value("eye",string())==side && key!=side+"EyeballCenter") {
                 auto &list=pin.at("blocked_by");
                 V p=triple(pin.at("world"));
-                if (list.empty() && obstructed(p)) list.push_back("眼窝遮挡");
-                if (!facing(p)) list.push_back("眼球背面");
-                if (!eye.open) list.push_back("闭眼");
-                else if (!contains(p) || pin.at("screen").is_null()) list.push_back("眼睑");
+                if (list.empty() && obstructed(p)) list.push_back("SocketOcclusion");
+                if (!facing(p)) list.push_back("EyeballBack");
+                if (!eye.open) list.push_back("ClosedEye");
+                else if (!contains(p) || pin.at("screen").is_null()) list.push_back("Eyelids");
             }
         }
     };
     void measure() {
         landmarks();
         if (src.eyes.empty()) return;
-        require(skull && skull->kind==Solid::Loft,"缺少头部可见性数据");
+        require(skull && skull->kind==Solid::Loft,"Missing head visibility data");
         wedge();
         for (auto &eye:src.eyes) {
             ear(eye.side);

@@ -17,7 +17,7 @@ def configured_desktop() -> Path | None:
     if configured:
         exe = Path(configured)
         if not exe.is_absolute() or exe.name.casefold() != "loomcast.exe" or not exe.is_file():
-            raise LoomCastError(VALIDATION_ERROR, "LOOMCAST_DESKTOP_EXE 需要指向 LoomCast.exe 的绝对路径")
+            raise LoomCastError(VALIDATION_ERROR, "Set LOOMCAST_DESKTOP_EXE to the absolute path of LoomCast.exe")
         return exe
     if getattr(sys, "frozen", False):
         sibling = Path(sys.executable).resolve().with_name("LoomCast.exe")

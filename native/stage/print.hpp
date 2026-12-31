@@ -6,7 +6,6 @@
 #include <memory>
 
 namespace lc::output {
-constexpr const char *layerNames[]={"透视","结构","切面","定位"};
 struct Stroke {
     string part;
     int layer;
@@ -86,7 +85,7 @@ struct Mask {
     void record(const Stroke &line,int scale,double weight) {
         const auto &pts=line.points;
         double r=std::max(.5,line.pen.width*weight*scale);
-        require(r<=512,"线宽超出范围");
+        require(r<=512,"Stroke width out of range");
         int width=std::max(1,int(std::nearbyint(2*r)));
         auto point=[&](size_t i) {return Point{(pts[i].x*scale-left)*2,(pts[i].y*scale-top)*2};};
         for (size_t i=1;i<pts.size();++i) {
@@ -102,7 +101,7 @@ struct Mask {
         for (int j=0;j<2*h;++j) rows[j]=scratch.data()+2*j*w;
         layer+=4*((y0-y)*stride+left);
         memset(scratch.data(),0,4*w*h);
-        require(lc_draw(rows.data(),2*w,2*h,commands.data(),commands.size(),2*(y0-top))!=0,"辅助线绘制失败");
+        require(lc_draw(rows.data(),2*w,2*h,commands.data(),commands.size(),2*(y0-top))!=0,"Cannot draw guides");
         uint8_t rgb[]={uint8_t(color>>16),uint8_t(color>>8),uint8_t(color)};
         float op=float(opacity),factor=float(opacity*(1./255.));
         for (int i=0;i<h;++i) {
@@ -126,19 +125,19 @@ inline void rasterize(const Page &page,const Json &filters,int scale,bool transp
                       const wstring &directory,bool psd,bool png,ClipboardImage *copy=nullptr,Checksums *sums=nullptr) {
     int w=page.w*scale,h=page.h*scale;
     require(w>0 && h>0 && w<=65536 && h<=65536 && int64_t(w)*h<=640000000,
-            "画布尺寸超出范围");
+            "Canvas size out of range");
     double weight=filters.at("stroke_scale");
-    bool visible[4];
-    float alpha[4];
-    vector<Mask> groups[4];
-    for (int k=0;k<4;++k) {
+    bool visible[layerCount];
+    float alpha[layerCount];
+    vector<Mask> groups[layerCount];
+    for (int k=0;k<layerCount;++k) {
         visible[k]=filters.at("layer_visibility").at(layerNames[k]);
         alpha[k]=float(filters.at("layer_opacity").at(layerNames[k]).get<double>()/255.);
     }
     for (auto &line:page.lines) {
         if (line.points.size()<2 || line.pen.alpha<=0 ||
             !filters.at("pen_visibility").value(line.pen.name,true)) continue;
-        require(unsigned(line.layer)<4,"无效的输出图层");
+        require(unsigned(line.layer)<layerCount,"Invalid output layer");
         if (!psd && (!visible[line.layer] || !alpha[line.layer])) continue;
         auto &group=groups[line.layer];
         double op=std::nearbyint(line.opacity()*10000)*.0001;
@@ -170,7 +169,7 @@ inline void rasterize(const Page &page,const Json &filters,int scale,bool transp
         int n=std::min(h-y,band);
         if (transparent) memset(pixels.data(),0,w*n*4);
         else for (int i=0;i<w*n;++i) memcpy(pixels.data()+4*i,paper,4);
-        for (int k=0;k<4;++k) {
+        for (int k=0;k<layerCount;++k) {
             auto &group=groups[k];
             bool any=false;
             for (auto &mask:group) {

@@ -98,8 +98,8 @@ class Aperture:
             self.p._ensure_bounds()
             return self.p.bounds.mask(points, True)
         rays = self.cam.rays(points)
-        hidden = self.p.obstructed(points, ignore={"头"})
-        form = self.p.tree.forms["头"]
+        hidden = self.p.obstructed(points, ignore={"Head"})
+        form = self.p.tree.forms["Head"]
         surface = skin_proxy(form, points)
         test = self.p.jaw.occluded if self.p.jaw else occluded
         hidden |= test(form, self.cam.rays(surface), surface)
@@ -118,9 +118,9 @@ class Aperture:
 
     def grid_guides(self):
         lid = self.lid
-        ink = "眼球经纬" if self.p.styles.has_pen("眼球经纬") else "背线"
-        for label, basis in (("眼球赤道", lid.across), ("眼球垂直中线", lid.up)):
-            knots = [0.] if label == "眼球赤道" else [0., *self.angles]
+        ink = "EyeGrid" if self.p.styles.has_pen("EyeGrid") else "BackLines"
+        for label, basis in (("EyeballEquator", lid.across), ("EyeMeridian", lid.up)):
+            knots = [0.] if label == "EyeballEquator" else [0., *self.angles]
             if self.fast_curves:
                 a = sorted({round(t*1e14)/1e14 for t in linspace(-pi, pi, 129) + knots})
                 points = native.circle(lid.center, lid.radius, lid.front, basis, a)
@@ -129,13 +129,13 @@ class Aperture:
                 a = np.unique(np.round(np.r_[np.linspace(-np.pi, np.pi, 129), knots], 14))
                 points = lid.center+lid.radius*(np.cos(a)[:, None]*lid.front+np.sin(a)[:, None]*basis)
             through = [add(lid.center, tuple(lid.radius*t for t in lid.ray(angle))) for angle in knots]
-            self.p.emit(self.side+label, "结构", points, ink, through=through)
+            self.p.emit(self.side+label, "Structure", points, ink, through=through)
 
     def frame_guides(self):
-        pen = "眼裂" if self.p.styles.has_pen("眼裂") else "骨点"
-        section = "截面" if self.p.colored_guides else "辅助"
-        levels = [("闭眼", self.middle, self.angles[0])] if self.shut else [
-            ("上睑", self.upper, self.angles[0]), ("下睑", self.lower, self.angles[1])]
+        pen = "EyeOpening" if self.p.styles.has_pen("EyeOpening") else "BonePoints"
+        section = "Section" if self.p.colored_guides else "Guides"
+        levels = [("ClosedEye", self.middle, self.angles[0])] if self.shut else [
+            ("UpperLid", self.upper, self.angles[0]), ("LowerLid", self.lower, self.angles[1])]
         mid = self.peak
         for key, points, angle in levels:
             if self.fast_curves:
@@ -144,9 +144,9 @@ class Aperture:
             else:
                 import numpy as np
                 trace = self.lid.samples(angle, np.radians(np.linspace(-19., 19., 25)))
-            self.p.emit(self.side+key+"定高弧", "切面", trace, section, through=[points[mid]])
-            self.p.emit(self.side+key+"内直线", "切面", points[:mid+1:mid], pen)
-            self.p.emit(self.side+key+"外球弧", "切面", points[mid:], pen)
+            self.p.emit(self.side+key+"HeightArc", "Planes", trace, section, through=[points[mid]])
+            self.p.emit(self.side+key+"InnerLine", "Planes", points[:mid+1:mid], pen)
+            self.p.emit(self.side+key+"OuterArc", "Planes", points[mid:], pen)
 
     def cap_guides(self):
         from .eyes import surface_point
@@ -157,8 +157,8 @@ class Aperture:
             a = np.linspace(0., 2*np.pi, 97)
             radius = self.eye["iris_radius"]
             boundary = surface_point(self.eye, radius*np.cos(a), radius*np.sin(a))
-        ink = "球冠" if self.p.styles.has_pen("球冠") else "辅助"
-        self.p.emit(self.side+"虹膜截圈", "结构", boundary, ink)
+        ink = "IrisCap" if self.p.styles.has_pen("IrisCap") else "Guides"
+        self.p.emit(self.side+"IrisRing", "Structure", boundary, ink)
 
     def weights(self, points):
         import numpy as np
@@ -209,16 +209,16 @@ class Aperture:
         screen = self.p.locate(self.lid.inner)["screen"]
         y = self.p.locate(add(self.lid.inner, tuple(.01*x for x in self.lid.up)))["screen"]
         up = sub(y, screen) if y and screen else (0., -1.)
-        frame = self.p.tree.forms["头"].frame
+        frame = self.p.tree.forms["Head"].frame
         x, y, z = sub(frame.local(self.lid.outer), frame.local(self.lid.inner))
         midpoint = mix(self.lid.inner, self.lid.outer, .5)
         toward = unit(sub(self.cam.eye, midpoint)) if self.cam.perspective else tuple(-x for x in self.cam.axes[2])
         offsets = {key: dot(sub(pins[self.side+key]["world"], self.lid.center), self.lid.up)/self.lid.radius
-                   for key in ("内眦", "外眦")}
+                   for key in ("InnerCanthus", "OuterCanthus")}
         return dict(geometry="mixed-quad-v1", equator_heights=offsets, planes=self.lid.planes(),
                     grid=dict(origin=self.lid.center, equator_normal=self.lid.up,
                               meridian_normal=self.lid.across, front=self.lid.front),
-                    corners=[self.side+k for k in ("内眦", "外眦")],
+                    corners=[self.side+k for k in ("InnerCanthus", "OuterCanthus")],
                     edges=self.lid.frame(),
                     chord=chord_metrics(pins, self.side, up), pitch_deg=self.lid.pitch,
                     facing=dot(toward, self.lid.front),

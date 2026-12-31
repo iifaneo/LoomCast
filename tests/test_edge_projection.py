@@ -1,4 +1,8 @@
-"""Legacy camera regressions. Signed zero on a clip edge is part of the IR digest."""
+"""Signed zero on a clip edge is part of the IR digest.
+
+The three-layer v0.4.4 fixtures were checked vertex by vertex against the original
+snapshots before replacing only the identifiers and recomputing their digests.
+"""
 import sys
 
 import pytest
@@ -8,24 +12,24 @@ from loomcast.core.details import available
 
 
 @pytest.mark.parametrize("model,lens,dna,w,h,extent,yaw,pitch,roll,mode,digest", [
-    ("头像", "长焦", "基础女", 1204, 1061, .7949366315553076, -121.50818203299636,
+    ("portrait", "telephoto", "base_female", 1204, 1061, .7949366315553076, -121.50818203299636,
      -10.241205465030106, -42.07188150348249, "dim_occluded",
-     "22dbf3e29317ebe542339bdebd8ed282a9efba29ef1b643402dd669aba14ad6d"),
-    ("头像", "广角", "基础男", 813, 911, 1.262826554208033, 19.13658447258308,
+     "2b027894561036a23a56bfb95bbcfb501bd9dd44cf1b93cdc534ab23b6f29f62"),
+    ("portrait", "wide", "base_male", 813, 911, 1.262826554208033, 19.13658447258308,
      46.23176795460185, 7.8999249284445625, "visible_only",
-     "da64040b125c94d7ff23d6bb3cede55a3b8ce5c3535f26ac6aa188164d1cde1e"),
-    ("全身", "等距", "基础男", 512, 1556, 10.497263960592242, 113.50956921750549,
+     "731b898e99b955de19021094946ca6576da431408f7b8cf17bdd4676e9b0239a"),
+    ("full_body", "isometric", "base_male", 512, 1556, 10.497263960592242, 113.50956921750549,
      3.781843306089513, -25.837903671224197, "full",
-     "5d00f62903e504743e2e4bbbcc2436018ba7dbf5692bd61596f062f791a5d4ed"),
-    ("头像", "广角", "基础女", 1236, 985, .7846263740906254, 16.832900218832464,
+     "37d33f64f938c164a202f45b9abf4aeb9a40547c9b670d24579b1892fba4fc07"),
+    ("portrait", "wide", "base_female", 1236, 985, .7846263740906254, 16.832900218832464,
      -12.14329029195676, -46.32737321002466, "visible_only",
-     "04e8fd41b15680038c0772121a8c0dfa3fc9c53fdf5a469584dd68ae1ffe695a"),
+     "acf423f860b105e138a1a6153e86216613ed7f81f67233762fd6556956030557"),
 ])
 def test_signed_edge_compatibility(model, lens, dna, w, h, extent, yaw, pitch, roll, mode, digest, monkeypatch):
     scene = make_scene(model, lens, w, h)
     scene["camera"].update(extent=extent, yaw=yaw, pitch=pitch, roll=roll)
-    scene["pose"]["下颌"] = {"rotation": [10, 0, 0]}
-    scene.update(detail_marks=available(model), gaze={}, expression={"左眼开度": .4, "右眼开度": 1.})
+    scene["pose"]["Jaw"] = {"rotation": [10, 0, 0]}
+    scene.update(detail_marks=available(model), gaze={}, expression={"LeftEyeOpenness": .4, "RightEyeOpenness": 1.})
     data = load_builtin_dna(dna)
 
     def render():

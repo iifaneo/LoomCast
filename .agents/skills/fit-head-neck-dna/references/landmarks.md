@@ -1,223 +1,223 @@
-# 头颈 DNA 逐点定位表
+# Head and neck DNA landmark reference
 
-按 LoomCast 字段表（`loomcast://schema/node-fields` / `assets/schema/node_fields.json`）、装配模块（`loomcast.core.models`）和头颈辅助定义（`assets/guides/头颈.json`）核对。基础女、基础男各有 223 项必填和 3 项可选。带颈头像实际读取其中 92 项必填及 3 项可选，含 5 项共享只读量。档案仍需保留其他模型的完整字段。表格首列带代码格式的名称是新版 `nodes` 键。投影名用于 `observed`、`register` 和 `check`，字段名及下标用于 `adjust`。旧档先查[兼容规则](eyes.md#先识别档案)。
+Both `base_female` and `base_male` contain 223 required and 3 optional fields. A portrait with a neck reads 92 required fields and all 3 optional controls, including 5 shared values that must stay fixed. Keep the remaining fields for other models. The first column gives current `nodes` keys. Use projection names in `observed`, `register` and `check`. Use field names and zero-based component indices in `adjust`. Verify against `loomcast://schema/node-fields`, `assets/schema/node_fields.json`, `loomcast.core.models` and `assets/guides/head_neck.json`. Check [the eye fitting guide](eyes.md) before opening a legacy archive.
 
-查找顺序　[坐标](#坐标与读数) · [头体](#头体与基准线) · [眉眼](#额颞眉眶与眼睑) · [鼻](#鼻) · [唇颌](#嘴唇颊面与下颌) · [耳](#耳) · [颈](#头颈连接) · [发量](#头皮与发量) · [派生点](#只在投影里找的点)
+[Coordinates](#coordinates-and-measurements) · [Skull](#head-form-and-guides) · [Eyes](#temples-brows-orbits-and-lids) · [Nose](#nose) · [Jaw](#lips-cheeks-and-jaw) · [Ears](#ears) · [Neck](#neck-attachment) · [Hair](#scalp-and-hair-volume) · [Derived points](#projection-only-points)
 
-## 坐标与读数
+## Coordinates and measurements
 
-- 中性正面画纸左为左、右为右。转到背面仍用同一名称。表中「双内眦」展开成 `左内眦`、`右内眦`，其余「双」同理。DNA 存右侧值，左侧由引擎镜像。耳屏等局部横坐标可为负。不要按屏幕左右重命名、另造左右字段或将两边的屏幕坐标强行对称。
-- 局部 X 向右、Y 向上、Z 向脸前。屏幕以左上为原点，向下 y 增大。所有点在中性局部空间定义，转头、透视和关节动作由投影处理。表中「取」指**特征清晰且可见时**能对准的部位，「推」指需要由其余结构约束的部位，「构」是构造参数，「锁」是跨部位共用量。遮住、裁掉或被画风省略的点降为推定或不可判定。
-- 字段值的单位由下表决定。`[a,b,c]` 是所属体块的左右、上下、前后半轴。`R = 头.半轴[1] × (头.颅顶[1] − 头.颅心[1])`，`W` 为同侧内、外眦的**三维直线距离**。数组下标从 0 开始。先解局部坐标，再用实际场景投影，不能把像素直接写进节点。
+- Left and right refer to the paper in a neutral front view. They remain fixed even from the back. Expand `BothInnerCanthus` to `LeftInnerCanthus` and `RightInnerCanthus`. The same rule applies to every `Both` prefix. The archive stores right-side values and the engine mirrors them. A local X such as that of the tragus can be negative. Keep the original names, avoid adding side-specific fields and allow projected coordinates to be asymmetric.
+- Local X points right, Y up and Z forward from the face. Screen y increases down from the upper-left corner. Define points in neutral local space. Projection handles pose, camera and joint motion. **Measure** marks a clear, visible feature. **Infer** uses surrounding structure. **Construct** describes a modeling control. **Lock** identifies a shared value. Mark obscured, cropped or omitted features as inferred or indeterminate.
+- `[a,b,c]` gives the lateral, vertical and depth semi-axes of the parent form. `R = Head.SemiAxes[1] × (Head.Crown[1] − Head.CranialCenter[1])`. `W` is the straight **3D distance** between the two canthi of one eye. Solve in local units, then project in the actual scene. Never copy pixel values directly into nodes.
 
-| 表中写法 | 分量如何读 |
+| Notation | Components |
 |---|---|
-| 盒 | `[u,v,w] → [a·u,b·v,c·w]`，以所属体块中心为原点。点不一定贴在曲面上。 |
-| 正中 | `[0,y,k]`，在头截面经度 0°、高度 y 的基点沿头部 +Z 加 `k·R`，可为负。用 `measurements` 查基点与有符号前突。 |
-| 曲 | `[经度°,y,d]`，0° 正前，+90° 右侧，±180° 正后。y 在 [−1,1]，d 是沿**局部外法线的场景长度**，会同时影响几个坐标。 |
-| 耳曲 | `[经度°,纬度°,d]`，耳椭球纬度 −90° 至 90°，d 同上。耳外框用耳盒坐标，内部细节才用耳曲。 |
-| 睑 | 仅用于睑褶。沿实际眦弦取 t，再沿头部上向加 h·W、前向加 q·W，并随上睑响应视线。0 < t < 1。 |
-| 度 | 定高平面绕眼球横向直径转动，相对赤道向上为正。与垂直中线的正交交点确定睑位。 |
-| 球面度 | 以球心为顶点的圆锥立体角 Ω，单位 sr。法向由场景视线给出。 |
-| 弦 | `[t,dy,dz]`，两端点的三维线段上从起点向终点取 t，再加头局部 `[0,b·dy,c·dz]`。t 在 [0,1]。 |
-| 偏 | `[dx,dy,dz]`，从指定锚点加头局部 `[a·dx,b·dy,c·dz]`。与盒同单位，原点不同。 |
-| 比 | 一个无量纲数，乘本行指明的长度。半轴本身用场景长度。 |
-| 系数 | 范围 [0,1]。退深缩放头部局部深差，随动决定视线俯仰对睑角的影响。三者独立。 |
+| Box | `[u,v,w] → [a·u,b·v,c·w]` relative to the form center. The point can lie off the surface. |
+| Midline | `[0,y,k]` adds `k·R` along head +Z to the 0° surface point at height y. Negative values are valid. Check the base and signed protrusion in `measurements`. |
+| Surface | `[longitude°,y,d]` uses 0° front, +90° right and ±180° back. Height y is in [−1,1]. The offset d is a **scene length along the local outward normal** and can change several coordinates. |
+| Ear surface | `[longitude°,latitude°,d]` uses ellipsoid latitude −90° to 90° and the same normal offset. Use ear box coordinates for the outline and ear surface coordinates for internal details. |
+| Lid | For the crease only. Start at fraction t along the actual canthus chord, then add h·W up and q·W forward in head space. The crease follows the upper lid as gaze changes. Use 0 < t < 1. |
+| Degrees | Rotate the height plane around the horizontal eye diameter. Up from the equator is positive. Its perpendicular intersection with the vertical meridian sets lid height. |
+| Steradians | The solid angle Ω of a cone at the eye center, in sr. Scene gaze sets the normal. |
+| Chord | `[t,dy,dz]` interpolates from the first 3D endpoint to the second at t in [0,1], then adds head-local `[0,b·dy,c·dz]`. |
+| Offset | `[dx,dy,dz]` adds head-local `[a·dx,b·dy,c·dz]` to the specified anchor. It uses box units with a different origin. |
+| Ratio | Multiply the dimensionless value by the length indicated in the row. Semi-axes themselves use scene lengths. |
+| Coefficient | Values in [0,1]. Depth scales the head-local Z difference. Each lid follow control sets the response to gaze pitch independently. |
 
-## 头体与基准线
+## Head form and guides
 
-| DNA 字段 | 投影名或用途 | 类型 | 在参考图上认哪里 |
+| DNA field | Projection name or purpose | Type | What to look for |
 |---|---|---|---|
-| `头.半轴` | 头体尺度 | 构 | 去掉头发和耳廓后，正视约束头宽、高，侧视约束前后深。它缩放整套头截面，宽处未必正好是 a。不要用总像素尺寸替代镜头取景。 |
-| `头.截面` | 各高度的头面外壳 | 构 | 在同一局部高度核对裸头的左右宽、前额或面部基面、耳后至后枕。排除头发、耳、鼻尖和唇尖的额外突出。按 y 逐层核对。 |
-| `头.颅顶` | 颅顶 | 盒 · 推 | 颅轴上端，对应**去发厚的头皮顶部**。检查头皮顶截面。倾头时它可以偏离屏幕最高点。 |
-| `头.颅心` | 颅心 | 盒 · 推 | 颅球内部中心，在中性头的眉线附近向后入颅，借耳位与前后弧找深度。不是眉心，也不取含发包围框中心。 |
-| `头.颅底` | 颅底 | 盒 · 推 | 颅轴下端，耳下方、颅腔下界的内部参考。决定后颅变化的下限，区别于颈关节和颏底。 |
-| `头.颅球宽深` | 理想颅球 | 构 | 两个正数乘 R 得削前横、深半径，竖半径为 R。看额顶弧和侧面分区。调它不会替代实际头截面。 |
-| `头.侧削位置` | 双侧削心 | 比 · 构 | 颅心到左右削面的距离相对削前横半径的比，取 (0,1)。越大，削面越靠外、截圆越小。参照颞面，不对齐鬓发边。 |
-| `头.后颅深度比` | 后半截面 | 比 · 推 | 侧视去掉枕发后比较耳根至最靠后的头皮。正值，仅缩放截面中心之后的深半径，颅心及以上全效，向颅底平滑还原。 |
-| `头.中线` | 头·头.中线 | 曲路径 · 构 | 自下而上沿额鼻唇颏所在的面中线基面检查转向。两端指下脸和近颅顶，经过基面，不必穿过前突的鼻尖。 |
-| `头.眼环` | 头·头.眼环 | 曲路径 · 构 | 左右颞侧之间经过眼窝高度的横向截弧。检查双眼的空间高低，不沿眼线、虹膜心或双眼皮走。 |
-| `头.鼻底环` | 头·头.鼻底环 | 曲路径 · 构 | 左侧面经鼻底基准高度至右侧面，核对鼻底与耳下缘的相对高度。调环不会移动鼻翼或鼻底点。 |
-| `头.发际` | 发际 | 正中 · 取 | 额正中皮肤与长发根的交界。美人尖取中央真实起发处并注明，刘海末梢或分缝外缘不能代替。 |
-| `头.眉心` | 眉心 | 正中 · 取 | 两眉内端之间、鼻根上方的眉弓中点。按实际结构判定，表情抬眉时不要把它一起上移。 |
+| `Head.SemiAxes` | Head scale | Construct | Exclude hair and ears. Measure width and height from the front and depth in profile. Scaling changes every head section. The widest radius may differ from a. Set framing separately. |
+| `Head.Section` | Head shell by height | Construct | Compare bare-head width, the frontal base and the surface behind the ears at each local y. Exclude hair, ears and the extra protrusion of the nose and lips. |
+| `Head.Crown` | Crown | Box · Infer | Upper end of the cranial axis at the scalp after subtracting hair thickness. Check the top section. Tilting the head may put another point higher on screen. |
+| `Head.CranialCenter` | CranialCenter | Box · Infer | Internal center near the neutral brow level. Estimate depth from the ears and front and rear arcs. Keep it separate from the glabella and the center of the hair envelope. |
+| `Head.SkullBase` | SkullBase | Box · Infer | Lower end of the cranial axis below the ears at the base of the cranial cavity. Sets the lower extent of rear skull deformation. Distinguish it from the neck joint and chin bottom. |
+| `Head.CranialWidthDepth` | Ideal cranial sphere | Construct | Two positive factors times R give width and depth radii before side cuts. Vertical radius equals R. Check the forehead arc and side divisions independently of the actual sections. |
+| `Head.SideCut` | BothSideCutCenter | Ratio · Construct | Distance from CranialCenter to each cut plane divided by the original lateral radius, in (0,1). Larger values push the plane out and shrink the circle. Use the temple plane, ignoring hair. |
+| `Head.RearDepthRatio` | Rear section half | Ratio · Infer | In profile, subtract hair and compare the ear root to the back of the scalp. A positive factor scales only the rear half-depth. It acts fully from the cranial center upward and tapers to the skull base. |
+| `Head.Midline` | Head·Head.Midline | Surface path · Construct | Follow the underlying facial midline upward from the lower face past the chin, lips, nose and forehead toward the crown. The base path may pass behind the nose tip. |
+| `Head.EyeRing` | Head·Head.EyeRing | Surface path · Construct | Horizontal section arc between the temples at socket height. Compare eye levels in space independently of eyeliner, irises and creases. |
+| `Head.NoseBaseRing` | Head·Head.NoseBaseRing | Surface path · Construct | Compare the nose base level with the lower ears from side to side. Changing this guide leaves the nasal wings and base point fixed. |
+| `Head.Hairline` | Hairline | Midline · Measure | Central boundary between skin and long hair roots. Record a widow’s peak at its actual center. Ignore fringe tips and the outer edge of the parting. |
+| `Head.Glabella` | Glabella | Midline · Measure | Midpoint of the brow ridge above the nose root between the medial brow ends. Keep it fixed when an expression raises the brows. |
 
-**截面每行也是一处取样。** `[y,x0,z0,rx,rz]` 表示该层归一化高度、横向中心、前后中心、半宽、半深。中性局部左右限为 `a(x0±rx)`，前极为 `c(z0+rz)`，后极为 `c(z0−有效后半深)`，高度为 `b·y`。首尾 y 必须为 −1、1，之间严格递增，内部半径为正，端面可收为 0。改变半宽会同时影响左右，改变半深会同时影响前后，改变前后中心会前后一起平移。按参考的实际转折插值，不能把某一行固定认作某器官。
+**Each section row is a sample.** `[y,x0,z0,rx,rz]` stores normalized height, lateral center, depth center, half-width and half-depth. Neutral lateral limits are `a(x0±rx)`. Front and rear extrema are `c(z0+rz)` and `c(z0−effective rear half-depth)`. Height is `b·y`. Heights must increase strictly from −1 to 1. Interior radii must be positive. End caps may close to zero. Width changes both sides, depth changes both front and back and a change to z0 moves both together. Interpolate actual turns in the reference. A particular index has no permanent anatomical meaning.
 
-**曲路径的每个三元组都是一个取样点。** 两套基础模板的 `头.中线` 第 0 点在颏底附近的前侧基面，第 1 点在顶盖前侧。两点间经度都为 0°。`头.眼环` 从左颞侧 −82° 到右颞侧 +82°，`头.鼻底环` 从左侧 −90° 到右侧 +90°，两条弧都经过正面 0°。起止点不代表眼角、鼻翼或耳朵。若档案另加中间点，逐项按经度、高度、法线偏移核对。
+**Each surface path triplet is one sample.** Both templates start `Head.Midline` near the chin bottom and end at the front of the vault, at 0° longitude. `Head.EyeRing` runs from −82° to +82° and `Head.NoseBaseRing` from −90° to +90°, both crossing 0°. Their endpoints describe sample limits independently of eye corners, nose wings and ears. For added samples, check longitude, height and normal displacement individually.
 
-下面是 `基础女`、`基础男` 当前的高度索引。对应关系只为寻找邻近截面，使用新模板时按实际 y 重排。颈的表在[头颈连接](#头颈连接)。
+The height index below describes `base_female` and `base_male`. Use it to locate neighboring sections and check the actual y values in other archives. See [neck attachment](#neck-attachment) for neck levels.
 
-| 头部 y | 对照区域 |
+| Head y | Region |
 |---|---|
-| −1 | 下巴最低封口，检查颏底，另核前方的颏点 |
-| −0.969 | 颏尖旁刚张开的窄截面 |
-| −0.873 | 颏两侧向外展开的宽度 |
-| −0.74 | 唇下沟附近的下颌体 |
-| −0.53 | 口上段侧面至颊侧转折、后方近颅底 |
-| −0.375 | 鼻下段两侧的颊宽、耳下部附近的颅颌过渡 |
-| −0.23 | 眶下颧面、耳根偏下的后脑 |
-| −0.085 | 眼窝与外眦附近的头宽和深度 |
-| 0.083 | 眉心、颞面与颅心附近 |
-| 0.3 | 额中上部和耳上方颅壁 |
-| 0.53 | 发际稍下的上额、顶后转折附近 |
-| 0.73 | 额顶与枕顶向内收拢处 |
-| 0.89 | 接近顶部的弧肩，避开蓬发 |
-| 0.976 | 顶盖很窄的一圈，检查是否过尖或扁塌 |
-| 1 | 裸头顶封口。比较它与颅轴上端，二者分开存储 |
+| −1 | Lowest chin cap. Check ChinBottom and the forward Chin point separately. |
+| −0.969 | Narrow opening next to the tip of the chin. |
+| −0.873 | Width where the chin starts to flare. |
+| −0.74 | Jaw body near the labiomental fold. |
+| −0.53 | Upper mouth to lateral cheek, near the skull base behind. |
+| −0.375 | Cheek width beside the lower nose and cranial transition near the lower ear. |
+| −0.23 | Infraorbital cheek and rear skull below the ear root. |
+| −0.085 | Width and depth near the socket and outer canthus. |
+| 0.083 | Glabella, temples and cranial center. |
+| 0.3 | Upper central forehead and skull wall above the ear. |
+| 0.53 | Forehead just below the hairline and turn toward the rear crown. |
+| 0.73 | Forehead and occiput converging toward the vault. |
+| 0.89 | Upper arc shoulder. Exclude raised hair. |
+| 0.976 | Narrow vault ring. Check for a pointed or flattened crown. |
+| 1 | Bare skull cap. Compare it with the separately stored top of the cranial axis. |
 
-## 额颞、眉眶与眼睑
+## Temples, brows, orbits and lids
 
-| DNA 字段 | 投影名或用途 | 类型 | 在参考图上认哪里 |
+| DNA field | Projection name or purpose | Type | What to look for |
 |---|---|---|---|
-| `头.额角` | 双额角 | 曲 · 推 | 上额由正面转向太阳穴的角，常接近发际侧弯。忽略向脸内伸出的碎发。 |
-| `头.颞点` | 双颞点 | 曲 · 推 | 眉尾外后方、颧弓上方的太阳穴侧面，标额侧向颞面的转折。 |
-| `头.眉头` | 双眉头 | 曲 · 取 | 靠鼻侧眉体起点的中心，排除稀疏游离眉毛。 |
-| `头.眉峰` | 双眉峰 | 曲 · 取 | 眉体主弧由升转降的折点，取粗眉中轴。平眉按主转折，缺失则推定。 |
-| `头.眉尾` | 双眉尾 | 曲 · 取 | 向颞侧变细的眉体终点，排除发梢与眼尾。 |
-| `头.眶内上` | 双眶内上 | 曲 · 推 | 内眦上方、鼻根旁向眉弓过渡的内上眶缘。 |
-| `头.眶顶` | 双眶顶 | 曲 · 推 | 眉弓下眼眶上缘的最高转折，在上睑与眉之间。避开眉峰和睑褶。 |
-| `头.眶外上` | 双眶外上 | 曲 · 推 | 眉尾下、外眦上方，眶上缘向外侧壁折返处。 |
-| `头.眶外下` | 双眶外下 | 曲 · 推 | 外眦下、外眶壁向颧面过渡的下外角。 |
-| `头.眶底` | 双眶底 | 曲 · 推 | 下睑下方、颧面上方的下眶缘低处。与下睑低点分开。 |
-| `头.眶内下` | 双眶内下 | 曲 · 推 | 内眦下方，眶底回到鼻侧壁、泪沟上游的折角。 |
-| `头.内眦` | 双内眦 | 曲 · 取 | 眼裂鼻侧上下睑相接处，避开泪光、鼻影和内眼线延伸。 |
-| `头.外眦` | 双外眦 | 曲 · 取 | 头体给方向参考。查 `surface_world` 与退深后的 `reference_world`。实际 `world` 是从球心沿参考方向取一个球半径的点。两条外球弧在此相接。排除睫毛延伸。 |
-| `眼.外眦退深比` | 双外眦 | 系数 · 推 · 可选 | 参考点局部 Z 为内眦 Z 加此系数乘曲面两眦 Z 差，参考 X、Y 不变。绑定后外眦三个坐标均可能变化。固定球体后用斜侧实测。省略取 1。 |
-| `眼.上睑随动比` | 双上睑峰 | 系数 · 推 · 可选 | 同眼、相同非零开度下，用不同视线俯仰的上睑峰量取。睑褶跟随同样的高度变化。省略时用上睑闭合行程占比。 |
-| `眼.下睑随动比` | 双下睑低点 | 系数 · 推 · 可选 | 用同样条件独立量下睑低点。省略时用下睑闭合行程占比。 |
-| `头.眼窝` | 双眼窝 | 曲 · 推 | 眼球依附的面部基准点，决定眼球左右/上下/前后基准位置（球心 `C = D − f·W·后退比`）。用视线已知视图的虹膜心定位，眼睛转动时不动，不得与球半径比/后退比/外眦退深同轮求解。 |
-| `眼.上睑切面角` | 双上睑峰 | 度 · 取 | 正视全开时上方定高弧与垂直中线的前侧交点。睫毛的最高处另看。 |
-| `眼.下睑切面角` | 双下睑低点 | 度 · 取 | 正视全开时下方定高弧与垂直中线的前侧交点，排除卧蚕。 |
-| `眼.睑褶` | 双睑褶 | 睑 · 取 | 上睑上方主折痕的代表转折，忽略眉下阴影和重复装饰线。固定上睑切面角与随动比后再单独拟合；省略时不补测。 |
-| `眼.闭合切面角` | 双闭合点 | 度 · 取 | 闭眼两面重合，闭合角严格介于下睑和上睑之间。仅用闭眼观测。 |
-| `眼.球半径比` | 双眼球半径 | 比 · 推 | 完整眼球半径除以 `W`，至少 `0.5`。固定眼窝后，用视线已知且不同视向的多图虹膜心摆幅推定。不能用眼白范围、虹膜大小代替。 |
-| `眼.球心后退比` | 双眼球心 | 比 · 推 | 从眼窝沿头的 `−Z` 到眼球心的距离除以 `W`，须为正。固定眼窝与已知视线，结合斜侧视虹膜心估深；球心不得越出后颅。 |
-| `眼.虹膜立体角` | 虹膜截圈 | 球面度 · 取 | 视线给出单位法向（可由每图 `fit_gaze` 先行反解），立体角 `Ω` 决定球冠大小。量同一眼可见的同轴两端，或量一端和虹膜心。 |
+| `Head.ForeheadCorner` | BothForeheadCorner | Surface · Infer | The turn from upper forehead toward the temple, often near a bend in the hairline. Ignore stray strands. |
+| `Head.Temple` | BothTemple | Surface · Infer | Side of the temple behind the brow tail and above the zygomatic arch, where the forehead turns toward the temporal plane. |
+| `Head.BrowStart` | BothBrowStart | Surface · Measure | Center of the main brow at its medial end, excluding stray hairs. |
+| `Head.BrowPeak` | BothBrowPeak | Surface · Measure | Turning point of the brow’s main arc. Use the centerline of a thick brow. Infer the main turn if unclear on a flat brow. |
+| `Head.BrowTail` | BothBrowTail | Surface · Measure | Tapered outer end toward the temple. Ignore hair tips and the outer canthus. |
+| `Head.UpperMedialRim` | BothUpperMedialRim | Surface · Infer | Upper medial orbital rim above the inner canthus, beside the nose root, turning toward the brow ridge. |
+| `Head.OrbitTop` | BothOrbitTop | Surface · Infer | Highest turn of the upper orbital rim between the lid and the brow. Keep clear of the brow peak and lid crease. |
+| `Head.UpperLateralRim` | BothUpperLateralRim | Surface · Infer | Below the brow tail and above the outer canthus where the upper rim turns onto the lateral wall. |
+| `Head.LowerLateralRim` | BothLowerLateralRim | Surface · Infer | Lower lateral corner below the outer canthus where the lateral wall meets the cheek. |
+| `Head.OrbitBottom` | BothOrbitBottom | Surface · Infer | Low point of the orbital rim below the lower lid and above the cheek. Distinguish it from LowerLidLow. |
+| `Head.LowerMedialRim` | BothLowerMedialRim | Surface · Infer | Turn below the inner canthus from the orbital floor toward the nasal wall at the start of the tear trough. |
+| `Head.InnerCanthus` | BothInnerCanthus | Surface · Measure | Junction of the lids on the nasal side. Exclude highlights, nose shadow and extended eyeliner. |
+| `Head.OuterCanthus` | BothOuterCanthus | Surface · Measure | Check `surface_world` and the recessed `reference_world`. The final `world` lies one eye radius from the center along the reference direction, where the outer arcs meet. Ignore lash extensions. |
+| `Eye.OuterCanthusDepthRatio` | BothOuterCanthus | Coefficient · Infer · Optional | Reference Z equals inner canthus Z plus this coefficient times the surface Z difference. Reference X and Y stay fixed. Attachment can change all three coordinates. Fix the globe and measure obliquely. Default 1. |
+| `Eye.UpperLidFollowRatio` | BothUpperLidPeak | Coefficient · Infer · Optional | Measure the upper peak of the same eye at equal nonzero openness with different gaze pitches. The crease follows the same height change. Defaults to the upper lid’s share of closure travel. |
+| `Eye.LowerLidFollowRatio` | BothLowerLidLow | Coefficient · Infer · Optional | Independently measure the lower low point under the same conditions. Defaults to the lower lid’s share of closure travel. |
+| `Head.EyeSocket` | BothEyeSocket | Surface · Infer | Facial attachment D sets the baseline eye position. Center `C = D − f·W·Eye.RecessionRatio`. Use iris centers with known gaze. Keep the socket fixed during eye rotation and fit separately from radius, recession and outer canthus depth. |
+| `Eye.UpperLidPlaneAngle` | BothUpperLidPeak | Degrees · Measure | Front intersection of the upper height arc and vertical meridian in a fully open, straight-ahead eye. Exclude the lash tips. |
+| `Eye.LowerLidPlaneAngle` | BothLowerLidLow | Degrees · Measure | Corresponding lower intersection in a fully open, straight-ahead eye. Ignore the fold below the eye. |
+| `Eye.LidCrease` | BothLidCrease | Lid · Measure | Main crease above the upper lid. Ignore shading and decorative lines. Freeze the upper angle and follow ratio before fitting independently. Leave omitted creases unmeasured. |
+| `Eye.ClosedPlaneAngle` | BothClosedPoint | Degrees · Measure | The two planes coincide when closed. Use only closed-eye observations. The angle must lie strictly between the lower and upper angles. |
+| `Eye.RadiusRatio` | Eyeball radius | Ratio · Infer | Full eye radius divided by `W`, at least 0.5. Freeze the socket and use iris center travel across known gaze directions. Visible sclera and iris size cannot determine globe radius. |
+| `Eye.RecessionRatio` | BothEyeballCenter | Ratio · Infer | Positive distance from the socket to the center along head −Z divided by `W`. Use known gaze and oblique iris centers with a fixed socket. Keep the center inside the rear skull. |
+| `Eye.IrisSolidAngle` | IrisRing | Steradians · Measure | Gaze supplies the unit normal, optionally solved per view with `fit_gaze`. Solid angle Ω sets the cap size. Measure two visible opposite endpoints on one axis of the same eye, or one endpoint and the center. |
 
-按[眼部独立校准](eyes.md)分别量取。W 取绑定后的实际眦距。`face.openings` 下的 `equator_heights` 用眼球半径归一化，`chord.width` 用场景长度，`chord.span_px` 用画面像素。`grid`、`planes` 和 `edges` 是当前帧的经纬、定高平面与眼裂边。闭眼时两组边重合。虹膜法向来自场景，不把透视压缩写进 DNA。
+Follow [the eye fitting guide](eyes.md). Use the attached 3D canthus distance for W. Under `face.openings`, `equator_heights` uses eye radii, `chord.width` uses scene lengths and `chord.span_px` uses pixels. The current `grid`, `planes` and `edges` describe meridians and parallels, height planes and lid boundaries. Closed boundaries coincide. Keep gaze and perspective compression in the scene.
 
-## 鼻
+## Nose
 
-由上向下核对鼻根、鼻梁折、鼻尖、鼻下点、鼻底的侧面深度。后三个点在正视图里可能挤在一起，侧视分清后才调整前突。只画了一颗鼻点的参考最多提供一个明确对应，先辨认它表达鼻尖、鼻孔还是鼻底阴影。
+Check NoseRoot, NasalBreak, NoseTip, Subnasale and NoseBase from top to bottom in profile. Separate the last three in profile before adjusting protrusion if they overlap in front. A single drawn dot can identify at most one feature. Decide whether it depicts the tip, a nostril or a base shadow.
 
-| DNA 字段 | 投影名或用途 | 类型 | 在参考图上认哪里 |
+| DNA field | Projection name or purpose | Type | What to look for |
 |---|---|---|---|
-| `头.鼻根` | 鼻根 | 正中 · 取 | 两眼之间，眉心向下接入鼻梁的凹折处。侧面看额鼻转折。 |
-| `头.鼻根侧` | 双鼻根侧 | 曲 · 推 | 鼻根两侧向内眦与内眶壁散开的上部边角。 |
-| `头.鼻梁折` | 鼻梁折 | 正中 · 取 | 鼻梁主坡向鼻头过渡的坡度变化处，直鼻没有明显折时保留推定。 |
-| `头.鼻梁侧` | 双鼻梁侧 | 曲 · 推 | 鼻梁中段正面收向侧壁的分界，侧光造成的亮暗边只作提示。 |
-| `头.鼻尖` | 鼻尖 | 正中 · 取 | 鼻头最前突的中线点，优先侧面。不要取高光中心。 |
-| `头.鼻翼` | 双鼻翼 | 曲 · 取 | 鼻头两侧鼓出的翼瓣代表点，体现翼宽和前突。与后方附脸的鼻翼根分开。 |
-| `头.鼻翼根` | 双鼻翼根 | 曲 · 取 | 鼻翼外侧向面颊收回的沟脚，即翼瓣附着于脸的位置。 |
-| `头.鼻下点` | 鼻下点 | 正中 · 取 | 鼻尖下方折回至鼻小柱下端、接上唇人中处的中点。鼻孔与小柱的局部基准。 |
-| `头.鼻底` | 鼻底 | 正中 · 推 | 鼻底平面回到面部基面的正中位置，接入口轮上方，是分段量高的基准。与鼻下点可近等高，前突分别核。 |
-| `鼻.鼻孔` | 双鼻孔 | 弦 · 取 | 从鼻下点向同侧鼻翼取位，对鼻孔可见开口的代表中心。看不见时不把投影阴影当孔。 |
-| `鼻.鼻小柱` | 鼻小柱 | 偏 · 取 | 以鼻下点为原点，找两鼻孔之间中央窄柱的下缘或前缘转折。仰视和侧视更可靠。 |
+| `Head.NoseRoot` | NoseRoot | Midline · Measure | Depression between the eyes where the glabella meets the nasal bridge. Check the forehead-to-nose turn in profile. |
+| `Head.NoseRootSide` | BothNoseRootSide | Surface · Infer | Upper corners of the nose root as it spreads toward each inner canthus and medial orbital wall. |
+| `Head.NasalBreak` | NasalBreak | Midline · Measure | Change in slope from bridge to nasal tip. Infer it on a straight bridge with no obvious break. |
+| `Head.NoseBridgeSide` | BothNoseBridgeSide | Surface · Infer | Boundary between the bridge face and side wall at mid-height. Side lighting is only a clue. |
+| `Head.NoseTip` | NoseTip | Midline · Measure | Most protruding midline point on the tip. Prefer the profile. Ignore the highlight center. |
+| `Head.NoseWing` | BothNoseWing | Surface · Measure | Bulge of each nasal wing. Use width and protrusion to distinguish it from the attachment farther back. |
+| `Head.NoseWingRoot` | BothNoseWingRoot | Surface · Measure | Foot of the groove where each wing curves back to attach to the cheek. |
+| `Head.Subnasale` | Subnasale | Midline · Measure | Midpoint where the underside of the tip curves back to the lower columella and meets the philtrum. Local origin for nostrils and columella. |
+| `Head.NoseBase` | NoseBase | Midline · Infer | Midline where the nasal base plane returns to the face above the muzzle. Use for vertical proportions. Compare protrusion separately even when its height matches Subnasale. |
+| `Nose.Nostril` | BothNostril | Chord · Measure | Center of the visible opening along the chord from Subnasale to the same-side wing. Ignore cast shadows if the opening is hidden. |
+| `Nose.Columella` | Columella | Offset · Measure | Relative to Subnasale, find the lower or front turn of the narrow central column between the nostrils. Prefer low and profile views. |
 
-## 嘴唇、颊面与下颌
+## Lips, cheeks and jaw
 
-| DNA 字段 | 投影名或用途 | 类型 | 在参考图上认哪里 |
+| DNA field | Projection name or purpose | Type | What to look for |
 |---|---|---|---|
-| `头.唇心` | 唇心、下唇心 | 正中 · 取 | 中性闭口时上下唇接触缝正中。张口时唇心留在上边，下唇心随下颌下移。不要取口腔空隙中心。 |
-| `头.嘴角` | 双嘴角 | 曲 · 取 | 上下唇口裂真正汇合处。微笑上扬、口角装饰短线或酒窝不直接写成常态口宽。 |
-| `头.口轮上` | 双口轮上 | 曲 · 推 | 鼻翼下、嘴角内上方的口周体块上肩，标上牙弓前面的转面，区别于红唇边。 |
-| `头.口轮下` | 双口轮下 | 曲 · 推 | 嘴角内下方、下唇到下颌前面的口周体块下肩。张口随下颌。 |
-| `唇.唇峰` | 双唇峰 | 弦 · 取 | 唇心至同侧嘴角为弦，找上唇外边人中两侧的两个弓峰。 |
-| `唇.唇珠` | 唇珠 | 偏 · 取 | 以唇心为原点，取两唇峰之间上唇正中的肉垫前凸处，不取反光。 |
-| `唇.下唇前缘` | 下唇前缘 | 偏 · 取 | 以中性唇心为原点，下唇中部向前鼓起再向下回收的转缘。随下颌。 |
-| `唇.下唇侧` | 双下唇侧 | 弦 · 取 | 中性唇心至同侧嘴角为弦，取下唇旁瓣向口角变薄的侧下缘。随下颌。 |
-| `头.唇下沟` | 唇下沟 | 正中 · 取 | 下唇下方至下巴隆起之间的颏唇沟最凹处。随下颌。 |
-| `头.颧点` | 双颧点 | 曲 · 推 | 外眶下方、脸颊上部向前外顶出的颧骨隆起。优先斜面观察，未必落在脸外缘。 |
-| `头.颧弓` | 双颧弓 | 曲 · 推 | 颧点向耳前横走的外侧弓骨转折，靠颞面下方。 |
-| `头.颊折` | 双颊折 | 曲 · 推 | 颧面向口角外上方和咬肌前缘收拢的颊面折点。避开腮红、笑纹和单独的阴影线。 |
-| `头.颌枢` | 双颌枢 | 盒 · 推 | 耳屏前、下颌升支顶端的关节轴端。用闭口与张口配对估计，固定单张时不以耳洞或下颌角替代。 |
-| `头.下颌角` | 双下颌角 | 曲 · 取 | 耳下的下颚线转向下巴处，紫色耳前分面的后下角与颌下支架端点；随下颌转动。独立拟合，经度/法线偏移优先由侧面和斜面确定，高度由正面配合侧面确定。 |
-| `头.颏角` | 双颏角 | 曲 · 取 | 下颚线收进下巴两侧的小转角，控制下巴宽窄和圆尖。 |
-| `头.颏点` | 颏点 | 正中 · 取 | 下巴正中前下方的转折。侧视核对颏前突，最低封口另看头截面，不把二者硬合。 |
+| `Head.LipCenter` | LipCenter, LowerLipCenter | Midline · Measure | Midpoint of the contact seam in a neutral closed mouth. LipCenter stays on the upper edge as LowerLipCenter descends with the jaw. Avoid the center of the gap. |
+| `Head.MouthCorner` | BothMouthCorner | Surface · Measure | Actual junction of upper and lower lip edges. Exclude smile lift, corner accents and dimples from neutral mouth width. |
+| `Head.UpperMuzzle` | BothUpperMuzzle | Surface · Infer | Upper shoulder of the muzzle below the nasal wing and above and medial to the mouth corner. It turns over the upper dental arch, separate from the vermilion edge. |
+| `Head.LowerMuzzle` | BothLowerMuzzle | Surface · Infer | Lower shoulder of the muzzle below and medial to the corner, between the lower lip and front of the jaw. Follows the jaw. |
+| `Lip.CupidPeak` | BothCupidPeak | Chord · Measure | Peaks of the upper lip border flanking the philtrum. Use the chord from LipCenter to each mouth corner. |
+| `Lip.LipTubercle` | LipTubercle | Offset · Measure | Forward bulge of the central upper lip pad between the peaks, relative to LipCenter. Ignore reflected light. |
+| `Lip.LowerLipEdge` | LowerLipEdge | Offset · Measure | Relative to neutral LipCenter, mark the turn where the central lower lip bulges forward and rolls down. Follows the jaw. |
+| `Lip.LowerLipSide` | BothLowerLipSide | Chord · Measure | Lower side edge where the lip lobe thins toward the corner. Use the neutral LipCenter-to-corner chord. Follows the jaw. |
+| `Head.LabiomentalFold` | LabiomentalFold | Midline · Measure | Deepest point of the groove between lower lip and chin prominence. Follows the jaw. |
+| `Head.Cheekbone` | BothCheekbone | Surface · Infer | Forward and lateral cheekbone prominence below the outer orbit. An oblique view is best. The point can lie inside the silhouette. |
+| `Head.ZygomaticArch` | BothZygomaticArch | Surface · Infer | Lateral bony arch running from the cheekbone toward the ear below the temple. |
+| `Head.CheekFold` | BothCheekFold | Surface · Infer | Cheek turning inward above and outside the mouth corner near the front of the masseter. Ignore blush, smile lines and isolated shadows. |
+| `Head.JawPivot` | BothJawPivot | Box · Infer | Hinge endpoint at the top of the ramus in front of the tragus. Estimate from paired closed and open views. The ear canal and jaw angle are distinct. |
+| `Head.JawAngle` | BothJawAngle | Surface · Measure | Turn below the ear where the jawline heads toward the chin. It is the lower rear corner of the purple preauricular plane and the jaw brace endpoint. Fit independently using profile and oblique views for longitude and normal offset, then front and profile for height. Follows the jaw. |
+| `Head.ChinCorner` | BothChinCorner | Surface · Measure | Small turn where the jaw narrows into the chin. Controls chin width and roundness. |
+| `Head.Chin` | Chin | Midline · Measure | Lower front midline turn of the chin. Check protrusion in profile and compare separately with the lowest section cap. |
 
-模型的下颌旋转只接受第一个角。下颌角、颏角和颏点都随下颌。嘴角、口轮上和乳突不随之移。张嘴、噘嘴和笑造成的差异优先当作表情残差。
+Jaw rotation accepts only the first angle. JawAngle, ChinCorner and Chin follow the jaw. MouthCorner, UpperMuzzle and Mastoid stay fixed. Treat opening, pursing and smiling as expression residuals first.
 
-## 耳
+## Ears
 
-`face.ears.右` 和左侧各列 `root` 与 `cut_center`。`offset_local` 是耳根相对理想侧削心的头部局部差，`from_root` 列同侧各点相对耳根的局部差，`axis` 从耳垂指向耳上缘，按世界方向给出。两耳轴连接实际耳根。橙色耳块走耳屏、耳上缘、耳后缘、耳垂、耳屏，紫色耳前分面从颧点经颧弓、耳屏、下颌角和颊面分界落点回到颧点。前者定范围，后者查耳前转折，两者都不供描边。
+`face.ears.Right` and `face.ears.Left` each list `root` and `cut_center`. `offset_local` is the head-local difference between the root and ideal side cut center. `from_root` gives local offsets to same-side points. `axis` is the world direction from earlobe to ear top. The ear axis connects the actual roots. The orange ear block joins Tragus → EarTop → EarBack → Earlobe → Tragus. The purple preauricular plane follows Cheekbone → ZygomaticArch → Tragus → JawAngle → CheekSplit → Cheekbone. Use them to check extent and plane changes. Neither is a contour to trace.
 
-| DNA 字段 | 投影名或用途 | 类型 | 在参考图上认哪里 |
+| DNA field | Projection name or purpose | Type | What to look for |
 |---|---|---|---|
-| `头.耳根` | 双耳根 | 头盒 · 推 | 耳块与颅侧相接的中心，用耳上缘、耳垂及耳屏反推。与耳孔、最外耳轮、颌枢分开。 |
-| `耳.半轴` | 耳块尺度 | 构 | 耳块向外的半厚、上下半高、前后半深。正面看外伸量，侧面看宽高。耳饰不算。 |
-| `耳.耳上缘` | 双耳上缘 | 耳盒 · 取 | 耳轮最上端的实质边，排除压在耳上的头发。 |
-| `耳.耳垂` | 双耳垂 | 耳盒 · 取 | 耳垂软组织下端，避开耳坠和耳钉。 |
-| `耳.耳后缘` | 双耳后缘 | 耳盒 · 取 | 耳轮后侧向枕部凸出的外缘转折，侧面或背斜面核对。 |
-| `耳.耳屏` | 双耳屏 | 耳盒 · 取 | 耳道前方的小软骨凸缘，约束耳前缘与面部的相接。 |
-| `耳.耳轮折` | 双耳轮折 | 耳曲 · 取 | 上耳轮向内翻卷的主折点，低于最上缘。 |
-| `耳.耳甲` | 双耳甲 | 耳曲 · 取 | 耳屏后方耳甲腔的凹区中心，仅标位置，无须据此量凹腔深度。 |
-| `耳.对耳轮` | 双对耳轮 | 耳曲 · 取 | 耳甲外上方、外耳轮内侧的第二道隆脊转折，取分叉主干附近。 |
+| `Head.EarRoot` | BothEarRoot | Head box · Infer | Center of attachment to the skull. Infer it from EarTop, Earlobe and Tragus. Distinguish the canal, outermost helix and jaw pivot. |
+| `Ear.SemiAxes` | Ear block scale | Construct | Half-thickness outward, half-height and half-depth. Check protrusion in front and width and height in profile. Exclude jewelry. |
+| `Ear.EarTop` | BothEarTop | Ear box · Measure | Highest physical rim of the helix. Ignore overlying hair. |
+| `Ear.Earlobe` | BothEarlobe | Ear box · Measure | Lower end of the soft lobe, excluding earrings and studs. |
+| `Ear.EarBack` | BothEarBack | Ear box · Measure | Rear turn of the helix toward the occiput. Check profile and rear oblique views. |
+| `Ear.Tragus` | BothTragus | Ear box · Measure | Cartilaginous projection in front of the ear canal, defining how the ear meets the face. |
+| `Ear.HelixFold` | BothHelixFold | Ear surface · Measure | Main inward fold of the upper helix below the highest rim. |
+| `Ear.Concha` | BothConcha | Ear surface · Measure | Center of the hollow behind the tragus. Record the location only. No cavity depth measurement is needed. |
+| `Ear.Antihelix` | BothAntihelix | Ear surface · Measure | Turn of the second ridge above and outside the concha, inside the helix near the main fork. |
 
-## 头颈连接
+## Neck attachment
 
-`model` 取「头像」，`pose` 包含「颈」。沿颅底 → 头根 → 颈根读支撑方向。**头根在世界坐标中同时是头部枢轴和颈部上端支点**。它们用不同局部坐标表示同一连接，颅轴上的颅底另算。头是独立头像的根部件，`pose.头.position` 放置头体中心。颈的角度按世界坐标给出。
+Set `model` to `portrait` and include `Neck` in `pose`. Read support along SkullBase → HeadRoot → NeckRoot. **HeadRoot is both the head pivot and the upper neck support in world space.** The local coordinates describe one joint on two forms. SkullBase is a separate cranial-axis point. The portrait head is the root form. `pose.Head.position` places its center and neck angles use world coordinates.
 
-| DNA 字段 | 投影名或用途 | 类型 | 在参考图上认哪里 |
+| DNA field | Projection name or purpose | Type | What to look for |
 |---|---|---|---|
-| `头.枢轴` | 头根 | 头盒 · 推 | 颅底与颈柱相接的头侧支点，借耳下、颌后和枕颈负形定位。移动它会平移连接的整根颈柱。 |
-| `头.乳突` | 双乳突 | 头盒 · 推 | 耳根后下方、颈侧肌上端的骨性附着。随头转，不跟耳垂或下颌走。 |
-| `颈.颅底` | 头根的颈侧支点 | 颈盒 · 推 | 颈柱上部接入头根的内部位置。调它改变颈体相对头根的位置，不能当作第二个可见颅底。 |
-| `颈.半轴` | 颈柱尺度 | 构 | 左右半宽、上下半长、前后半深。看裸颈两侧和侧面的前后间隙，领口厚度与垂发不计。 |
-| `颈.截面` | 颈体外壳 | 构 | 沿颈轴量上下粗细、偏心和前后厚薄。两端进头、进肩的封口多不可见。 |
-| `颈.根` | 颈根 | 颈盒 · 推 | 脖子进入肩带处的轴心，位于两侧颈肩转折之间的内部，通常在胸骨窝后方。 |
-| `颈.枕下` | 枕下 | 颈盒 · 推 | 后颅收向后颈的正中凹转，介于左右乳突下方。看侧背面，排除后发际。 |
-| `颈.颈前` | 颈前 | 颈盒 · 推 | 下巴下方咽喉前面的中线支点，用颌下留白与前颈坡度估计。勿贴衣领或固定认作喉结。 |
-| `颈.上截环` | 颈上截环 | 曲路径 · 构 | 从后颈绕一周回到后颈的上部截环，在颌下比较颈柱转向。改变取样位置，不改变颈粗。 |
-| `躯干.截面环` | 颈中截环 | 曲路径 · 锁 | 本模型借作中环，取颈身中段。它也控制其他体块，保留模板，宽窄改颈截面。 |
-| `胸廓.半轴` | 胸骨窝估算比例 | 锁 | 提供中性胸廓的偏移尺度，头像中不量胸廓。 |
-| `胸廓.颈窝` | 胸骨窝偏移起点 | 胸廓盒 · 锁 | 胸廓上颈柱的接入基准，头像中只借用偏移，不能拿下巴或衣口定位。 |
-| `胸廓.胸骨窝` | 胸骨窝偏移终点 | 胸廓盒 · 锁 | 对应两锁骨内端间的凹窝。独立头像只估方向，即使凹窝可见也不改胸廓。 |
-| `中心` | 耳块枢轴等 | 盒 · 锁 | 耳块以自身局部原点接在耳根。共享零点也用于其他模型，别拿它调头部居中。 |
+| `Head.Pivot` | HeadRoot | Head box · Infer | Head-side pivot at the base of the skull. Use the space below the ear, behind the jaw and at the nape. Moving it translates the entire attached neck. |
+| `Head.Mastoid` | BothMastoid | Head box · Infer | Bony attachment behind and below the ear root at the top of the lateral neck muscle. Moves with the head independently of the earlobe and jaw. |
+| `Neck.SkullBase` | Neck pivot at HeadRoot | Neck box · Infer | Internal position where the neck joins HeadRoot. Adjusting it changes the neck relative to the joint. It has no separate visible skull base. |
+| `Neck.SemiAxes` | Neck scale | Construct | Half-width, half-length and half-depth. Inspect the bare neck from the front and side, excluding collar and hanging hair. |
+| `Neck.Section` | Neck shell | Construct | Sample thickness, center shifts and depth along the neck. Caps extending into the head and shoulders are often hidden. |
+| `Neck.Root` | NeckRoot | Neck box · Infer | Axis center where the neck enters the shoulder girdle, between the neck-to-shoulder turns and usually behind the sternal notch. |
+| `Neck.Suboccipital` | Suboccipital | Neck box · Infer | Median hollow below the mastoids where the skull turns into the nape. Use a rear oblique view and ignore the rear hairline. |
+| `Neck.FrontNeck` | FrontNeck | Neck box · Infer | Midline support at the throat under the chin. Estimate it from the space below the jaw and the throat slope. Ignore the collar and avoid assuming it coincides with the larynx. |
+| `Neck.UpperSectionRing` | NeckUpperSectionRing | Surface path · Construct | Upper ring running from the nape all the way around. Compare the neck direction below the jaw. The ring sets the sample location independently of thickness. |
+| `Torso.SectionRing` | MidNeckRing | Surface path · Lock | Reused for the mid-neck ring and shared by other forms. Keep the template value. Change neck sections to adjust width. |
+| `Ribcage.SemiAxes` | Sternal notch scale | Lock | Supplies the neutral ribcage offset scale. A portrait does not measure the ribcage. |
+| `Ribcage.NeckNotch` | Sternal notch origin | Ribcage box · Lock | Ribcage attachment reference for the neck. A portrait borrows the offset only. Ignore chin and collar. |
+| `Ribcage.SternalNotch` | Sternal notch target | Ribcage box · Lock | Depression between the medial clavicles. A standalone portrait estimates the direction only. Keep the ribcage fixed even when the notch is visible. |
+| `Center` | Shared origin | Box · Lock | The ear block attaches its local origin to the root. Other models share this zero point. Center the head through the scene. |
 
-| 颈部 y | 对照区域 |
+| Neck y | Region |
 |---|---|
-| −1 | 进入躯干的下封口 |
-| −0.787 | 接近颈根的底部外扩 |
-| −0.28 | 下半颈较窄段 |
-| 0.372 | 近上截环的上颈宽深 |
-| 0.886 | 上支点以上、插入头底的颈体 |
-| 1 | 颈柱上封口，多藏于头内 |
+| −1 | Lower cap entering the torso. |
+| −0.787 | Flare near the neck root. |
+| −0.28 | Narrower part of the lower neck. |
+| 0.372 | Upper neck width and depth near the upper ring. |
+| 0.886 | Portion entering the head above the upper pivot. |
+| 1 | Upper cap, usually hidden inside the head. |
 
-两套基础模板的 `颈.上截环` 与共用中环都从 −180° 出发，经 −90° 左侧、0° 前颈、+90° 右侧到 +180°。首尾是后颈同一条缝的两端，实际重合，不能当两处独立测量。上环中性高度为 0.33，中环为 0。中性截环取位须从高到低位于头根与颈根之间，覆盖左右颈侧肌方向。转头相对颈的俯仰和侧倾会使环倾斜，纯扭头改变肌向。参见颈环计算模块（`loomcast.core.neck`）。
+In both templates `Neck.UpperSectionRing` and the shared middle ring start at −180°, pass −90° left, 0° front and +90° right and end at +180°. The rear seam endpoints coincide and count as one measurement. Neutral upper and middle heights are 0.33 and 0. Order rings from high to low between HeadRoot and NeckRoot, spanning both muscle directions. Head pitch and roll relative to the neck tilt the rings. Pure yaw changes the muscle direction. See `loomcast.core.neck`.
 
-## 头皮与发量
+## Scalp and hair volume
 
-所有 `发.*` 只标外发体积或方向。对同一位置先找 `cranium.hair[投影名].root`，再找外发。头发遮住的基点一般只能推定。以[去发厚步骤](fitting.md#先定裸头再放回发量)为准。
+`Hair.*` describes outer volume and direction. Find `cranium.hair[projection_name].root` before marking the corresponding hair surface. Usually the hidden scalp root must be inferred. Follow the thickness procedure in [the fitting procedure](fitting.md).
 
-| DNA 字段 | 投影名或用途 | 类型 | 在参考图上认哪里 |
+| DNA field | Projection name or purpose | Type | What to look for |
 |---|---|---|---|
-| `发.顶量` | 发顶 | 偏 · 取 | 从颅顶到主发团顶部的局部三轴偏移。顶发可偏向一侧或前后，忽略发饰、呆毛、发髻和马尾。 |
-| `发.分缝` | 分缝 | 曲 · 取 | 主分线开始分向两边的代表点，按分开的发束找外层位置，缝中露出的头皮约束分缝基点。左右不镜像。 |
-| `发.发旋` | 发旋 | 曲 · 取 | 头顶偏后发束旋出或汇拢的中心，靠俯视、后视判断，不能用发饰中心或头顶最高点替代。 |
-| `发.额前` | 额前 | 曲 · 取 | 额头前方主发片的外鼓处。刘海尖在哪里与这一层厚度分开记。 |
-| `发.鬓角` | 双鬓角 | 曲 · 取 | 太阳穴至耳前的鬓发贴出位置，取根部附近的发面，排除长鬓束的垂落末端。 |
-| `发.侧量` | 双侧量 | 曲 · 取 | 耳上、头两侧主发团外鼓处。与同高头皮比较，不能撑宽颅体。 |
-| `发.耳后` | 双耳后 | 曲 · 取 | 发束绕过耳廓后贴向后脑处的发面，避开耳后缘和耳坠。 |
-| `发.枕量` | 枕量 | 曲 · 取 | 后脑正中发团的后凸处。用侧后视图与枕量基点成对比较，排除远离头皮的扎发。 |
+| `Hair.CrownVolume` | HairTop | Offset · Measure | Local 3D offset from Crown to the top of the main hair mass. Allow sideways or depth shifts. Ignore accessories, flyaways, buns and ponytails. |
+| `Hair.Parting` | Parting | Surface · Measure | Point on the outer layer where the main locks separate. Visible scalp in the part constrains the root. This point is asymmetric. |
+| `Hair.HairWhorl` | HairWhorl | Surface · Measure | Center where locks radiate or converge behind the crown. Check high and rear views. Ignore accessories and the highest point. |
+| `Hair.Fringe` | Fringe | Surface · Measure | Forward bulge of the main hair sheet over the forehead. Record fringe tips separately from thickness. |
+| `Hair.Sideburn` | BothSideburn | Surface · Measure | Hair surface near its root from temple to front of the ear. Ignore the hanging ends of long locks. |
+| `Hair.SideVolume` | BothSideVolume | Surface · Measure | Main bulge above each ear. Compare with the scalp at the same height and keep skull width independent. |
+| `Hair.BehindEar` | BothBehindEar | Surface · Measure | Hair surface where a strand wraps behind the ear toward the skull. Avoid the ear rim and jewelry. |
+| `Hair.BackVolume` | BackVolume | Surface · Measure | Rear bulge of the central hair mass. Pair with its scalp root in profile or rear oblique views. Exclude hair tied far from the scalp. |
 
-## 只在投影里找的点
+## Projection-only points
 
-在 `positions.json` 查 `anchors`。下列点由同版 DNA 与场景产生，不能新增到 `nodes`。前缀「双」仍展开为左、右。表中已列过的 `双上睑峰`、`双下睑低点` 和 `双闭合点` 也由切面角推导。省颈场景不产生颈部估计点，`head_marks: false` 时省略颏底和头面最低点。
+Look under `projection.anchors` in `positions.json`. The engine derives these names from DNA and scene. Never add them to `nodes`. Expand `Both` to `Left` and `Right`. UpperLidPeak, LowerLidLow and ClosedPoint also derive from plane angles. A scene without the neck omits neck estimates. `head_marks: false` omits ChinBottom and LowestFacePoint.
 
-| 派生点 | 所指位置与读法 |
+| Derived points | Meaning |
 |---|---|
-| 双颊面分界落点 | 颧点引出的斜线落在下颌角至颏角之间，按 `cheek_split = 0.155` 自动推算，不可作为实测点拟合。 |
-| 下唇心 | 下唇接触缝正中。闭口与唇心重合，张口随下颌。 |
-| 双眼球心 | 位于眼窝后方的球体中心，内部点。 |
-| 双虹膜心 | 视轴与眼球相交的前极，随视线移动。 |
-| 双虹膜左、双虹膜右、双虹膜上、双虹膜下 | 在视线自身的左右、上下轴上取虹膜四端。例 `左虹膜右` 是左眼虹膜沿局部右轴的端点。 |
-| 顶后点、双顶侧点 | 颅心到截面顶端的半高处，正后 180° 与左右后斜 ±135° 的头皮取样。 |
-| 枕后点、枕底点 | 前者为颅底至顶端采样中最靠后的头皮点，后者为颅底同高的后正中头皮点。都不包含头发。 |
-| 双耳后颅面 | 耳根同高、后斜 ±135° 的头皮点，区别于耳后缘、耳后发量和乳突。 |
-| 分缝基点、发旋基点、额前基点、枕量基点、双鬓角基点、双侧量基点、双耳后基点 | 对应发量点在同经度同高度、法线偏移为 0 的头皮位置。发顶的基点直接叫颅顶。 |
-| 胸骨窝 | 颈根加上胸廓两基准点之差按胸廓半轴缩放所得的估计位置。 |
-| 双颈侧肌方向·颈上截环、双颈侧肌方向·颈中截环 | 由乳突过两环指向胸骨窝的四个估计交点。连同胸骨窝都在 `neck.estimated`，仅复查支撑和扭转。 |
-| 颏底、头面最低点 | 前者取头部放样体下端并随颌运动。后者比较放样体投影和独立表面定位点的画面 y，可能与颏点重合。来源查 `face.outline.lowest_source`，不可跨图拟合。 |
+| BothCheekSplit | The cheek diagonal meets the segment from JawAngle to ChinCorner at `cheek_split = 0.155`. This estimate cannot be fitted as a measured point. |
+| LowerLipCenter | Center of the lower contact edge. Coincides with LipCenter when closed and follows the jaw when open. |
+| BothEyeballCenter | Internal eye center behind the socket. |
+| BothIrisCenter | Front pole where the visual axis meets the globe. Moves with gaze. |
+| BothIrisLeft, BothIrisRight, BothIrisTop, BothIrisBottom | Four endpoints on the iris’s own horizontal and vertical axes. `LeftIrisRight` is the rightward endpoint of the left iris. |
+| RearCrown, BothCrownSide | Scalp samples halfway up from CranialCenter to the top section at 180° rear and ±135° rear oblique. |
+| Occiput, OcciputBase | The rearmost scalp sample from SkullBase to crown and the rear midline point at SkullBase height. Both exclude hair. |
+| BothSkullBehindEar | Scalp at ear-root height and ±135°. Keep separate from EarBack, BehindEar and Mastoid. |
+| PartingScalpRoot, HairWhorlScalpRoot, FringeScalpRoot, BackVolumeScalpRoot, BothSideburnScalpRoot, BothSideVolumeScalpRoot, BothBehindEarScalpRoot | Scalp at the corresponding hair longitude and height with zero normal offset. The root of HairTop is Crown. |
+| SternalNotch | NeckRoot plus the difference between two ribcage references scaled by ribcage semi-axes. |
+| BothNeckMuscleLine·NeckUpperSectionRing, BothNeckMuscleLine·MidNeckRing | Four estimated intersections from the mastoids through both rings toward SternalNotch. These and the notch appear in `neck.estimated`. Use only to review support and twist. |
+| ChinBottom, LowestFacePoint | The first follows the jaw at the bottom of the head loft. The second compares screen y across the loft and individual surface landmarks and can coincide with Chin. See `face.outline.lowest_source`. Avoid cross-view fitting. |
 
-另查 `cranium.左侧削心`、`cranium.右侧削心` 与带颈头像的 `cranium.brow_cross.ideal`。前两者是理想侧削面中心，后者是理想球面眉线交点。用 `offset_local` 看实际眉心相对交点的偏差，不必强制归零。`cranium.posterior.ear_to_occiput` 与 `crown_to_occiput` 是头局部深差和高差，不能当屏幕距离。
+Also inspect `cranium.LeftSideCutCenter`, `cranium.RightSideCutCenter` and `cranium.brow_cross.ideal` on a portrait with a neck. These are the two ideal cut centers and the brow intersection on the ideal sphere. Read the actual glabella offset in `offset_local` without forcing it to zero. `cranium.posterior.ear_to_occiput` and `crown_to_occiput` give depth and height differences in head-local units, independent of screen distance.

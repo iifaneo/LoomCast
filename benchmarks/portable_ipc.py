@@ -61,10 +61,10 @@ def run(exe, directory, log):
         assert not StageIPCClient(ws, ipc_spec=f"127.0.0.1:{initial['port']}|invalid").is_alive()
         post(hwnd, 0x100, ord("2"))
         wait_for(lambda: client.stage_get()["revision"] == base["revision"] + 1)
-        assert not client.stage_get()["layer_visibility"]["结构"]
+        assert not client.stage_get()["layer_visibility"]["Structure"]
         post(hwnd, 0x100, ord("R"))
         wait_for(lambda: client.stage_get()["revision"] == base["revision"] + 2)
-        assert client.stage_get()["layer_visibility"]["结构"]
+        assert client.stage_get()["layer_visibility"]["Structure"]
         post(hwnd, 0x201, 1, (280 << 16) + 200)
         post(hwnd, 0x200, 1, (300 << 16) + 260)
         post(hwnd, 0x202, 0, (300 << 16) + 260)
@@ -77,8 +77,8 @@ def run(exe, directory, log):
                                        expected_revision=rev)
         log["cold_adjust_ms"] = (time.monotonic() - start)*1000
         print("adjust", log, adjusted["revision"], flush=True)
-        assert adjusted["revision"] == rev + 1 and adjusted["scene"]["expression"]["左眼开度"] == .47
-        assert adjusted["scene"]["pose"]["下颌"]["rotation"][0] == 5.0
+        assert adjusted["revision"] == rev + 1 and adjusted["scene"]["expression"]["LeftEyeOpenness"] == .47
+        assert adjusted["scene"]["pose"]["Jaw"]["rotation"][0] == 5.0
         try:
             client.stage_adjust({"pitch": -5}, expected_revision=rev)
         except LoomCastError as exc:
@@ -89,15 +89,15 @@ def run(exe, directory, log):
         with ThreadPoolExecutor(max_workers=6) as pool:
             states = list(pool.map(lambda _: StageIPCClient(ws).stage_get(), range(12)))
         assert all(item == adjusted for item in states)
-        saved = client.preset_save(name="回程测试", scope="camera_only")
+        saved = client.preset_save(name="Round trip", scope="camera_only")
         print("saved preset", saved["name"], flush=True)
         client.stage_adjust({"roll": 13})
-        restored = client.preset_apply("回程测试")
+        restored = client.preset_apply("Round trip")
         assert restored["scene"]["camera"]["roll"] == adjusted["scene"]["camera"]["roll"]
-        result = client.stage_export(out_name="全格式")
+        result = client.stage_export(out_name="All formats")
         assert result["revision"] == restored["revision"]
         for name in ("guides.psd", "guides.svg", "guides.png"):
-            assert (ws.projections_dir / "全格式" / name).stat().st_size > 100
+            assert (ws.projections_dir / "All formats" / name).stat().st_size > 100
         log["editor_revision"] = restored["revision"]
         print("waiting for return", flush=True)
         wait_for(lambda: ct.windll.user32.IsWindowVisible(hwnd) and not list(ws.root.glob(".canvas-*.tmp")))

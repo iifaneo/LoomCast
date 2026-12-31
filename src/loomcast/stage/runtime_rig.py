@@ -26,13 +26,13 @@ class _Table:
 
     def write_bytes(self, data):
         if not 0 < len(data) <= MAX_META:
-            raise ValueError("画布绑定数据超出限制")
+            raise ValueError("Canvas binding data exceeds the limit")
         self.tables[self.suffix] = data
 
     @contextmanager
     def open(self, mode):
         if mode != "wb":
-            raise ValueError("绑定表只支持二进制写入")
+            raise ValueError("Binding tables require a binary output stream")
         with BytesIO() as stream:
             yield stream
             self.write_bytes(stream.getvalue())
@@ -42,15 +42,15 @@ def _neutral(state):
     scene = deepcopy(state["scene"])
     rig = StageManager(dna=state["dna"], model=scene["model"], lens=scene["camera"]["lens"]).snapshot()
     neutral = rig["scene"]
-    if scene["model"] != "手部":
+    if scene["model"] != "hand":
         for key in ("expression", "gaze"):
             scene.pop(key, None)
-        hinge = scene["pose"].pop("下颌", {})
+        hinge = scene["pose"].pop("Jaw", {})
         if hinge:
             angle, y, z = hinge["rotation"]
             if len(hinge) != 1 or not 0 <= angle <= 45 or y or z:
                 return None
-        for key in ("头", "颈"):
+        for key in ("Head", "Neck"):
             if key in scene["pose"] and key in neutral["pose"]:
                 reference = neutral["pose"][key].get("rotation")
                 if reference is None:
@@ -103,12 +103,12 @@ def write_resident(stream, workspace, payload, preview=None):
             geometry, tables = compiled
             payload = {**payload, "tables": [len(v) for v in tables]}
         elif state["occlusion_mode"] != "full":
-            raise ValueError("当前遮挡需要完整编辑器")
+            raise ValueError("This occlusion mode requires the full editor")
         payload = {**payload, "stamp": initial}
     if geometry is None:
         geometry = canvas_geometry(state, dna)
     if custom and initial != _stamp(path):
-        raise ValueError("角色在载入期间发生了变化")
+        raise ValueError("The character changed during loading")
     stream.seek(0)
     write_packet(stream, payload, geometry)
     for data in tables:

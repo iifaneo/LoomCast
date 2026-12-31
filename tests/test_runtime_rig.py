@@ -18,9 +18,9 @@ from loomcast.workspace import Workspace
 
 @pytest.fixture
 def character(tmp_path):
-    workspace = Workspace(tmp_path / "带 空格的工作区")
-    name = "自定义角色"
-    dna_copy(workspace, "基础女", name)
+    workspace = Workspace(tmp_path / "Workspace with spaces")
+    name = "Custom character"
+    dna_copy(workspace, "base_female", name)
     return workspace, name, workspace.dna_dir / (name + ".json")
 
 
@@ -42,15 +42,15 @@ def packet(stream):
     return meta, tables
 
 
-@pytest.mark.parametrize("model,changed", [("头像", False), ("半身", True), ("手部", True)])
+@pytest.mark.parametrize("model,changed", [("portrait", False), ("half_body", True), ("hand", True)])
 def test_validated_tables_travel_with_frame(character, model, changed):
     ws, name, path = character
     data = json.loads(path.read_bytes())
     if changed:
-        data["nodes"]["头.半轴"][0] *= 1.017
+        data["nodes"]["Head.SemiAxes"][0] *= 1.017
         path.write_text(json.dumps(data), encoding="utf-8")
     manager = StageManager(dna=name, model=model)
-    if model != "手部":
+    if model != "hand":
         manager.adjust(ws, {"jaw_angle": 6, "left_eye_open": .4, "head_rot": [1, 2, 3]})
     payload = manager.session()
     before = deepcopy(payload)
@@ -60,17 +60,17 @@ def test_validated_tables_travel_with_frame(character, model, changed):
     assert payload == before
     assert meta["state"] == before["state"]
     assert meta["stamp"] == runtime_rig._stamp(path)
-    assert len(tables) == (3 if model == "手部" else 4)
+    assert len(tables) == (3 if model == "hand" else 4)
     assert json.loads(tables[0]) and json.loads(tables[1])["bodies"]
     assert json.loads(tables[2])["dna"] == data
-    if model != "手部":
+    if model != "hand":
         assert tables[3].startswith(b"LCJ2")
     assert list(ws.dna_dir.iterdir()) == [path]
 
 
 def test_builtin_bootstrap_does_not_compile_custom_tables(tmp_path):
     stream = BytesIO()
-    request = dict(command="bootstrap", model="头像", lens="两点", dna="基础女",
+    request = dict(command="bootstrap", model="portrait", lens="two_point", dna="base_female",
                    workspace=str(tmp_path), settings={"background_mode": "gray"})
     with patch.object(runtime_rig, "compile_tables", side_effect=AssertionError):
         assert dispatch(stream, request) == RETURN_TO_CANVAS
@@ -87,7 +87,7 @@ def test_unsupported_legacy_rig_preserves_world_curves(character):
         frame, tables = packet(stream)
         assert not tables and frame["state"]["dna"] == name
         payload["state"]["occlusion_mode"] = "dim_occluded"
-        with pytest.raises(ValueError, match="遮挡"):
+        with pytest.raises(ValueError, match="occlusion mode"):
             runtime_rig.write_resident(stream, ws, payload)
 
 
@@ -101,7 +101,7 @@ def test_replaced_during_compile_never_publishes_partial_packet(character):
         return None
 
     with patch.object(runtime_rig, "compile_tables", side_effect=change_file):
-        with pytest.raises(ValueError, match="发生了变化"):
+        with pytest.raises(ValueError, match="changed"):
             runtime_rig.write_resident(stream, ws, payload)
     assert stream.getvalue() == b"original request"
 
@@ -131,10 +131,10 @@ def test_linked_dna_file_is_rejected(character, tmp_path):
 def test_invalid_dna_returns_framed_error_without_writing(character, command):
     ws, name, path = character
     data = resolve_dna(ws, name)[0]
-    data["references"] = ["　\u2002\t"]
+    data["references"] = ["\u3000\u2002\t"]
     path.write_text(json.dumps(data), encoding="utf-8")
     stream = BytesIO(b"x" * 65536)
-    request = dict(command=command, workspace=str(ws.root), model="头像", lens="两点",
+    request = dict(command=command, workspace=str(ws.root), model="portrait", lens="two_point",
                    dna=name, settings={"background_mode": "gray"}, **StageManager(dna=name).session())
     assert dispatch(stream, request) == 43
     stream.seek(0)

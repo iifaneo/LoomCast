@@ -33,7 +33,7 @@ struct PrintWorker {
             thread=std::thread([this,hwnd,work] {
                 try {answer=work->finish(copy?&image:nullptr);}
                 catch (const std::exception &e) {error=e.what();}
-                catch (...) {error="导出图像失败";}
+                catch (...) {error="Image export failed";}
                 done.store(true,std::memory_order_release);
                 PostMessageW(hwnd,exportComplete,0,0);
             });

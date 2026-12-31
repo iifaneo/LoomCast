@@ -20,7 +20,7 @@ inline vector<wstring> prepare(Stage &stage,const wstring &root,int format) {
     options.draw(page,output::display(stage.state),dest.stage);
     vector<wstring> paths;
     if (options.split) {
-        for (int i=0;i<4;++i) paths.push_back(dest.target+L"\\layers\\"+wide(output::splitName(i)));
+        for (int i=0;i<layerCount;++i) paths.push_back(dest.target+L"\\layers\\"+wide(output::splitName(i)));
     } else paths.push_back(dest.target+(options.psd?L"\\guides.psd":options.png?L"\\guides.png":L"\\guides.svg"));
     dest.commit();
     return paths;

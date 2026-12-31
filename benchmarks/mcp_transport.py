@@ -36,14 +36,14 @@ async def exercise(streams, pid, workspace, live):
         prompts = (await client.list_prompts()).prompts
         report.update(tools=len(tools), resources=len(resources)+len(templates), prompts=len(prompts))
         assert (len(tools), len(resources)+len(templates), len(prompts)) == (23, 9, 4)
-        for uri in [str(r.uri) for r in resources] + [t.uriTemplate.replace("{name}", "基础女") for t in templates]:
+        for uri in [str(r.uri) for r in resources] + [t.uriTemplate.replace("{name}", "base_female") for t in templates]:
             result = await client.read_resource(uri)
             text = result.contents[0].text
             if uri.endswith("head-neck-spec"):
                 assert len(text) > 100
             else:
                 json.loads(text)
-        assert (await client.get_prompt("nl_to_camera_stage", {"description": "仰视头像"})).messages
+        assert (await client.get_prompt("nl_to_camera_stage", {"description": "low_angleportrait"})).messages
 
         async def call(name, error=False, **body):
             result = await client.call_tool(name, body)
@@ -68,10 +68,10 @@ async def exercise(streams, pid, workspace, live):
         assert answer["revision"] == adjusted["revision"] + 20
         report["adjust_20_ms"] = round(1000*(time.perf_counter()-start), 3)
         report["controls_mib"] = process_memory(pid)
-        export = await call("stage_export", out_name="协议验证", formats=["png", "psd", "svg_layered"])
+        export = await call("stage_export", out_name="Protocol check", formats=["png", "psd", "svg_layered"])
         assert export["stage_mode"] == mode
         for ext in ("png", "psd", "svg"):
-            assert (workspace.projections_dir / "协议验证" / ("guides." + ext)).stat().st_size > 500
+            assert (workspace.projections_dir / "Protocol check" / ("guides." + ext)).stat().st_size > 500
         report["export_mib"] = process_memory(pid)
         report["stage_mode"] = mode
         return report

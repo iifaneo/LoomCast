@@ -40,9 +40,9 @@ struct Entry {
                 };
                 DWORD style=self->multiline?ES_MULTILINE|ES_WANTRETURN|ES_AUTOVSCROLL|WS_VSCROLL:ES_AUTOHSCROLL;
                 auto field=add(100,L"EDIT",self->value.c_str(),style,12,13,width-44,height-114);
-                require(field!=nullptr,"无法创建编辑框");
-                add(IDOK,L"BUTTON",L"确定",BS_DEFPUSHBUTTON,width-208,height-85,82,28);
-                add(IDCANCEL,L"BUTTON",L"取消",BS_PUSHBUTTON,width-114,height-85,82,28);
+                require(field!=nullptr,"Cannot create the text field");
+                add(IDOK,L"BUTTON",language::translated(L"OK").c_str(),BS_DEFPUSHBUTTON,width-208,height-85,82,28);
+                add(IDCANCEL,L"BUTTON",language::translated(L"Cancel").c_str(),BS_PUSHBUTTON,width-114,height-85,82,28);
                 SendMessageW(field,EM_SETLIMITTEXT,self->limit,0);
                 SendMessageW(field,EM_SETSEL,0,-1);
                 SetFocus(field);
@@ -50,7 +50,7 @@ struct Entry {
             }
             if (msg==WM_COMMAND && self && LOWORD(w)==IDOK) {
                 int length=GetWindowTextLengthW(GetDlgItem(hwnd,100));
-                require(length<=self->limit,"输入过长");
+                require(length<=self->limit,"Input is too long");
                 wstring text(size_t(length)+1,L'\0');
                 text.resize(GetDlgItemTextW(hwnd,100,text.data(),int(text.size())));
                 self->value=std::move(text);
@@ -74,7 +74,7 @@ struct Entry {
             }
             value=std::move(lines);
         }
-        require(value.size()<=size_t(limit),"已有内容过长，请用完整编辑器修改");
+        require(value.size()<=size_t(limit),"Text too long. Edit it in the full editor");
         struct alignas(4) Dialog {
             DLGTEMPLATE dlg;
             WORD menu=0,cls=0,title=0;
@@ -99,7 +99,7 @@ struct Entry {
 };
 
 struct Card {
-    string name,subtitle;
+    string name,subtitle,lens;
     bool pinned=false;
     int scopeId=-1;
     wstring image;
@@ -209,7 +209,7 @@ struct Gallery {
             reader=std::thread([this,paths,hwnd] {
                 try {scan(*paths);}
                 catch (const std::exception &e) {error=e.what();}
-                catch (...) {error="未能读取预设目录";}
+                catch (...) {error="Cannot read the preset folder";}
                 done.store(true,std::memory_order_release);
                 PostMessageW(hwnd,scanned,0,0);
             });
@@ -224,7 +224,7 @@ struct Gallery {
         } search{FindFirstFileExW((paths.base+L"\\*.json").c_str(),FindExInfoBasic,&item,FindExSearchNameMatch,
                                     nullptr,FIND_FIRST_EX_LARGE_FETCH)};
         if (search.h==INVALID_HANDLE_VALUE) {
-            require(GetLastError()==ERROR_FILE_NOT_FOUND,"未能读取预设目录");
+            require(GetLastError()==ERROR_FILE_NOT_FOUND,"Cannot read the preset folder");
             return;
         }
         do {
@@ -241,8 +241,7 @@ struct Gallery {
                 card.pinned=obj.value("pinned",false);
                 auto &data=obj.at("data");
                 const auto &camera=data.contains("camera")?data.at("camera"):data.at("scene").at("camera");
-                card.subtitle=captions[card.scopeId];
-                if (camera.contains("lens")) card.subtitle+=" · "+camera.at("lens").get<string>();
+                if (camera.contains("lens")) card.lens=camera.at("lens").get<string>();
                 for (auto k:{"yaw","pitch"}) if (camera.contains(k))
                     card.subtitle+=(k[0]=='y'?string(" · Y"):string(" · P"))+
                         Panel::format(camera.at(k),0)+"°";
@@ -252,12 +251,12 @@ struct Gallery {
                         card.image=paths.path(card.name,true);
                 }
             } catch (const std::exception &) {
-                card.subtitle="预设损坏或不兼容";
+                card.subtitle="Damaged or incompatible preset";
                 card.scopeId=-1;card.pinned=false;
             }
             incoming.push_back(std::move(card));
         } while (FindNextFileW(search.h,&item));
-        require(GetLastError()==ERROR_NO_MORE_FILES,"预设目录未读完");
+        require(GetLastError()==ERROR_NO_MORE_FILES,"Preset scan incomplete");
         std::sort(incoming.begin(),incoming.end(),[](const Card &a,const Card &b) {
             if ((a.scopeId<0)!=(b.scopeId<0)) return a.scopeId>=0;
             if (a.pinned!=b.pinned) return a.pinned;
@@ -268,23 +267,23 @@ struct Gallery {
     void plan(Panel &p) {
         if (p.dpi!=dpi) {displayed.clear();dpi=p.dpi;}
         int right=p.width-16;
-        p.text(p.rect(12,0,right-14,22),"保存当前预设",Panel::accent);
+        p.text(p.rect(12,0,right-14,22),"Save current preset",Panel::accent);
         auto edit=[&](int id,int y,const string &text,const char *placeholder) {
             p.add(id,p.rect(12,y,right-106,28),"",Panel::fg,Panel::dark,
                   p.hover==id?Panel::accent:Panel::edge);
             p.text(p.rect(20,y,right-122,28),text.empty()?placeholder:text,
-                   text.empty()?Panel::muted:Panel::fg,id);
+                   text.empty()?Panel::muted:Panel::fg,id,-1,!text.empty());
         };
-        edit(Name,28,name,"预设名称");
-        edit(Description,62,description,"备注（可选）");
+        edit(Name,28,name,"Preset name");
+        edit(Description,62,description,"Notes (optional)");
         p.button(Scope,p.rect(right-87,28,87,28),captions[selection]);
-        p.button(Save,p.rect(right-87,62,87,28),"保存",true);
-        p.button(Filter,p.rect(12,101,right-145,26),filter?captions[filter-1]:"全部类型");
-        p.button(Pinned,p.rect(right-127,101,72,26),"仅收藏",pinned);
-        p.button(Refresh,p.rect(right-50,101,50,26),"刷新");
-        if (loading()) p.text(p.rect(13,149,right-14,26),"正在读取预设…",Panel::muted);
+        p.button(Save,p.rect(right-87,62,87,28),"Save",true);
+        p.button(Filter,p.rect(12,101,right-145,26),filter?captions[filter-1]:"All types");
+        p.button(Pinned,p.rect(right-127,101,72,26),"Favorites",pinned);
+        p.button(Refresh,p.rect(right-50,101,50,26),"Refresh");
+        if (loading()) p.text(p.rect(13,149,right-14,26),"Reading presets…",Panel::muted);
         else if (rows.empty()) p.text(p.rect(13,149,right-14,26),warning.empty()?
-                (filter || pinned?"没有符合条件的预设":"尚无预设，保存后会出现在这里"):warning,Panel::muted);
+                (filter || pinned?"No matching presets":"Save a preset to see it here"):warning,Panel::muted);
         const int begin=std::max(0,(integer(p.scroll/p.dpi)-start)/row);
         const int stop=std::min(int(rows.size()),2+(integer((p.body.bottom-p.y0)/p.dpi)-start)/row);
         for (auto it=displayed.begin();it!=displayed.end();) {
@@ -303,17 +302,19 @@ struct Gallery {
                 try {picture.thumb.load(card.image,p.px(46),p.px(56));}
                 catch (const std::exception &) {}
             }
-            if (picture.thumb.pixels.empty()) p.add(0,bounds,"无图",Panel::muted,Panel::dark);
-            p.text(p.rect(73,top+6,right-79,22),(card.pinned?"★ ":"")+card.name,card.pinned?0xffcd80:Panel::fg);
-            p.text(p.rect(73,top+29,right-79,21),card.subtitle,card.scopeId<0?0xffad76:Panel::muted);
+            if (picture.thumb.pixels.empty()) p.add(0,bounds,language::tr("No image"),Panel::muted,Panel::dark);
+            p.text(p.rect(73,top+6,right-79,22),(card.pinned?"★ ":"")+card.name,card.pinned?0xffcd80:Panel::fg,0,-1,true);
+            string subtitle=card.scopeId<0?language::tr(card.subtitle):language::tr(captions[card.scopeId])+
+                (card.lens.empty()?"":" · "+language::name(card.lens))+card.subtitle;
+            p.text(p.rect(73,top+29,right-79,21),subtitle,card.scopeId<0?0xffad76:Panel::muted);
             int col=(right-84)/4;
             if (card.scopeId>=0) {
-                p.button(id+Apply,p.rect(73,top+56,col-3,24),"应用",true);
-                p.button(id+Pin,p.rect(73+col,top+56,col-3,24),card.pinned?"取消":"收藏",card.pinned);
-                p.button(id+Update,p.rect(73+2*col,top+56,col-3,24),"覆盖");
-                p.button(id+Rename,p.rect(73+3*col,top+56,col-3,24),"改名");
+                p.button(id+Apply,p.rect(73,top+56,col-3,24),"Apply",true);
+                p.button(id+Pin,p.rect(73+col,top+56,col-3,24),card.pinned?"Unstar":"Star",card.pinned);
+                p.button(id+Update,p.rect(73+2*col,top+56,col-3,24),"Update");
+                p.button(id+Rename,p.rect(73+3*col,top+56,col-3,24),"Rename");
             }
-            p.add(id+Delete,p.rect(18,top+64,46,18),"删除",0xff9d9d);
+            p.add(id+Delete,p.rect(18,top+64,46,18),language::tr("Delete"),0xff9d9d);
         }
     }
     void draw(Raster &r,const Panel &p) const {

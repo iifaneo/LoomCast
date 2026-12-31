@@ -39,7 +39,7 @@ def main():
     env.update(PYTHONUTF8="1", PYTHONNOUSERSITE="1", QT_QPA_PLATFORM="offscreen")
     checks = []
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=args.out.parent, prefix="安装 验证-") as tmp:
+    with tempfile.TemporaryDirectory(dir=args.out.parent, prefix="Installation check ü-") as tmp:
         folder = Path(tmp).resolve()
 
         def run(label, *cmd, timeout=60):
@@ -62,18 +62,18 @@ def main():
             for command in ([commands[0], "ui"], [commands[1]]):
                 label = ("native-" if native else "qt-") + command[0].stem
                 run(label, *command, "--smoke-test-exit", "--workspace", folder / label,
-                    "--model", "半身", "--dna", "基础男", "--lens", "平行")
+                    "--model", "half_body", "--dna", "base_male", "--lens", "orthographic")
 
-        run("list", commands[0], "dna", "list", "--workspace", folder / "命令行")
-        run("atlas", commands[0], "atlas", "--out-name", "自检", "--workspace", folder / "命令行")
-        assert (folder / "命令行/atlas/自检.html").stat().st_size > 10000
+        run("list", commands[0], "dna", "list", "--workspace", folder / "Command line")
+        run("atlas", commands[0], "atlas", "--out-name", "Smoke test", "--workspace", folder / "Command line")
+        assert (folder / "Command line/atlas/Smoke test.html").stat().st_size > 10000
         sample = json.loads(run("example", sys.executable, "-X", "utf8", example,
-                                "--out", folder / "合成 角色", timeout=240))
+                                "--out", folder / "Synthetic character", timeout=240))
         assert not sample["audit_unverified"]
         assert Path(sample["atlas_path"]).stat().st_size > 10000
         out = Path(sample["export_dir"])
         assert all((out / ("guides." + ext)).stat().st_size > 0 for ext in ("svg", "png", "psd"))
-        assert len(list((out / "layers").glob("*.svg"))) == 4
+        assert len(list((out / "layers").glob("*.svg"))) == 3
         for name in (".stage_ipc.json", "canvas-error.json", "*.tmp"):
             assert not list(folder.rglob(name)), name
     report = dict(version=loomcast.__version__, qt=not args.no_qt, checks=checks,

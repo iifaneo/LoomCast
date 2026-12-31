@@ -17,11 +17,11 @@ from portable_export import equal
 
 def fixture(ws, n):
     rng = random.Random(34531 + n)
-    name = ("基础女", "基础男")[n % 2]
+    name = ("base_female", "base_male")[n % 2]
     dna = load_builtin_dna(name)
     views, payload = [], []
     for j in range(2 if n % 7 == 5 else 1):
-        lens = ("平行", "两点", "鱼眼", "长焦")[(n // 2 + j) % 4]
+        lens = ("orthographic", "two_point", "fisheye", "telephoto")[(n // 2 + j) % 4]
         manager = StageManager(dna=name, lens=lens)
         cam = manager.snapshot()["scene"]["camera"]
         manager.adjust(ws, dict(yaw=rng.uniform(-22, 22)-cam["yaw"], pitch=rng.uniform(-7, 7)-cam["pitch"],
@@ -34,22 +34,22 @@ def fixture(ws, n):
         _, snap = compile_projection(*size, {**scene, "gaze": {"target": target}}, dna, measure_visibility=True)
         pins = snap["projection"]["anchors"]
         observed = {}
-        for index, side in enumerate(("左", "右")):
+        for index, side in enumerate(("Left", "Right")):
             if n % 4 == index:
                 continue
-            label = side + "虹膜心"
+            label = side + "IrisCenter"
             x, y = pins[label]["screen"]
             observed[label] = [round(x, 2), round(y+rng.uniform(-.1, .1), 2), .25]
         if n % 11 == 10:
-            observed = {"右虹膜心": [2, 2, .25]}
+            observed = {"RightIrisCenter": [2, 2, .25]}
         if n % 13 == 11:
-            observed = {"鼻尖": [*pins["鼻尖"]["screen"], .3]}
+            observed = {"NoseTip": [*pins["NoseTip"]["screen"], .3]}
         if n % 6 == 4:
-            for label in ("右虹膜右", "右虹膜左", "左上睑峰", "右外眦", "鼻尖"):
+            for label in ("RightIrisRight", "RightIrisLeft", "LeftUpperLidPeak", "RightOuterCanthus", "NoseTip"):
                 observed[label] = [*pins[label]["screen"], .3]
         view = dict(scene=scene, size=size, observed=observed, register={}, check={}, fit_gaze=False)
         if n % 3 == 2:
-            view["check"] = {"眉心": [250., 490.]}
+            view["check"] = {"Glabella": [250., 490.]}
         payload.append(view)
         views.append(dict(**view, image_path=None))
     return state, views, payload

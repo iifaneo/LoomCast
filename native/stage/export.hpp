@@ -5,7 +5,7 @@ namespace lc::output {
 inline double decimal2(double x) {
     char buf[40];double v;
     auto w=std::to_chars(buf,buf+40,x,std::chars_format::fixed,2);
-    require(w.ec==std::errc() && std::from_chars(buf,w.ptr,v).ec==std::errc(),"无效的标点");
+    require(w.ec==std::errc() && std::from_chars(buf,w.ptr,v).ec==std::errc(),"Invalid landmark");
     return v;
 }
 inline Json landmarks(Stage &stage) {
@@ -40,7 +40,7 @@ struct Destination {
     wstring stage,target;
     bool committed=false;
     Destination(const wstring &root,const wstring &name,bool drag=false) {
-        require(safeLabel(name),"导出名称无效");
+        require(safeLabel(name),"Invalid export name");
         auto dir=root+(drag?L"\\.drag_cache":L"\\projections");
         ensureDirectory(dir);
         parent.reset(CreateFileW(dir.c_str(),FILE_READ_ATTRIBUTES,FILE_SHARE_READ|FILE_SHARE_WRITE,
@@ -48,15 +48,15 @@ struct Destination {
         BY_HANDLE_FILE_INFORMATION info{};
         require(parent.valid() && GetFileInformationByHandle(parent.h,&info) &&
                 (info.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY) && !(info.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT),
-                "导出文件夹必须在工作区内");
+                "Export folder must be inside the workspace");
         target=dir+L"\\"+name;
         require(GetFileAttributesW(target.c_str())==INVALID_FILE_ATTRIBUTES && GetLastError()==ERROR_FILE_NOT_FOUND,
-                "目标目录已存在，请换一个输出名称");
+                "Folder already exists. Choose a new name");
         stage=dir+L"\\.staging_"+wide(randomHex());
-        require(CreateDirectoryW(stage.c_str(),nullptr)!=FALSE,"无法建立导出目录");
+        require(CreateDirectoryW(stage.c_str(),nullptr)!=FALSE,"Cannot create the export folder");
     }
     void commit() {
-        require(MoveFileExW(stage.c_str(),target.c_str(),0)!=FALSE,"无法保存投影，请检查是否重名");
+        require(MoveFileExW(stage.c_str(),target.c_str(),0)!=FALSE,"Cannot save projection. Check for a name conflict");
         committed=true;
     }
     static bool directory(const wstring &path) {
@@ -146,9 +146,9 @@ struct PrintJob {
         size_t inFrame=0;
         for (auto &a:pins) inFrame+=a.at("in_frame").get<bool>();
         Json counts={{"strokes",page.lines.size()},{"anchors",pins.size()},{"in_frame_anchors",inFrame}};
-        std::array<int,4> byLayer{};
+        std::array<int,layerCount> byLayer{};
         for (auto &stroke:page.lines) ++byLayer[stroke.layer];
-        for (int i=0;i<4;++i) if (byLayer[i]) counts["by_layer"][layerNames[i]]=byLayer[i];
+        for (int i=0;i<layerCount;++i) if (byLayer[i]) counts["by_layer"][layerNames[i]]=byLayer[i];
         result={{"name",utf8(options.name)},{"out_dir",utf8(dest.target)},{"dna",state.at("dna")},
             {"size",state.at("size")},{"projection_hash",hash},{"occlusion_mode",state.at("occlusion_mode")},
             {"view_profile",state.at("view_profile")},{"counts",std::move(counts)},
@@ -175,7 +175,7 @@ struct PrintJob {
         if (options.split) {
             auto &layers=artifacts["svg_split"];
             layers["dir"]=utf8(dest.target+L"\\layers");
-            for (int i=0;i<4;++i) layers["files"].push_back(dest.artifact(L"layers\\"+wide(splitName(i))));
+            for (int i=0;i<layerCount;++i) layers["files"].push_back(dest.artifact(L"layers\\"+wide(splitName(i))));
         }
         if (options.psd) artifacts["psd"]=dest.artifact(L"guides.psd");
         if (options.png) artifacts["png"]=dest.artifact(L"guides.png");

@@ -8,8 +8,8 @@ class PortraitNeck:
     """Tilt surface sections towards the skull without rotating the whole neck."""
 
     def __init__(self, tree, design, sections):
-        self.form = neck = tree.forms["颈"]
-        head = tree.forms["头"].frame
+        self.form = neck = tree.forms["Neck"]
+        head = tree.forms["Head"].frame
         a, b, c = neck.radii
         def at(name):
             return tree.anchors[name]["world"]
@@ -20,7 +20,7 @@ class PortraitNeck:
         self.top = neck.frame.local(socket)[1]/b
         self.span = self.top-self.bottom
         if not -1 <= self.bottom < self.top < 1 or self.span <= EPS:
-            raise ValueError("独立头像的颈根应低于颅底支点，支点须在颈柱内部")
+            raise ValueError("The neck root must be below the skull base pivot and the pivot must lie inside the neck")
 
         # Head axes in neck space. Pitch and roll incline the upper section;
         # axial twist changes muscle directions, never the ring's height.
@@ -51,10 +51,10 @@ class PortraitNeck:
             for key, ring in link["via"].items():
                 p = self.crossing(self.sections[ring],base,sweep)
                 if not self.bottom < p[1] < stations[-1][1]:
-                    raise ValueError("颈侧肌截环须在头根与颈根之间自上而下排列")
+                    raise ValueError("Order neck muscle rings from top to bottom between the head and neck roots")
                 stations.append(p)
                 self.estimated.append(key)
-                tree.anchors[key] = dict(form="颈",world=self.world(p),surface=True,
+                tree.anchors[key] = dict(form="Neck",world=self.world(p),surface=True,
                                          estimated=True,section=ring)
             stations.append((base,self.bottom,0.))
             self.muscles[name] = (mastoid, stations, chest)
@@ -73,7 +73,7 @@ class PortraitNeck:
                     points.insert(i+1,p)
                 # Use the unwrapped angle when traversing between sections.
                 return (p[0]-seam,*p[1:])
-        raise ValueError("颈部截环没有覆盖颈侧肌方向")
+        raise ValueError("The neck ring does not span the muscle direction")
 
     def world(self, p):
         angle, y, offset = p

@@ -66,18 +66,18 @@ struct Neck {
         levels=spec.at("levels").get<std::array<double,2>>();
         require(radii.x>eps && radii.y>eps && radii.z>eps &&
                 1.>top && top>levels[0] && levels[0]>levels[1] && levels[1]>bottom && bottom>=-1.,
-                "无效的颈部截面");
+                "Invalid neck section");
         heights=spec.at("heights").get<vector<double>>();
         rows=spec.at("rows").get<vector<Section>>();
         slopes=spec.at("slopes").get<vector<Section>>();
         require(heights.size()>=3 && heights.size()<=256 && rows.size()==heights.size() &&
-                slopes.size()==heights.size() && heights.front()==-1. && heights.back()==1.,"无效的颈部轮廓");
-        for (size_t i=1;i<heights.size();++i) require(heights[i]>heights[i-1],"无效的颈部高度");
+                slopes.size()==heights.size() && heights.front()==-1. && heights.back()==1.,"Invalid neck outline");
+        for (size_t i=1;i<heights.size();++i) require(heights[i]>heights[i-1],"Invalid neck height");
         ids=spec.at("ids").get<std::array<size_t,7>>();
         for (size_t i=0;i<7;++i) {
-            require(ids[i]<guides.size() && (!i || ids[i]>ids[i-1]),"无效的颈部索引");
+            require(ids[i]<guides.size() && (!i || ids[i]>ids[i-1]),"Invalid neck index");
             auto &src=guides[ids[i]];
-            require(src.record.kind==0 && src.points.size()==(i<3?49:i<5?99:73),"无效的颈部曲线");
+            require(src.record.kind==0 && src.points.size()==(i<3?49:i<5?99:73),"Invalid neck curve");
             curves[i].record=src.record;
             curves[i].points.reserve(99);
         }
@@ -174,14 +174,14 @@ struct Pose {
         pivot=triple(spec.at("pivot"));
         rigid.assign(guides.size(),false);
         for (auto &id:spec.at("rigid")) {
-            require(id.is_number_integer() && id>=0 && id<guides.size(),"无效的头部笔路");
+            require(id.is_number_integer() && id>=0 && id<guides.size(),"Invalid head stroke");
             rigid.at(id.get<size_t>())=true;
         }
         for (auto &entry:spec.at("links")) {
             auto &item=links.emplace_back();
             item.index=entry.at(0).get<size_t>();
             auto &guide=guides.at(item.index);
-            require(guide.points.size()==73 && !guide.record.kind,"无效的颈部连接");
+            require(guide.points.size()==73 && !guide.record.kind,"Invalid neck attachment");
             item.attached=entry.at(1).get<std::array<bool,4>>();
             item.curve.record=guide.record;
             item.curve.points.reserve(73);
@@ -189,7 +189,7 @@ struct Pose {
         neck.init(spec.at("neck"),guides);
     }
     HeadMotion orientation(const Json &pose) const {
-        return {pivot,Axes::joint(pose,"头")*base.transpose()};
+        return {pivot,Axes::joint(pose,"Head")*base.transpose()};
     }
     void move(const HeadMotion &head,const Json &pose,const vector<Guide> &guides,const Guide *jawLink) {
         for (auto &link:links) {
@@ -203,8 +203,8 @@ struct Pose {
         }
         if (!neck.heights.empty()) {
             auto &line=jawLink?*jawLink:guides[neck.ids[2]];
-            require(line.points.size()==49,"下颌支架数据不完整");
-            neck.solve(Axes::joint(pose,"颈"),head,guides,line.points);
+            require(line.points.size()==49,"Incomplete jaw rig");
+            neck.solve(Axes::joint(pose,"Neck"),head,guides,line.points);
         }
     }
     const Guide *custom(size_t index) const {

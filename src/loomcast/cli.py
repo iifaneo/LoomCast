@@ -39,7 +39,7 @@ def _add_ws_arg(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--workspace",
         default=default_workspace(),
-        help="可写工作区根目录（默认读取 LOOMCAST_WORKSPACE 或用户数据目录）",
+        help="Writable workspace root. Defaults to LOOMCAST_WORKSPACE or the user data directory",
     )
 
 
@@ -127,17 +127,17 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     # ui
-    p_ui = sub.add_parser("ui", help="启动单视角 PureRef 形态独立悬浮窗")
+    p_ui = sub.add_parser("ui", help="Open the single-view floating desktop stage")
     _add_ws_arg(p_ui)
-    p_ui.add_argument("--dna", default="基础女")
-    p_ui.add_argument("--model", default="头像")
-    p_ui.add_argument("--lens", default="两点")
-    p_ui.add_argument("--port", type=int, default=0, help="本地 IPC 监听端口（0 为随机端口）")
-    p_ui.add_argument("--no-ipc", action="store_true", help="禁用本地 MCP IPC 服务")
-    p_ui.add_argument("--smoke-test-exit", action="store_true", help="启动完成并渲染首帧后立即退出（自动化测试用）")
+    p_ui.add_argument("--dna", default="base_female")
+    p_ui.add_argument("--model", default="portrait")
+    p_ui.add_argument("--lens", default="two_point")
+    p_ui.add_argument("--port", type=int, default=0, help="Local IPC port. Use 0 for an available port")
+    p_ui.add_argument("--no-ipc", action="store_true", help="Disable the local stage IPC service")
+    p_ui.add_argument("--smoke-test-exit", action="store_true", help="Exit after rendering the first frame for a smoke test")
 
     # mcp
-    p_mcp = sub.add_parser("mcp", help="启动 MCP Server (stdio / loopback Streamable HTTP)")
+    p_mcp = sub.add_parser("mcp", help="Start the MCP server over stdio or loopback Streamable HTTP")
     _add_ws_arg(p_mcp)
     p_mcp.add_argument("--allow-ref-dir", action="append", default=[])
     p_mcp.add_argument("--stage-ipc", default=os.environ.get("LOOMCAST_STAGE_IPC"))
@@ -147,40 +147,40 @@ def build_parser() -> argparse.ArgumentParser:
     p_mcp.add_argument("--token", default=os.environ.get("LOOMCAST_MCP_TOKEN"))
 
     # dna
-    p_dna = sub.add_parser("dna", help="DNA 模板管理与审计")
+    p_dna = sub.add_parser("dna", help="Manage and audit character DNA")
     dna_sub = p_dna.add_subparsers(dest="dna_cmd", required=True)
 
-    p_dna_list = dna_sub.add_parser("list", help="列出可用 DNA")
+    p_dna_list = dna_sub.add_parser("list", help="List available DNA archives")
     _add_ws_arg(p_dna_list)
     p_dna_list.add_argument("--source", choices=("all", "builtin", "workspace"), default="all")
 
-    p_dna_val = dna_sub.add_parser("validate", help="校验 DNA")
+    p_dna_val = dna_sub.add_parser("validate", help="Validate a DNA archive")
     _add_ws_arg(p_dna_val)
     p_dna_val.add_argument("name")
 
-    p_dna_copy = dna_sub.add_parser("copy", help="复制工作区 DNA 副本")
+    p_dna_copy = dna_sub.add_parser("copy", help="Create a writable workspace copy")
     _add_ws_arg(p_dna_copy)
     p_dna_copy.add_argument("source")
     p_dna_copy.add_argument("dest")
     p_dna_copy.add_argument("--description", default=None)
 
-    p_dna_cmp = dna_sub.add_parser("compare", help="同场景对比两份 DNA")
+    p_dna_cmp = dna_sub.add_parser("compare", help="Compare two archives in the same scene")
     _add_ws_arg(p_dna_cmp)
     p_dna_cmp.add_argument("dna_a")
     p_dna_cmp.add_argument("dna_b")
-    p_dna_cmp.add_argument("--scene", required=True, help="scene.json 路径")
+    p_dna_cmp.add_argument("--scene", required=True, help="Path to scene.json")
     p_dna_cmp.add_argument("--size", type=int, nargs=2, default=[960, 1200], metavar=("W", "H"))
     p_dna_cmp.add_argument("--lens", default=None)
 
-    p_dna_audit = dna_sub.add_parser("audit", help="逐字段敏感性回归审计")
+    p_dna_audit = dna_sub.add_parser("audit", help="Audit the sensitivity of each DNA field")
     _add_ws_arg(p_dna_audit)
     p_dna_audit.add_argument("name")
     p_dna_audit.add_argument("--details", action="store_true")
 
     # scene
-    p_scene = sub.add_parser("scene", help="场景配置")
+    p_scene = sub.add_parser("scene", help="Manage scene settings")
     scene_sub = p_scene.add_subparsers(dest="scene_cmd", required=True)
-    p_scene_init = scene_sub.add_parser("init", help="生成默认 scene.json")
+    p_scene_init = scene_sub.add_parser("init", help="Generate a default scene.json")
     _add_ws_arg(p_scene_init)
     p_scene_init.add_argument("--model", required=True)
     p_scene_init.add_argument("--lens", required=True)
@@ -189,12 +189,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_scene_init.add_argument("--out", default=None)
 
     # project
-    p_proj = sub.add_parser("project", help="投影并导出分图层辅助线")
+    p_proj = sub.add_parser("project", help="Project and export layered drawing guides")
     _add_ws_arg(p_proj)
     p_proj.add_argument("--dna", required=True)
-    p_proj.add_argument("--scene", default=None, help="已有 scene.json 路径")
-    p_proj.add_argument("--model", default="头像")
-    p_proj.add_argument("--lens", default="两点")
+    p_proj.add_argument("--scene", default=None, help="Path to an existing scene.json")
+    p_proj.add_argument("--model", default="portrait")
+    p_proj.add_argument("--lens", default="two_point")
     p_proj.add_argument("--size", type=int, nargs=2, default=[1200, 1500], metavar=("W", "H"))
     p_proj.add_argument("--name", required=True)
     p_proj.add_argument(
@@ -206,59 +206,59 @@ def build_parser() -> argparse.ArgumentParser:
     p_proj.add_argument("--view-profile", default=None)
     p_proj.add_argument("--occlusion-mode", default="full", choices=("full", "dim_occluded", "visible_only"))
     p_proj.add_argument("--scale", type=int, default=1)
-    p_proj.add_argument("--paper", action="store_true", help="输出纸底而非透明底")
+    p_proj.add_argument("--paper", action="store_true", help="Use an opaque paper background")
     p_proj.add_argument("--measure-visibility", action="store_true")
 
     # preset
-    p_pre = sub.add_parser("preset", help="用户预设管理")
+    p_pre = sub.add_parser("preset", help="Manage saved presets")
     pre_sub = p_pre.add_subparsers(dest="preset_cmd", required=True)
 
-    p_pre_list = pre_sub.add_parser("list", help="列出预设")
+    p_pre_list = pre_sub.add_parser("list", help="List presets")
     _add_ws_arg(p_pre_list)
     p_pre_list.add_argument("--scope", default="all", choices=("all", "camera_only", "camera_and_pose", "full"))
     p_pre_list.add_argument("--pinned-only", action="store_true")
 
-    p_pre_save = pre_sub.add_parser("save", help="保存预设")
+    p_pre_save = pre_sub.add_parser("save", help="Save a preset")
     _add_ws_arg(p_pre_save)
     p_pre_save.add_argument("name")
     p_pre_save.add_argument("--scope", required=True, choices=("camera_only", "camera_and_pose", "full"))
-    p_pre_save.add_argument("--data-file", required=True, help="预设数据 JSON 文件")
+    p_pre_save.add_argument("--data-file", required=True, help="JSON file with preset data")
     p_pre_save.add_argument("--description", default=None)
     p_pre_save.add_argument("--overwrite", action="store_true")
     p_pre_save.add_argument("--pinned", action="store_true", default=None)
 
-    p_pre_del = pre_sub.add_parser("delete", help="删除预设")
+    p_pre_del = pre_sub.add_parser("delete", help="Delete a preset")
     _add_ws_arg(p_pre_del)
     p_pre_del.add_argument("name")
 
     # fit
-    p_fit = sub.add_parser("fit", help="多视角头颈 DNA 拟合与视线反解")
+    p_fit = sub.add_parser("fit", help="Fit head and neck DNA from multiple views or solve gaze")
     fit_sub = p_fit.add_subparsers(dest="fit_cmd", required=True)
     for fit_action, fit_help in (
-        ("check", "只读基准核查（忽略 adjust 与 fit_gaze）"),
-        ("solve", "6 阶段防耦合 DNA 拟合求解"),
-        ("gaze", "固定 DNA 反解每图视线方向"),
+        ("check", "Check the baseline without applying adjust or fit_gaze"),
+        ("solve", "Fit DNA in six stages with safeguards against coupled parameters"),
+        ("gaze", "Hold DNA fixed and solve gaze in each view"),
     ):
         pf = fit_sub.add_parser(fit_action, help=fit_help)
         _add_ws_arg(pf)
-        pf.add_argument("measurements", help="含 views 与可选 adjust 的 JSON 文件")
-        pf.add_argument("--dna", required=True, help="待核查或试算的 DNA 名称")
-        pf.add_argument("--out-name", required=True, help="reports/ 下的新报告目录名")
-        pf.add_argument("--render-overlay", action="store_true", help="对携带 image 的视图输出叠图诊断 PNG")
-        pf.add_argument("--allow-ref-dir", action="append", default=[], help="只读参考图白名单目录")
+        pf.add_argument("measurements", help="JSON file containing views and optional adjust")
+        pf.add_argument("--dna", required=True, help="DNA archive to check or fit")
+        pf.add_argument("--out-name", required=True, help="New report directory under reports/")
+        pf.add_argument("--render-overlay", action="store_true", help="Write diagnostic PNG overlays for views with an image")
+        pf.add_argument("--allow-ref-dir", action="append", default=[], help="Directory allowed for read-only reference images")
         if fit_action == "gaze":
-            pf.add_argument("--distance", type=float, default=None, help="固定注视距离（正数）")
-            pf.add_argument("--no-vergence", action="store_true", help="禁用双眼汇聚距离求解")
+            pf.add_argument("--distance", type=float, default=None, help="Fixed positive fixation distance")
+            pf.add_argument("--no-vergence", action="store_true", help="Disable binocular convergence distance fitting")
 
     # atlas
-    p_atlas = sub.add_parser("atlas", help="生成离线单文件 HTML 头颈定位图谱")
+    p_atlas = sub.add_parser("atlas", help="Generate a self-contained offline HTML head and neck atlas")
     _add_ws_arg(p_atlas)
-    p_atlas.add_argument("--dna", default=None, help="主角色 DNA（省略时默认对照基础女与基础男）")
-    p_atlas.add_argument("--compare", default=None, help="可选对比角色 DNA")
-    p_atlas.add_argument("--out-name", default="head_neck_atlas", help="atlas/ 下的输出文件名")
+    p_atlas.add_argument("--dna", default=None, help="Primary DNA archive. Defaults to a comparison of base_female and base_male")
+    p_atlas.add_argument("--compare", default=None, help="Optional second DNA archive")
+    p_atlas.add_argument("--out-name", default="head_neck_atlas", help="Output file under atlas/")
 
     # doctor
-    p_doc = sub.add_parser("doctor", help="检查安装环境、桌面画布与 MCP 就绪状态，并输出标准 MCP 配置")
+    p_doc = sub.add_parser("doctor", help="Check installation, desktop stage and MCP readiness and print a standard MCP configuration")
     _add_ws_arg(p_doc)
 
     return parser
@@ -278,8 +278,8 @@ def main(argv: list[str] | None = None) -> int:
             except (ImportError, ModuleNotFoundError) as exc:
                 raise LoomCastError(
                     VALIDATION_ERROR,
-                    "桌面悬浮窗需要可选依赖 PySide6-Essentials，当前环境未安装。",
-                    hint='请执行 pip install "loomcast[ui]" 或 pip install -e ".[ui]" 后重试。',
+                    "The desktop stage requires the optional PySide6-Essentials dependency.",
+                    hint='Run pip install "loomcast[ui]" or pip install -e ".[ui]" and try again.',
                 ) from exc
             return launch_app(
                 args.workspace,

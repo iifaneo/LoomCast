@@ -2,6 +2,7 @@
 from math import asin, pi, sin
 from pathlib import Path
 
+from . import identifiers
 from .validation import child, keys, read_json, slug
 from .eyes import SOLID_ANGLE, eye_dimensions
 from .lids import LID_ANGLES, LID_PINS, lid_controls
@@ -19,7 +20,7 @@ OPTIONAL_NODES = frozenset(
 )
 NODE_NAMES = frozenset(name for group in FIELDS.values() for name in group) - OPTIONAL_NODES
 ANGULAR_FIELDS = frozenset((*LID_ANGLES, SOLID_ANGLE))
-LEGACY_EYES = frozenset("眼."+k for k in LID_PINS)
+LEGACY_EYES = frozenset("Eye."+k for k in LID_PINS)
 FORMAT = "Digital Node Archive"
 
 
@@ -35,27 +36,27 @@ def validate_dna(data, name):
                 "calibration", "detail_version", "nodes"})
     if data.get("format") != FORMAT or any(type(data.get(k)) is not int or data[k] != 1
                                            for k in ("version", "detail_version")):
-        raise ValueError("需要版本 1 的 Digital Node Archive 和细节定位数据")
+        raise ValueError("Digital Node Archive and detail data must both use version 1")
     if data.get("character") != slug(name):
-        raise ValueError(f"DNA 的 character 应为 {name}")
-    if data.get("calibration") not in ("未校准", "已校准"):
-        raise ValueError("DNA 校准状态应为未校准或已校准")
+        raise ValueError(f"DNA character must be {name}")
+    if data.get("calibration") not in ("uncalibrated", "calibrated"):
+        raise ValueError("DNA calibration must be uncalibrated or calibrated")
     if "description" in data and not isinstance(data["description"], str):
-        raise ValueError("DNA description 应为文字")
+        raise ValueError("DNA description must be text")
     refs = data.get("references")
     if not isinstance(refs, list) or any(not isinstance(r, str) or not r.strip() for r in refs):
-        raise ValueError("DNA references 应为参考来源列表")
-    if data["calibration"] == "已校准" and not refs:
-        raise ValueError("已校准 DNA 需要在 references 记录量取依据")
+        raise ValueError("DNA references must be a list of sources")
+    if data["calibration"] == "calibrated" and not refs:
+        raise ValueError("Calibrated DNA requires measurement sources in references")
     nodes = data.get("nodes")
     if not isinstance(nodes, dict):
-        raise ValueError("DNA nodes 应为字段表")
+        raise ValueError("DNA nodes must be an object")
     required = required_fields(nodes)
     allowed = required | OPTIONAL_NODES
     keys(nodes, allowed)
     missing = required - nodes.keys()
     if missing:
-        raise ValueError("DNA 缺少节点 " + "、".join(sorted(missing)))
+        raise ValueError("Missing DNA nodes " + ", ".join(sorted(missing)))
     for field_type, names in FIELDS.items():
         kind = field_type.removeprefix("optional_")
         for key in names:
@@ -67,23 +68,23 @@ def validate_dna(data, name):
                     scalar(value)
                 elif kind in ("vector2", "vector3"):
                     v = vector(value, int(kind[-1]))
-                    if (key.endswith(".半轴") or key == "头.颅球宽深") and min(v) <= 0:
-                        raise ValueError("半轴须为正")
-                    if key == "头.下颌角" and not -1 <= v[1] <= 1:
-                        raise ValueError("下颌角的截面高度须在 [-1,1] 内")
+                    if (key.endswith(".SemiAxes") or key == "Head.CranialWidthDepth") and min(v) <= 0:
+                        raise ValueError("Semi-axes must be positive")
+                    if key == "Head.JawAngle" and not -1 <= v[1] <= 1:
+                        raise ValueError("Jaw angle section height must be in [-1, 1]")
                 elif not isinstance(value, list) or len(value) < 2:
-                    raise ValueError("需要截面或路径点数组")
+                    raise ValueError("Provide an array of sections or path points")
                 elif kind == "profile":
                     Profile(value)
                 else:
                     for row in value:
                         vector(row)
             except ValueError as error:
-                raise ValueError(f"DNA 节点 {key} 无效。{error}") from error
-    if nodes["头.后颅深度比"] <= 0 or not 0 < nodes["头.侧削位置"] < 1:
-        raise ValueError("DNA 后颅深度比须为正，侧削位置应在 (0,1) 内")
-    if any(not -1 < nodes[k] < 1 for k in ("指.节面高度", "指.末节面高度")):
-        raise ValueError("DNA 指节面应位于两个端面之间")
+                raise ValueError(f"Invalid DNA node {key}. {error}") from error
+    if nodes["Head.RearDepthRatio"] <= 0 or not 0 < nodes["Head.SideCut"] < 1:
+        raise ValueError("RearDepthRatio must be positive and SideCut must be in (0, 1)")
+    if any(not -1 < nodes[k] < 1 for k in ("Finger.JointHeight", "Finger.DistalJointHeight")):
+        raise ValueError("Finger joint planes must lie between the two end faces")
     eye_dimensions(nodes.__getitem__)
     lid_controls(nodes.__getitem__, nodes)
     return data
@@ -92,18 +93,18 @@ def validate_dna(data, name):
 def import_nodes(nodes) -> list[str]:
     """Convert retired fields in the working copy only. Return list of migrated/dropped keys."""
     migrated: list[str] = []
-    for retired in ("头.颌角", "头.颌底"):
+    for retired in ("Head.JawCorner", "Head.JawBase"):
         if retired in nodes:
             nodes.pop(retired)
             migrated.append(f"removed:{retired}")
-    if "眼.虹膜半径比" in nodes and SOLID_ANGLE not in nodes:
-        r = scalar(nodes.get("眼.球半径比"))
-        iris = scalar(nodes.pop("眼.虹膜半径比"))
+    if "Eye.IrisRadiusRatio" in nodes and SOLID_ANGLE not in nodes:
+        r = scalar(nodes.get("Eye.RadiusRatio"))
+        iris = scalar(nodes.pop("Eye.IrisRadiusRatio"))
         if not 0 < iris < r:
-            raise ValueError("旧档虹膜半径须大于零且小于眼球半径")
+            raise ValueError("The legacy iris radius must be positive and smaller than the eyeball radius")
         nodes[SOLID_ANGLE] = 4*pi*sin(.5*asin(iris/r))**2
-        migrated.append("converted:眼.虹膜半径比->眼.虹膜立体角")
-        for old in ("眼.瞳孔立体角", "眼.瞳孔半径比", "眼.瞳孔纵半径比"):
+        migrated.append("converted:Eye.IrisRadiusRatio->Eye.IrisSolidAngle")
+        for old in ("Eye.PupilSolidAngle", "Eye.PupilRadiusRatio", "Eye.PupilVerticalRadiusRatio"):
             if old in nodes:
                 nodes.pop(old)
                 migrated.append(f"removed:{old}")
@@ -111,7 +112,8 @@ def import_nodes(nodes) -> list[str]:
 
 
 def load_dna_file(path: Path | str, name: str | None = None) -> dict:
-    data = read_json(path)
+    data = identifiers.archive(read_json(path))
+    name = identifiers.character(name)
     nodes = data.get("nodes") if isinstance(data, dict) else None
     if isinstance(nodes, dict):
         import_nodes(nodes)
@@ -125,9 +127,10 @@ def builtin_catalog() -> list[str]:
 
 
 def load_builtin_dna(name: str) -> dict:
+    name = identifiers.character(name)
     path = child(BUILTIN_DNA_DIR, slug(name) + ".json")
     if not path.is_file():
-        raise ValueError(f"找不到内置人物 DNA {name}")
+        raise ValueError(f"Unknown built-in DNA template {name}")
     return load_dna_file(path, name)
 
 
@@ -140,7 +143,7 @@ class Nodes:
 
     def value(self, name):
         if name not in self.values:
-            raise ValueError(f"DNA 缺少节点 {name}，无法投影")
+            raise ValueError(f"Cannot project without DNA node {name}")
         self.used.add(name)
         return self.values[name]
 

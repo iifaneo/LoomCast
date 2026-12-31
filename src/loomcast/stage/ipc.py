@@ -31,7 +31,7 @@ def _parse_ipc_error(payload: dict, status: int) -> LoomCastError:
     if isinstance(err, dict) and err.get("code") in ERROR_CODES:
         return LoomCastError(
             err["code"],
-            str(err.get("message", "IPC 请求失败")),
+            str(err.get("message", "IPC request failed")),
             hint=str(err.get("hint", "")),
             details=err.get("details") if isinstance(err.get("details"), dict) else {},
         )
@@ -132,24 +132,24 @@ class StageIPCServer:
                 try:
                     length = int(self.headers.get("Content-Length", "0") or "0")
                 except ValueError as exc:
-                    raise LoomCastError(VALIDATION_ERROR, "无效的 IPC 请求长度") from exc
+                    raise LoomCastError(VALIDATION_ERROR, "Invalid IPC request length") from exc
                 if (length < 0 or "Transfer-Encoding" in self.headers
                         or len(self.headers.get_all("Content-Length", [])) > 1):
-                    raise LoomCastError(VALIDATION_ERROR, "无效的 IPC 请求长度")
+                    raise LoomCastError(VALIDATION_ERROR, "Invalid IPC request length")
                 if length == 0:
                     return {}
                 if length > MAX_BODY:
-                    raise LoomCastError(VALIDATION_ERROR, "IPC 请求体过大")
+                    raise LoomCastError(VALIDATION_ERROR, "IPC request body is too large")
                 raw = self.rfile.read(length)
                 if len(raw) != length:
-                    raise LoomCastError(VALIDATION_ERROR, "IPC 请求体不完整")
+                    raise LoomCastError(VALIDATION_ERROR, "Incomplete IPC request body")
                 try:
                     data = json.loads(raw.decode("utf-8"))
                     json.dumps(data, ensure_ascii=False, allow_nan=False).encode("utf-8")
                 except (ValueError, RecursionError) as exc:
-                    raise LoomCastError(VALIDATION_ERROR, "IPC 请求体须为 JSON 对象") from exc
+                    raise LoomCastError(VALIDATION_ERROR, "IPC request body must be a JSON object") from exc
                 if not isinstance(data, dict):
-                    raise LoomCastError(VALIDATION_ERROR, "IPC 请求体须为 JSON 对象")
+                    raise LoomCastError(VALIDATION_ERROR, "IPC request body must be a JSON object")
                 return data
 
             def do_GET(self) -> None:
@@ -260,7 +260,7 @@ class StageIPCServer:
                     status = 409 if exc.code == CONFLICT_OR_EXISTS else 400
                     self._send(status, {"ok": False, "error": exc.to_dict()})
                 except KeyError as exc:
-                    self._send(400, {"ok": False, "error": {"code": VALIDATION_ERROR, "message": f"缺少参数: {exc}", "hint": "", "details": {}}})
+                    self._send(400, {"ok": False, "error": {"code": VALIDATION_ERROR, "message": f"Missing parameter {exc}", "hint": "", "details": {}}})
                 except Exception as exc:
                     self._send(500, {"ok": False, "error": {"code": VALIDATION_ERROR, "message": str(exc), "hint": "", "details": {}}})
 
@@ -300,7 +300,7 @@ class StageIPCServer:
             server.server_address = server.socket.getsockname()
             if server.server_address[0] != "127.0.0.1":
                 server.server_close()
-                raise ValueError("IPC 仅允许本机回环地址")
+                raise ValueError("IPC accepts only loopback addresses")
             # Join in-flight writes before transferring this revision back to
             # the resident stage. Both processes share the same listener.
             server.daemon_threads = False
@@ -449,7 +449,7 @@ class StageIPCClient:
     def _request(self, method: str, path: str, body: dict | None = None, *, timeout: float | None = None) -> dict:
         target = self._resolve_target()
         if target is None:
-            raise ConnectionError("未检测到运行中的 LoomCast 悬浮窗 IPC")
+            raise ConnectionError("No running LoomCast stage IPC endpoint was found")
         base_url, token = target
         url = base_url + path
         data = None
@@ -479,7 +479,7 @@ class StageIPCClient:
                 return payload
         except (http.client.HTTPException, OSError) as exc:
             # Never replay a POST after an ambiguous write or a lost response.
-            raise ConnectionError(f"无法连接 LoomCast 悬浮窗 ({url}): {exc}") from exc
+            raise ConnectionError(f"Cannot connect to the LoomCast stage at {url}. {exc}") from exc
         finally:
             if conn is not None:
                 conn.close()

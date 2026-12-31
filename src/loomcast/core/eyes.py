@@ -7,14 +7,14 @@ from .lids import Opening, attach_corners, lid_controls
 from .space import add, cross, dot, rotate, scalar, scale, sub, unit, vector, linspace
 
 EYE_GEOMETRY = "iris-solid-angle-v1"
-SOLID_ANGLE = "眼.虹膜立体角"
+SOLID_ANGLE = "Eye.IrisSolidAngle"
 
 
 def fixation(pins, target, direction, mode):
     """Reconstruct rays from the actual pins. Check orientation, even beyond a target."""
     result = dict(mode=mode, target=target, error={}, miss={})
-    for side in "左右":
-        start, end = (pins[side+key]["world"] for key in ("眼球心", "虹膜心"))
+    for side in ("Left", "Right"):
+        start, end = (pins[side+key]["world"] for key in ("EyeballCenter", "IrisCenter"))
         axis = unit(sub(end, start))
         goal = sub(target, start) if target is not None else direction
         advance = max(0., dot(goal, axis))
@@ -28,14 +28,14 @@ def cone_half_angle(omega):
     """Steradians to radians, stable for a narrow circular cone."""
     omega = scalar(omega)
     if not 0 < omega < 2*pi:
-        raise ValueError("虹膜立体角须在 (0, 2π) 球面度内")
+        raise ValueError("The iris solid angle must be in (0, 2π) steradians")
     return 2*asin(sqrt(omega/(4*pi)))
 
 
 def eye_dimensions(value):
-    r, inset = (scalar(value(k)) for k in ("眼.球半径比", "眼.球心后退比"))
+    r, inset = (scalar(value(k)) for k in ("Eye.RadiusRatio", "Eye.RecessionRatio"))
     if r < .5 or inset <= 0:
-        raise ValueError("眼球直径须覆盖眼裂，球心后退量须为正")
+        raise ValueError("The eyeball diameter must span the eye opening and its center must be recessed")
     omega = scalar(value(SOLID_ANGLE))
     return r, inset, omega, cone_half_angle(omega)
 
@@ -44,7 +44,7 @@ def _surface_pin(eye, u=0., v=0.):
     radius = scalar(eye["radius"])
     z2 = radius*radius - (u*u + v*v)
     if radius <= 0 or not isfinite(z2) or z2 < -1e-12*radius*radius:
-        raise ValueError("眼球曲面采样超出半径")
+        raise ValueError("Eyeball surface sample exceeds the radius")
     z = sqrt(max(0., z2))
     return tuple(c + z*a + u*b + v*d for c, a, b, d in
                  zip(eye["center"], eye["axis"], eye["right"], eye["up"]))
@@ -60,7 +60,7 @@ def surface_point(eye, u=0., v=0.):
     radius2 = radius * radius
     z2 = radius2 - (u*u + v*v)
     if radius <= 0 or not np.all(np.isfinite(z2)) or np.any(z2 < -1e-12 * radius2):
-        raise ValueError("眼球曲面采样超出半径")
+        raise ValueError("Eyeball surface sample exceeds the radius")
     z = np.sqrt(np.maximum(0., z2))
     return (np.asarray(eye["center"]) + z[..., None] * eye["axis"]
             + u[..., None] * eye["right"] + v[..., None] * eye["up"])
@@ -71,7 +71,7 @@ def facing(eye, point, *, camera_eye=None, view=None):
     import numpy as np
     p = np.asarray(point, dtype=float)
     if camera_eye is None and view is None:
-        raise ValueError("眼球可见性需要相机位置或正交观察方向")
+        raise ValueError("Eye visibility requires a camera position or an orthographic viewing direction")
     ray = np.asarray(camera_eye) - p if camera_eye is not None else np.asarray(view)
     return np.sum((p - eye["center"]) * ray, axis=-1) > 0.
 
@@ -79,8 +79,8 @@ def facing(eye, point, *, camera_eye=None, view=None):
 def mark_gaze(p, side, origin, tip):
     """Keep the arrowhead perpendicular to the projected shaft, including camera roll."""
     a, b = p.locate(origin), p.locate(tip)
-    ink = "球冠" if p.styles.has_pen("球冠") else "辅助"
-    p.emit(side+"视轴", "结构", [origin, tip], ink)
+    ink = "IrisCap" if p.styles.has_pen("IrisCap") else "Guides"
+    p.emit(side+"VisualAxis", "Structure", [origin, tip], ink)
     if not a["screen"] or not b["in_frame"]:
         return
     start, end = a["screen"], b["screen"]
@@ -94,13 +94,13 @@ def mark_gaze(p, side, origin, tip):
     wing = scale((-direction[1], direction[0]), size*.48)
     glyph = [add(base, wing), end, sub(base, wing)]
     if all(0 <= x <= p.w-1 and 0 <= y <= p.h-1 for x, y in glyph):
-        p.add_line(side+"视向箭头", "结构", glyph, ink)
+        p.add_line(side+"GazeArrow", "Structure", glyph, ink)
 
 
 class EyeStudy:
     def __init__(self, p, gaze, expression):
         self.enabled = gaze is not None
-        head = p.tree.forms["头"]
+        head = p.tree.forms["Head"]
         frame = head.frame
         forward = rotate(frame.rows, (0, 0, 1))
         up = rotate(frame.rows, (0, 1, 0))
@@ -112,7 +112,7 @@ class EyeStudy:
         anchors = p.tree.anchors
         self.controls = lid_controls(p.nodes.value, p.nodes.values)
         r, inset, omega, alpha = eye_dimensions(p.nodes.value)
-        for side in ("左", "右"):
+        for side in ("Left", "Right"):
             center, w = attach_corners(p.tree, side, self.controls[0], r, inset)
             if head.profile is not None:
                 x, y, z = (a/b for a, b in zip(frame.local(center), head.radii))
@@ -120,10 +120,10 @@ class EyeStudy:
                 rear = head.profile.rear_depth(y, rz)
                 if not (-1 < y < 1 and rx > 0 and rear > 0) or (
                         z < cz and ((x-cx)/rx)**2 + ((z-cz)/rear)**2 >= 1):
-                    raise ValueError("球心后退过深，已超出后颅截面")
+                    raise ValueError("The eyeball center lies behind the rear skull section")
             axis = unit(sub(target, center)) if target is not None else self.view if self.enabled else forward
             if aim is not None and (dot(axis, forward) <= 0 or dist(target, center) <= w*r):
-                raise ValueError("共同注视点应在头部前方且位于眼球外")
+                raise ValueError("The fixation point must lie in front of the head and outside the eyes")
             right = cross(up, axis)
             if dot(right, right) < 1e-10:
                 right = cross(rotate(frame.rows, (0, 0, 1)), axis)
@@ -135,15 +135,15 @@ class EyeStudy:
             pole = _surface_pin(eye)
             eye["pole"] = pole
             self.spheres[side] = eye
-            self.openings[side] = Opening(p.tree, side, expression.get(side+"眼开度", 1),
+            self.openings[side] = Opening(p.tree, side, expression.get(side+"EyeOpenness", 1),
                                           eye, self.controls, gaze=self.enabled)
             def pin(k, xyz):
-                anchors[side+k] = dict(form="头", world=xyz, surface=False, eye=side)
-            pin("眼球心", center)
-            pin("虹膜心", pole)
-            for suffix, x, y in (("左", -1, 0), ("右", 1, 0), ("上", 0, 1), ("下", 0, -1)):
+                anchors[side+k] = dict(form="Head", world=xyz, surface=False, eye=side)
+            pin("EyeballCenter", center)
+            pin("IrisCenter", pole)
+            for suffix, x, y in (("Left", -1, 0), ("Right", 1, 0), ("Top", 0, 1), ("Bottom", 0, -1)):
                 radius = eye["iris_radius"]
-                pin("虹膜"+suffix, _surface_pin(eye, x*radius, y*radius))
+                pin("Iris"+suffix, _surface_pin(eye, x*radius, y*radius))
         p.report["eyes"] = dict(target=target, spheres=self.spheres, geometry=EYE_GEOMETRY)
         mode = "neutral" if not self.enabled else "target" if aim is not None else "camera"
         p.report["face"]["fixation"] = fixation(anchors, target, self.view if self.enabled else forward, mode)
@@ -157,7 +157,6 @@ class EyeStudy:
             if measurements_only:
                 continue
             report[side] = dict(aperture.report(), ratios=self.controls)
-            p.marks.extend((side+"内眦", side+"外眦"))
             aperture.grid_guides()
             center = s["center"]
             view = unit(sub(p.camera.eye, center)) if p.camera.perspective else self.view
@@ -169,7 +168,7 @@ class EyeStudy:
                 import numpy as np
                 angles = np.linspace(0., 2*pi, 65)
                 ring = center+s["radius"]*(np.cos(angles)[:, None]*h + np.sin(angles)[:, None]*v)
-            p.emit(side+"眼球截圈", "结构", ring, "背线")
+            p.emit(side+"EyeballRing", "Structure", ring, "BackLines")
             aperture.cap_guides()
             mark_gaze(p, side, center, s["pole"])
 
@@ -184,15 +183,15 @@ class EyeStudy:
                 p.report["face"]["openings"][side].update(aperture.measure_visibility())
             else:
                 aperture.prepare_wedge()
-            if not aperture.medial_visible(np.asarray([at("内眦")["world"]]))[0]:
-                at("内眦")["blocked_by"].append("眼球")
-            for k in ("外眦", *aperture.lid.angles):
+            if not aperture.medial_visible(np.asarray([at("InnerCanthus")["world"]]))[0]:
+                at("InnerCanthus")["blocked_by"].append("Eyeball")
+            for k in ("OuterCanthus", *aperture.lid.angles):
                 if not aperture.facing([at(k)["world"]])[0]:
-                    at(k)["blocked_by"].append("眼球背面")
+                    at(k)["blocked_by"].append("EyeballBack")
             center = s["center"]
             view = unit(sub(p.camera.eye, center)) if p.camera.perspective else self.view
             camera_eye = p.camera.eye if p.camera.perspective else None
-            pins = [(k, v) for k, v in data.items() if v.get("eye") == side and not k.endswith("眼球心")
+            pins = [(k, v) for k, v in data.items() if v.get("eye") == side and not k.endswith("EyeballCenter")
                     and (names is None or k in names)]
             if not pins:
                 continue
@@ -201,10 +200,18 @@ class EyeStudy:
             obstructed = aperture.obstructed(samples)
             for (name, item), hit, hidden in zip(pins, inside, obstructed):
                 if hidden and not item["blocked_by"]:
-                    item["blocked_by"].append("眼窝遮挡")
+                    item["blocked_by"].append("SocketOcclusion")
                 if not facing(s, item["world"], camera_eye=camera_eye, view=view):
-                    item["blocked_by"].append("眼球背面")
+                    item["blocked_by"].append("EyeballBack")
                 if aperture.shut:
-                    item["blocked_by"].append("闭眼")
+                    item["blocked_by"].append("ClosedEye")
                 elif not hit or item["screen"] is None:
-                    item["blocked_by"].append("眼睑")
+                    item["blocked_by"].append("Eyelids")
+
+
+def eye_side(name: str) -> str:
+    """Return the neutral-sheet side of an eye landmark."""
+    for side in ("Left", "Right"):
+        if name.startswith(side):
+            return side
+    raise ValueError(f"Expected a left or right eye landmark, got {name!r}")

@@ -33,7 +33,7 @@ def file_lock(lock_path: Path | str, timeout: float = 10.0):
     tlock = _get_thread_lock(str(p))
     deadline = time.monotonic() + float(timeout)
     if not tlock.acquire(timeout=max(0.0, float(timeout))):
-        raise TimeoutError(f"等待线程锁超时: {p}")
+        raise TimeoutError(f"Timed out waiting for the thread lock on {p}")
     fd: int | None = None
     locked = False
     try:
@@ -50,7 +50,7 @@ def file_lock(lock_path: Path | str, timeout: float = 10.0):
                     break
                 except OSError:
                     if time.monotonic() >= deadline:
-                        raise TimeoutError(f"等待文件锁超时: {p}")
+                        raise TimeoutError(f"Timed out waiting for the file lock on {p}")
                     time.sleep(0.005)
         else:
             import fcntl
@@ -61,7 +61,7 @@ def file_lock(lock_path: Path | str, timeout: float = 10.0):
                     break
                 except BlockingIOError:
                     if time.monotonic() >= deadline:
-                        raise TimeoutError(f"等待文件锁超时: {p}")
+                        raise TimeoutError(f"Timed out waiting for the file lock on {p}")
                     time.sleep(0.005)
         yield p
     finally:
@@ -98,7 +98,7 @@ def _replace_with_retry(src: Path, dst: Path, retries: int = 12) -> None:
 def read_json(path: Path | str):
     p = Path(path)
     if p.stat().st_size > MAX_PACKET:
-        raise ValueError("JSON 超过 16 MiB，请拆分成几个批次")
+        raise ValueError("JSON exceeds 16 MiB. Split it into smaller batches")
     return json.loads(p.read_text(encoding="utf-8-sig"))
 
 
@@ -106,7 +106,7 @@ def write_json(path: Path | str, value) -> Path:
     p = Path(path)
     data = json.dumps(value, ensure_ascii=False, allow_nan=False, indent=2).encode("utf-8")
     if len(data) > MAX_PACKET:
-        raise ValueError("消息超过 16 MiB，请拆分批次")
+        raise ValueError("Message exceeds 16 MiB. Split it into smaller batches")
     p.parent.mkdir(parents=True, exist_ok=True)
     temp = p.with_suffix(p.suffix + "." + uuid.uuid4().hex + ".tmp")
     try:
@@ -147,7 +147,7 @@ def write_text_atomic(path: Path | str, text: str, encoding: str = "utf-8") -> P
 def label(value):
     if (not isinstance(value, str) or not value.strip() or value != value.strip()
             or len(value) > 128 or any(ord(c) < 32 for c in value)):
-        raise ValueError("名称应为 1–128 个字符，首尾不能有空白")
+        raise ValueError("Use 1–128 characters without leading or trailing spaces")
     return value
 
 
@@ -156,7 +156,7 @@ def slug(value):
     if (len(value) > 60 or not re.fullmatch(r"[\w -]+", value)
             or value.upper() in {"CON", "PRN", "AUX", "NUL"}
             or re.fullmatch(r"(COM|LPT)[0-9]", value.upper())):
-        raise ValueError(f"目录名只使用中英文、数字、空格、下划线或短横线，最长 60 字符。收到 {value!r}")
+        raise ValueError(f"Use up to 60 English letters, Chinese characters, digits, spaces, underscores or hyphens. Got {value!r}")
     return value
 
 
@@ -166,25 +166,25 @@ def child(root: Path | str, *parts: str) -> Path:
     path = base.joinpath(*parts)
     resolved = path.resolve()
     if not resolved.is_relative_to(base):
-        raise ValueError("目标位于允许目录之外")
+        raise ValueError("The destination lies outside the allowed directory")
     if resolved != base.joinpath(*parts):
-        raise ValueError("操作路径不能经过链接或目录联接")
+        raise ValueError("Paths cannot pass through a link or directory junction")
     return resolved
 
 
 def number(value, low, high, field, integer=False):
     if type(value) not in ((int,) if integer else (int, float)) or not (
             low <= value <= high and math.isfinite(value)):
-        raise ValueError(f"{field} 需在 {low} 至 {high} 之间" + ("且为整数" if integer else ""))
+        raise ValueError(f"{field} must be between {low} and {high}" + (" and must be an integer" if integer else ""))
     return value
 
 
 def keys(data, allowed):
     if not isinstance(data, dict):
-        raise ValueError("应当提供 JSON 对象")
+        raise ValueError("Expected a JSON object")
     unknown = set(data) - set(allowed)
     if unknown:
-        raise ValueError("未知字段 " + ", ".join(sorted(unknown)))
+        raise ValueError("Unknown field " + ", ".join(sorted(unknown)))
 
 
 def fingerprint(value) -> str:

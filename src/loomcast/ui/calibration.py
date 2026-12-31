@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -26,23 +27,24 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..core import identifiers
 from ..core.dna import builtin_catalog
-from ..core.scene import camera_settings
 from ..core.space import scalar, vector
 from ..core.validation import fingerprint, keys, read_json, write_json
 from ..errors import LoomCastError
 from ..services.dna_service import dna_copy, dna_patch, resolve_dna
-from ..stage.calculation import calculate, view_payload
-from ..stage.calibration_options import ADJUST_PRESETS, COMMON_LANDMARKS
+from ..stage.calculation import calculate, format_summary, view_payload
+from ..stage.calibration_options import ADJUST_PRESETS, COMMON_LANDMARKS, POINT_GROUPS, resolve_legacy_corners
 from ..stage.state import StageManager
 from ..workspace import Workspace
+from .i18n import add_choices, caption, display, language, notice, placeholder, refresh_choices, select, selection, tr
 from .canvas import GuideCanvas
 from .references import load_reference, reference_size
 
 
 def _validate_crown(crown: Any, w: int, h: int, view_idx: int) -> dict[str, Any]:
     if not isinstance(crown, dict):
-        raise ValueError(f"视图 {view_idx} 的 crown 须为 JSON 对象")
+        raise ValueError(f"View {view_idx} requires crown to be a JSON object")
     keys(crown, {"outer", "inward", "range_px", "basis", "sigma_px"})
     x, y = vector(crown["outer"], 2)
     dx, dy = vector(crown["inward"], 2)
@@ -53,13 +55,13 @@ def _validate_crown(crown: Any, w: int, h: int, view_idx: int) -> dict[str, Any]
         or hypot(dx, dy) < 1e-10
         or not 0 <= lo <= hi
     ):
-        raise ValueError(f"视图 {view_idx} 的发厚区间、内收方向或外发点不合法")
+        raise ValueError(f"View {view_idx} has an invalid hair thickness interval, inward direction or outer hair point")
     if "sigma_px" in crown and (
         scalar(crown["sigma_px"]) <= 0
         or not isinstance(crown.get("basis"), str)
         or not crown["basis"].strip()
     ):
-        raise ValueError("试算头高时请给出正的 sigma_px 和独立的发厚依据 basis")
+        raise ValueError("Head height fitting requires positive sigma_px and an independent hair thickness estimate in basis")
     return deepcopy(crown)
 
 
@@ -94,7 +96,7 @@ class CalibrationPanel(QFrame):
         self._crown_error: str | None = None
         self._syncing = False
 
-        self._views.append(self._make_view_entry("视图 1"))
+        self._views.append(self._make_view_entry("View 1"))
         self._build_ui()
         self.canvas.canvasPointPicked.connect(self._on_canvas_point_picked)
         self._refresh_view_combo()
@@ -102,15 +104,34 @@ class CalibrationPanel(QFrame):
         self._suggest_dest_name()
         self.hide()
 
+    def refresh_language(self) -> None:
+        refresh_choices(self.pin_name_combo)
+        refresh_choices(self.pin_group_combo, names=True)
+        refresh_choices(self.adjust_preset_combo)
+        for index, view in enumerate(self._views):
+            self.view_combo.setItemText(index, self._view_label(view))
+        row = self.pins_list.currentRow()
+        self._refresh_pins_list()
+        self.pins_list.setCurrentRow(row)
+        self.canvas.set_landmark(selection(self.pin_name_combo))
+        if self._last_result:
+            self.result_box.setPlainText(format_summary(self._last_result, language(self)))
+        elif self.result_box.property("sourceError"):
+            self.result_box.setPlainText(notice(self, self.result_box.property("sourceError")))
+
+    def _show_error(self, source: str) -> None:
+        self.result_box.setProperty("sourceError", source)
+        self.result_box.setPlainText(notice(self, source))
+
     def _make_view_entry(self, name: str) -> dict[str, Any]:
         snap = self.manager.snapshot(self.workspace)
         scene = deepcopy(snap["scene"])
-        if scene.get("model") != "头像":
+        if scene.get("model") != "portrait":
             scene = {
                 "version": 1,
-                "model": "头像",
-                "pose": {"头": {"position": [0, 0, 0]}, "颈": {"rotation": [0, 0, 0]}},
-                "camera": {"lens": "平行", "target": [0, -0.1, 0], "extent": 1.5},
+                "model": "portrait",
+                "pose": {"Head": {"position": [0, 0, 0]}, "Neck": {"rotation": [0, 0, 0]}},
+                "camera": {"lens": "orthographic", "target": [0, -0.1, 0], "extent": 1.5},
                 "gaze": {},
             }
         return {
@@ -130,9 +151,9 @@ class CalibrationPanel(QFrame):
         outer.setSpacing(6)
 
         hdr = QHBoxLayout()
-        title = QLabel("参考图配准与校准")
+        title = caption(QLabel("Reference calibration"))
         title.setStyleSheet("font-weight: 700; color: #FFFFFF;")
-        close_btn = QPushButton("收起")
+        close_btn = caption(QPushButton("Close"))
         close_btn.setFixedHeight(22)
         close_btn.clicked.connect(self._on_close_clicked)
         hdr.addWidget(title)
@@ -153,17 +174,17 @@ class CalibrationPanel(QFrame):
         c1l = QVBoxLayout(c1)
         c1l.setContentsMargins(8, 8, 8, 8)
         c1l.setSpacing(5)
-        lbl1 = QLabel("视图与参考图（支持直接拖图到画布）")
+        lbl1 = caption(QLabel("Views and references"))
         lbl1.setObjectName("SectionTitle")
         c1l.addWidget(lbl1)
 
         vrow = QHBoxLayout()
         self.view_combo = QComboBox()
+        self.view_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.view_combo.currentIndexChanged.connect(self._on_view_combo_changed)
-        add_v_btn = QPushButton("+ 视图")
+        add_v_btn = caption(QPushButton("+ View"))
         add_v_btn.clicked.connect(self.add_view_from_current_stage)
-        del_v_btn = QPushButton("删")
-        del_v_btn.setFixedWidth(28)
+        del_v_btn = caption(QPushButton("Delete"))
         del_v_btn.clicked.connect(self._remove_current_view)
         vrow.addWidget(self.view_combo, 1)
         vrow.addWidget(add_v_btn)
@@ -171,16 +192,16 @@ class CalibrationPanel(QFrame):
         c1l.addLayout(vrow)
 
         irow = QHBoxLayout()
-        load_btn = QPushButton("载入参考图…")
+        load_btn = caption(QPushButton("Load image…"))
         load_btn.clicked.connect(self._browse_image)
-        clr_btn = QPushButton("清除底图")
+        clr_btn = caption(QPushButton("Clear image"))
         clr_btn.clicked.connect(self._clear_image)
         irow.addWidget(load_btn, 1)
         irow.addWidget(clr_btn)
         c1l.addLayout(irow)
 
         op_row = QHBoxLayout()
-        self.ref_vis_chk = QCheckBox("显示底图")
+        self.ref_vis_chk = caption(QCheckBox("Show image"))
         self.ref_vis_chk.setChecked(True)
         self.ref_vis_chk.toggled.connect(self._on_ref_visual_changed)
         self.ref_op_slider = QSlider(Qt.Orientation.Horizontal)
@@ -196,22 +217,22 @@ class CalibrationPanel(QFrame):
         c1l.addLayout(op_row)
 
         mrow = QHBoxLayout()
-        self.reg_mode_btn = QPushButton("🎥 配准相机")
+        self.reg_mode_btn = caption(QPushButton("Align camera"))
         self.reg_mode_btn.setCheckable(True)
         self.reg_mode_btn.setChecked(True)
         self.reg_mode_btn.clicked.connect(lambda: self._set_pick_mode(False))
-        self.pick_mode_btn = QPushButton("🎯 画布标点")
+        self.pick_mode_btn = caption(QPushButton("Mark points"))
         self.pick_mode_btn.setCheckable(True)
         self.pick_mode_btn.clicked.connect(lambda: self._set_pick_mode(True))
         mrow.addWidget(self.reg_mode_btn)
         mrow.addWidget(self.pick_mode_btn)
         c1l.addLayout(mrow)
 
-        self.fit_gaze_chk = QCheckBox("开启本图视线反解 (fit_gaze)")
+        self.fit_gaze_chk = caption(QCheckBox("Solve gaze for this view (fit_gaze)"))
         self.fit_gaze_chk.toggled.connect(self._on_fit_gaze_toggled)
         c1l.addWidget(self.fit_gaze_chk)
 
-        crown_lbl = QLabel("发厚区间 crown（可选 JSON）")
+        crown_lbl = caption(QLabel("Hair thickness · crown (optional JSON)"))
         crown_lbl.setObjectName("MutedText")
         c1l.addWidget(crown_lbl)
         self.crown_edit = QPlainTextEdit()
@@ -227,39 +248,50 @@ class CalibrationPanel(QFrame):
         c2l = QVBoxLayout(c2)
         c2l.setContentsMargins(8, 8, 8, 8)
         c2l.setSpacing(5)
-        lbl2 = QLabel("标点工具（画布点击自动记录像素）")
+        lbl2 = caption(QLabel("Click the canvas to record pixels"))
         lbl2.setObjectName("SectionTitle")
         c2l.addWidget(lbl2)
 
         pg = QGridLayout()
         pg.setSpacing(4)
-        pg.addWidget(QLabel("锚点"), 0, 0)
+        pg.setColumnStretch(1, 1)
+        pg.addWidget(caption(QLabel("Point")), 0, 0)
         self.pin_name_combo = QComboBox()
         self.pin_name_combo.setEditable(True)
-        self.pin_name_combo.addItems(COMMON_LANDMARKS)
+        add_choices(self.pin_name_combo, COMMON_LANDMARKS)
+        self.pin_name_combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.pin_name_combo.currentTextChanged.connect(lambda _: self.canvas.set_landmark(selection(self.pin_name_combo)))
         pg.addWidget(self.pin_name_combo, 0, 1, 1, 3)
 
-        pg.addWidget(QLabel("分组"), 1, 0)
+        pg.addWidget(caption(QLabel("Group")), 1, 0)
         self.pin_group_combo = QComboBox()
-        self.pin_group_combo.addItems(["observed", "register", "check"])
+        add_choices(self.pin_group_combo, POINT_GROUPS)
         pg.addWidget(self.pin_group_combo, 1, 1)
-        pg.addWidget(QLabel("σ px"), 1, 2)
+        pg.addWidget(caption(QLabel("σ px")), 1, 2)
         self.sigma_spin = QDoubleSpinBox()
         self.sigma_spin.setRange(0.05, 20.0)
         self.sigma_spin.setSingleStep(0.1)
         self.sigma_spin.setValue(1.5)
-        self.sigma_spin.setFixedWidth(56)
+        self.sigma_spin.setFixedWidth(82)
         pg.addWidget(self.sigma_spin, 1, 3)
         c2l.addLayout(pg)
+
+        self.landmark_hint = QLabel()
+        self.landmark_hint.setTextFormat(Qt.TextFormat.PlainText)
+        self.landmark_hint.setWordWrap(True)
+        self.landmark_hint.setObjectName("MutedText")
+        c2l.addWidget(self.landmark_hint)
+        self.canvas.landmarkHintChanged.connect(self.landmark_hint.setText)
+        self.canvas.set_landmark(selection(self.pin_name_combo))
 
         self.pins_list = QListWidget()
         self.pins_list.setMaximumHeight(110)
         c2l.addWidget(self.pins_list)
 
         prow = QHBoxLayout()
-        del_p_btn = QPushButton("删除选中点")
+        del_p_btn = caption(QPushButton("Remove point"))
         del_p_btn.clicked.connect(self._remove_selected_pin)
-        clr_p_btn = QPushButton("清空本图")
+        clr_p_btn = caption(QPushButton("Clear view"))
         clr_p_btn.clicked.connect(self._clear_current_pins)
         prow.addWidget(del_p_btn)
         prow.addWidget(clr_p_btn)
@@ -272,13 +304,15 @@ class CalibrationPanel(QFrame):
         c3l = QVBoxLayout(c3)
         c3l.setContentsMargins(8, 8, 8, 8)
         c3l.setSpacing(5)
-        lbl3 = QLabel("试算与安全写回（遵循 7 条防耦合红线）")
+        lbl3 = caption(QLabel("Trial fit and save"))
         lbl3.setObjectName("SectionTitle")
         c3l.addWidget(lbl3)
 
         self.adjust_preset_combo = QComboBox()
-        self.adjust_preset_combo.addItems([*ADJUST_PRESETS.keys(), "自定义 adjust JSON"])
-        self.adjust_preset_combo.currentTextChanged.connect(self._on_adjust_preset_changed)
+        self.adjust_preset_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        add_choices(self.adjust_preset_combo, [*ADJUST_PRESETS, "Custom adjust JSON"])
+        self.adjust_preset_combo.currentIndexChanged.connect(
+            lambda _: self._on_adjust_preset_changed(selection(self.adjust_preset_combo)))
         c3l.addWidget(self.adjust_preset_combo)
 
         self.adjust_edit = QPlainTextEdit()
@@ -288,19 +322,19 @@ class CalibrationPanel(QFrame):
         c3l.addWidget(self.adjust_edit)
 
         brow = QHBoxLayout()
-        chk_btn = QPushButton("检查")
+        chk_btn = caption(QPushButton("Check"))
         chk_btn.clicked.connect(self._ui_run_check)
-        solve_btn = QPushButton("试算")
+        solve_btn = caption(QPushButton("Trial fit"))
         solve_btn.setObjectName("PrimaryBtn")
         solve_btn.clicked.connect(self._ui_run_solve)
-        gaze_btn = QPushButton("反解视线")
+        gaze_btn = caption(QPushButton("Solve gaze"))
         gaze_btn.clicked.connect(self._ui_run_gaze)
         brow.addWidget(chk_btn)
         brow.addWidget(solve_btn)
         brow.addWidget(gaze_btn)
         c3l.addLayout(brow)
 
-        self.preview_chk = QCheckBox("预览拟合后结构（不修改磁盘 DNA）")
+        self.preview_chk = caption(QCheckBox("Preview fitted guides"))
         self.preview_chk.setChecked(True)
         self.preview_chk.toggled.connect(self._update_canvas_preview)
         c3l.addWidget(self.preview_chk)
@@ -308,22 +342,22 @@ class CalibrationPanel(QFrame):
         self.result_box = QPlainTextEdit()
         self.result_box.setReadOnly(True)
         self.result_box.setFixedHeight(98)
-        self.result_box.setPlaceholderText("试算误差、建议改量与防耦合警告将显示在这里。")
+        placeholder(self.result_box, "Errors, suggested changes and warnings will appear here.")
         c3l.addWidget(self.result_box)
 
         wrow = QHBoxLayout()
         self.dest_edit = QLineEdit()
-        self.dest_edit.setPlaceholderText("工作区 DNA 副本名")
-        apply_btn = QPushButton("写入副本")
+        placeholder(self.dest_edit, "Workspace DNA copy name")
+        apply_btn = caption(QPushButton("Save copy"))
         apply_btn.clicked.connect(self._ui_apply_changes)
         wrow.addWidget(self.dest_edit, 1)
         wrow.addWidget(apply_btn)
         c3l.addLayout(wrow)
 
         iorow = QHBoxLayout()
-        exp_m_btn = QPushButton("导出量取 JSON")
+        exp_m_btn = caption(QPushButton("Export JSON"))
         exp_m_btn.clicked.connect(self._export_measurements)
-        imp_m_btn = QPushButton("导入量取 JSON")
+        imp_m_btn = caption(QPushButton("Import JSON"))
         imp_m_btn.clicked.connect(self._import_measurements)
         iorow.addWidget(exp_m_btn)
         iorow.addWidget(imp_m_btn)
@@ -331,7 +365,9 @@ class CalibrationPanel(QFrame):
         lay.addWidget(c3)
 
         lay.addStretch(1)
+        body.setStyleSheet("QPlainTextEdit, QListWidget { background: #171b24; border: 1px solid #354050; }")
         scroll.setWidget(body)
+        body.setAutoFillBackground(False)
         outer.addWidget(scroll, 1)
 
     # ── Helpers & State Sync ──────────────────────────────────────────────
@@ -342,22 +378,25 @@ class CalibrationPanel(QFrame):
     def _sync_current_scene_from_stage(self) -> None:
         snap = self.manager.snapshot(self.workspace)
         view = self._current_view()
-        if snap["scene"].get("model") == "头像":
+        if snap["scene"].get("model") == "portrait":
             view["scene"] = deepcopy(snap["scene"])
             view["size"] = [int(snap["size"][0]), int(snap["size"][1])]
 
     def _suggest_dest_name(self) -> None:
         cur = self.manager.snapshot(self.workspace)["dna"]
         if self.dest_edit.text() == self._suggestion:
-            self._suggestion = f"{cur}_校准" if cur in builtin_catalog() else cur
+            self._suggestion = f"{cur}_calibrated" if cur in builtin_catalog() else cur
             self.dest_edit.setText(self._suggestion)
 
     def _view_label(self, v: dict[str, Any]) -> str:
         n_pins = len(v["observed"]) + len(v["register"]) + len(v["check"])
-        tag = " [图]" if v.get("image_path") else ""
+        tag = tr(self, " [image]") if v.get("image_path") else ""
         if v.get("crown") is not None:
-            tag += " [顶]"
-        return f"{v['name']}{tag} ({n_pins}点)"
+            tag += tr(self, " [crown]")
+        name = v["name"]
+        if name.startswith("View ") and name[5:].isdecimal():
+            name = notice(self, name)
+        return f"{name}{tag} ({n_pins} {tr(self, 'pts')})"
 
     def _refresh_view_combo(self) -> None:
         self._syncing = True
@@ -390,10 +429,13 @@ class CalibrationPanel(QFrame):
         v = self._current_view()
         for grp in ("observed", "register", "check"):
             for name, val in v[grp].items():
+                text = f"[{display(self, grp)}] {tr(self, name)} ({val[0]:.1f}, {val[1]:.1f})"
                 if grp == "observed":
-                    self.pins_list.addItem(f"[{grp}] {name} ({val[0]:.1f}, {val[1]:.1f}) σ={val[2]:.2f}")
-                else:
-                    self.pins_list.addItem(f"[{grp}] {name} ({val[0]:.1f}, {val[1]:.1f})")
+                    text += f" σ={val[2]:.2f}"
+                self.pins_list.addItem(text)
+                item = self.pins_list.item(self.pins_list.count() - 1)
+                item.setData(Qt.ItemDataRole.UserRole, name)
+                item.setToolTip(name)
         self._push_pins_to_canvas()
 
     def _update_canvas_preview(self) -> None:
@@ -430,7 +472,7 @@ class CalibrationPanel(QFrame):
     def _current_fit_signature(self, dna_name: str, adjust: dict[str, Any] | None = None) -> tuple[str, str, str, str]:
         dna_data, _ = resolve_dna(self.workspace, dna_name)
         if adjust is None:
-            adjust = json.loads(self.adjust_edit.toPlainText().strip() or "{}")
+            adjust = identifiers.keyed(json.loads(self.adjust_edit.toPlainText().strip() or "{}"))
         return (
             dna_name,
             fingerprint(dna_data),
@@ -478,7 +520,7 @@ class CalibrationPanel(QFrame):
         v = self._current_view()
         snap = self.manager.snapshot(self.workspace)
         scene = deepcopy(snap["scene"])
-        if scene.get("model") != "头像":
+        if scene.get("model") != "portrait":
             scene = v["scene"]
         self.manager.set_state(self.workspace, size=[w, h], scene=scene, source="ui", update_anchor=False)
         self._image_cache = {str(p): qimg}
@@ -492,12 +534,12 @@ class CalibrationPanel(QFrame):
             visible=self.ref_vis_chk.isChecked(),
         )
         self._refresh_view_combo()
-        self.toastRequested.emit(f"已载入参考图 {p.name} ({w}×{h})")
+        self.toastRequested.emit(f"Loaded {p.name} ({w}×{h})")
         return w, h
 
     def add_view_from_current_stage(self) -> int:
         self._sync_current_scene_from_stage()
-        new_view = self._make_view_entry(f"视图 {len(self._views) + 1}")
+        new_view = self._make_view_entry(f"View {len(self._views) + 1}")
         self._views.append(new_view)
         self._current_idx = len(self._views) - 1
         self._invalidate_fit_result()
@@ -565,10 +607,11 @@ class CalibrationPanel(QFrame):
         self._sync_current_scene_from_stage()
         trial = calculate(self.workspace, self.manager, self._views, self._current_idx,
                           tool, save_report=save_report, **kwargs)
+        self.result_box.setProperty("sourceError", None)
         self._last_result = trial["last_result"]
         self._last_fit_sig = trial["signature"]
         self._candidate_dna = trial["candidate"]
-        self.result_box.setPlainText(trial["summary"])
+        self.result_box.setPlainText(format_summary(self._last_result, language(self)))
         self._update_canvas_preview()
         return self._last_result
 
@@ -589,28 +632,28 @@ class CalibrationPanel(QFrame):
 
     def apply_changes_to_dna(self, dest_name: str | None = None) -> dict:
         if not self._last_result or not self._last_result.get("suggested_patches"):
-            raise ValueError("当前没有可写入的参数建议，请先执行「试算」")
+            raise ValueError("Run a trial fit to get suggested changes before saving")
         cur_dna = self.manager.snapshot(self.workspace)["dna"]
         if self._last_fit_sig is not None:
             try:
                 cur_sig = self._current_fit_signature(cur_dna)
             except Exception as exc:
                 self._invalidate_fit_result()
-                raise ValueError(f"当前输入或参数已变化且无法校验，请重新执行「试算」: {exc}") from exc
+                raise ValueError(f"Inputs have changed and cannot be verified. Run another trial fit. {exc}") from exc
             if cur_sig != self._last_fit_sig:
                 # Allow programmatic run_solve(adjust_dict) when text box still holds "{}" by checking views + dna.
                 if cur_sig[:3] != self._last_fit_sig[:3]:
                     self._invalidate_fit_result()
-                    raise ValueError("角色、视图或标点已发生变化，旧试算结果已失效，请重新执行「试算」")
+                    raise ValueError("Character, views or points have changed. Run another trial fit")
         target = (dest_name if dest_name is not None else self.dest_edit.text()).strip()
         if not target:
-            raise ValueError("请指定目标工作区 DNA 副本名称")
+            raise ValueError("Enter the name of the target workspace DNA copy")
         if cur_dna in builtin_catalog():
             ws_target = self.workspace.dna_dir / f"{target}.json"
             if not ws_target.is_file():
-                dna_copy(self.workspace, cur_dna, target, description=f"由 {cur_dna} 经窗口校准创建")
+                dna_copy(self.workspace, cur_dna, target, description=f"Created from {cur_dna} by stage calibration")
         elif target != cur_dna and not (self.workspace.dna_dir / f"{target}.json").is_file():
-            dna_copy(self.workspace, cur_dna, target, description=f"由 {cur_dna} 复制并校准")
+            dna_copy(self.workspace, cur_dna, target, description=f"Copied and calibrated from {cur_dna}")
 
         patch_res = dna_patch(self.workspace, target, self._last_result["suggested_patches"])
         self._candidate_dna = None
@@ -620,7 +663,7 @@ class CalibrationPanel(QFrame):
         self.canvas.set_calibration_preview(None, None)
         self.manager.set_state(self.workspace, dna=target, source="ui", update_anchor=True)
         self.dnaUpdated.emit(target)
-        self.toastRequested.emit(f"已安全写入 {target} ({patch_res['applied_count']} 项)")
+        self.toastRequested.emit(f"Saved {patch_res['applied_count']} changes to {target}")
         return patch_res
 
     # ── UI Slots ──────────────────────────────────────────────────────────
@@ -638,12 +681,12 @@ class CalibrationPanel(QFrame):
                     try:
                         qimg, size = load_reference(p, bounds)
                         if list(size) != self._current_view()["size"]:
-                            raise ValueError("参考图尺寸已变化，请核对标点后重新载入")
+                            raise ValueError("Image dimensions changed. Check the points and reload the image")
                     except Exception as exc:
-                        self.toastRequested.emit(f"未显示参考图：{exc}")
+                        self.toastRequested.emit(f"Cannot display reference. {exc}")
                         qimg = None
                 else:
-                    self.toastRequested.emit(f"找不到参考图：{p.name}")
+                    self.toastRequested.emit(f"Reference image {p.name} was not found")
         self._image_cache = {img_path: qimg} if qimg is not None else {}
         self._preview_bounds = bounds
         self.canvas.set_reference_image(
@@ -659,7 +702,7 @@ class CalibrationPanel(QFrame):
 
     def _remove_current_view(self) -> None:
         if len(self._views) <= 1:
-            self.toastRequested.emit("至少保留一个校准视图")
+            self.toastRequested.emit("Keep at least one calibration view")
             return
         self._views.pop(self._current_idx)
         self._current_idx = max(0, min(self._current_idx, len(self._views) - 1))
@@ -669,15 +712,15 @@ class CalibrationPanel(QFrame):
     def _browse_image(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self,
-            "选择参考图",
+            tr(self, "Select reference image"),
             "",
-            "Images (*.png *.jpg *.jpeg *.webp *.bmp)",
+            tr(self, "Images (*.png *.jpg *.jpeg *.webp *.bmp)"),
         )
         if path:
             try:
                 self.load_reference_image(path)
             except Exception as exc:
-                self.toastRequested.emit(f"载入参考图失败: {exc}")
+                self.toastRequested.emit(f"Cannot load reference. {exc}")
 
     def _clear_image(self) -> None:
         self._current_view()["image_path"] = None
@@ -728,7 +771,7 @@ class CalibrationPanel(QFrame):
             parsed = json.loads(raw)
             validated = _validate_crown(parsed, v["size"][0], v["size"][1], self._current_idx + 1)
         except Exception as exc:
-            self._crown_error = f"crown 配置无效: {exc}"
+            self._crown_error = f"Invalid crown settings. {exc}"
             self._invalidate_fit_result()
             return
         v["crown"] = validated
@@ -737,23 +780,23 @@ class CalibrationPanel(QFrame):
         self._invalidate_fit_result()
 
     def _on_canvas_point_picked(self, x: float, y: float) -> None:
-        name = self.pin_name_combo.currentText().strip()
-        group = self.pin_group_combo.currentText()
+        name = selection(self.pin_name_combo)
+        group = selection(self.pin_group_combo)
         sigma = float(self.sigma_spin.value())
         if not name:
-            self.toastRequested.emit("请先选择或输入锚点名称")
+            self.toastRequested.emit("Choose or enter a landmark first")
+            return
+        if name == "MouthCorner":
+            self.toastRequested.emit("Choose LeftMouthCorner or RightMouthCorner")
             return
         self.add_pin(name, x, y, group=group, sigma=sigma)
-        self.toastRequested.emit(f"已标点 {name} ({x:.1f}, {y:.1f})")
+        self.toastRequested.emit(f"Marked {tr(self, name)} ({x:.1f}, {y:.1f})")
 
     def _remove_selected_pin(self) -> None:
         item = self.pins_list.currentItem()
         if item is None:
             return
-        text = item.text()
-        parts = text.split(" ", 2)
-        if len(parts) >= 2:
-            self.remove_pin(parts[1])
+        self.remove_pin(item.data(Qt.ItemDataRole.UserRole))
 
     def _clear_current_pins(self) -> None:
         v = self._current_view()
@@ -773,7 +816,7 @@ class CalibrationPanel(QFrame):
             self.run_check()
         except Exception as exc:
             msg = exc.message if isinstance(exc, LoomCastError) else str(exc)
-            self.result_box.setPlainText(f"检查失败: {msg}")
+            self._show_error(f"Check failed. {msg}")
             self.toastRequested.emit(msg)
 
     def _ui_run_solve(self) -> None:
@@ -781,7 +824,7 @@ class CalibrationPanel(QFrame):
             self.run_solve()
         except Exception as exc:
             msg = exc.message if isinstance(exc, LoomCastError) else str(exc)
-            self.result_box.setPlainText(f"试算失败: {msg}")
+            self._show_error(f"Trial fit failed. {msg}")
             self.toastRequested.emit(msg)
 
     def _ui_run_gaze(self) -> None:
@@ -789,7 +832,7 @@ class CalibrationPanel(QFrame):
             self.run_gaze()
         except Exception as exc:
             msg = exc.message if isinstance(exc, LoomCastError) else str(exc)
-            self.result_box.setPlainText(f"视线反解失败: {msg}")
+            self._show_error(f"Gaze solve failed. {msg}")
             self.toastRequested.emit(msg)
 
     def _ui_apply_changes(self) -> None:
@@ -797,50 +840,67 @@ class CalibrationPanel(QFrame):
             self.apply_changes_to_dna()
         except Exception as exc:
             msg = exc.message if isinstance(exc, LoomCastError) else str(exc)
-            self.toastRequested.emit(f"写入失败: {msg}")
+            self.toastRequested.emit(f"Save failed. {msg}")
 
     def _export_measurements(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "导出量取 JSON", "measurements.json", "JSON (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr(self, "Export measurements"), "measurements.json", "JSON (*.json)")
         if not path:
             return
         try:
-            adjust = json.loads(self.adjust_edit.toPlainText().strip() or "{}")
+            adjust = identifiers.keyed(json.loads(self.adjust_edit.toPlainText().strip() or "{}"))
             write_json(path, {"views": self._raw_views_payload(), "adjust": adjust})
-            self.toastRequested.emit(f"已导出量取 JSON: {Path(path).name}")
+            self.toastRequested.emit(f"Exported measurements to {Path(path).name}")
         except Exception as exc:
-            self.toastRequested.emit(f"导出失败: {exc}")
+            self.toastRequested.emit(f"Export failed. {exc}")
+
+    def _ask_corner(self, title, question, options):
+        box = QMessageBox(self)
+        box.setWindowTitle(tr(self, "Legacy measurements · Choose mouth side"))
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(notice(self, title))
+        box.setInformativeText(notice(self, question))
+        buttons = {box.addButton(notice(self, tr(self, text)), QMessageBox.ButtonRole.ActionRole): text for text in options}
+        cancel = box.addButton(QMessageBox.StandardButton.Cancel)
+        cancel.setText(tr(self, "Cancel import"))
+        box.setEscapeButton(cancel)
+        box.setDefaultButton(cancel)
+        box.exec()
+        return buttons.get(box.clickedButton())
 
     def _import_measurements(self, path=None) -> None:
         if not path:
-            path, _ = QFileDialog.getOpenFileName(self, "导入量取 JSON", "", "JSON (*.json)")
+            path, _ = QFileDialog.getOpenFileName(self, tr(self, "Import measurements"), "", "JSON (*.json)")
         if not path:
             return
         try:
-            data = read_json(path)
+            data = identifiers.settings(read_json(path))
             if not isinstance(data, dict):
-                raise ValueError("量取 JSON 顶层须为对象")
+                raise ValueError("Measurements must be a JSON object")
             raw_views = data.get("views")
             if not isinstance(raw_views, list) or not raw_views:
-                raise ValueError("量取 JSON 缺少非空 views 数组")
+                raise ValueError("Measurements require a nonempty views array")
             parsed_adjust = None
             if "adjust" in data:
                 if not isinstance(data["adjust"], dict):
-                    raise ValueError("adjust 须为 JSON 对象")
+                    raise ValueError("adjust must be a JSON object")
                 parsed_adjust = data["adjust"]
 
             parsed_views: list[dict[str, Any]] = []
             base_dir = Path(path).resolve().parent
+            # Validate without replacing a working draft or changing the live camera.
+            current = self.manager.snapshot(self.workspace)
+            validator = StageManager(dna=current["dna"])
             for i, row in enumerate(raw_views, 1):
                 if not isinstance(row, dict):
-                    raise ValueError(f"视图 {i} 须为 JSON 对象")
+                    raise ValueError(f"View {i} must be a JSON object")
                 if "scene" not in row or not isinstance(row["scene"], dict):
-                    raise ValueError(f"视图 {i} 缺少 scene 对象")
+                    raise ValueError(f"View {i} needs a scene object")
                 img = row.get("image")
                 img_path = None
                 img_size: tuple[int, int] | None = None
                 if img is not None:
                     if not isinstance(img, str):
-                        raise ValueError(f"视图 {i} 的 image 须为路径字符串")
+                        raise ValueError(f"View {i} image must be a path string")
                     p = Path(img)
                     if not p.is_absolute():
                         p = base_dir / p
@@ -854,22 +914,39 @@ class CalibrationPanel(QFrame):
                     or len(raw_size) != 2
                     or any(type(v) is not int or v <= 0 for v in raw_size)
                 ):
-                    raise ValueError(f"视图 {i} 的 size 须为两个正整数 [width, height]")
+                    raise ValueError(f"View {i} needs two positive integers for size [width, height]")
                 w_v, h_v = int(raw_size[0]), int(raw_size[1])
                 scene = deepcopy(row["scene"])
-                camera_settings(scene, {"width": w_v, "height": h_v})
-                for grp in ("observed", "register", "check"):
-                    if grp in row and not isinstance(row[grp], dict):
-                        raise ValueError(f"视图 {i} 的 {grp} 须为对象")
+                validated = validator.set_state(
+                    self.workspace, scene=scene, size=[w_v, h_v], lock_subject_size=current["lock_subject_size"]
+                )
+                # Expand omitted orbit angles even for views not selected yet.
+                camera = scene["camera"]
+                if "lens" in camera:
+                    for key in ("yaw", "pitch", "roll", "fov"):
+                        if key in validated["scene"]["camera"]:
+                            camera.setdefault(key, validated["scene"]["camera"][key])
+                seen = set()
+                for grp in POINT_GROUPS:
+                    pins = row.get(grp, {})
+                    if not isinstance(pins, dict):
+                        raise ValueError(f"View {i} needs an object for {grp}")
+                    for name, xy in pins.items():
+                        if not name.strip() or name in seen:
+                            raise ValueError(f"Missing or duplicate point name {name} in view {i}")
+                        seen.add(name)
+                        coords = vector(xy, 3 if grp == "observed" else 2)
+                        if grp == "observed" and coords[2] <= 0:
+                            raise ValueError(f"View {i} requires positive measurement uncertainty for {name}")
                 fg = row.get("fit_gaze", False)
                 if not isinstance(fg, (bool, dict)):
-                    raise ValueError(f"视图 {i} 的 fit_gaze 须为布尔值或对象")
+                    raise ValueError(f"View {i} fit_gaze must be a boolean or an object")
                 crown_raw = row.get("crown")
                 validated_crown = (
                     _validate_crown(crown_raw, w_v, h_v, i) if crown_raw is not None else None
                 )
                 entry: dict[str, Any] = {
-                    "name": f"视图 {i}",
+                    "name": f"View {i}",
                     "image_path": img_path,
                     "size": [w_v, h_v],
                     "scene": scene,
@@ -882,6 +959,9 @@ class CalibrationPanel(QFrame):
                     entry["crown"] = validated_crown
                 parsed_views.append(entry)
 
+            if not resolve_legacy_corners(parsed_views, self._ask_corner):
+                self.toastRequested.emit("Import canceled. Draft unchanged")
+                return
             # Commit only after the entire file validates cleanly.
             self._views = parsed_views
             self._crown_error = None
@@ -890,11 +970,11 @@ class CalibrationPanel(QFrame):
                 self._syncing = True
                 try:
                     self.adjust_edit.setPlainText(json.dumps(parsed_adjust, ensure_ascii=False))
-                    self.adjust_preset_combo.setCurrentText("自定义 adjust JSON")
+                    select(self.adjust_preset_combo, "Custom adjust JSON")
                 finally:
                     self._syncing = False
             self._current_idx = 0
             self.select_view(0, sync_previous=False)
-            self.toastRequested.emit(f"已导入 {len(self._views)} 个视图")
+            self.toastRequested.emit(f"Imported {len(self._views)} views")
         except Exception as exc:
-            self.toastRequested.emit(f"导入失败: {exc}")
+            self.toastRequested.emit(f"Import failed. {exc}")

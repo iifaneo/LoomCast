@@ -57,7 +57,7 @@ def exercise(exe, root, native_calibration, include_drop=False):
         discovery = ws.root / ".stage_ipc.json"
         first = discovery.read_bytes()
         state = client.stage_adjust({"yaw": -5.5, "jaw_angle": 4, "left_eye_open": .68})
-        name = "校准草稿 甲"
+        name = "Calibration draft A"
         click(native, 555, 107)
         click(native, 382, 172)
         dlg = wait_for(lambda: find_dialog(proc.pid))
@@ -70,7 +70,7 @@ def exercise(exe, root, native_calibration, include_drop=False):
         time.sleep(.15)
         log("native draft prepared")
         if include_drop:
-            image = root / "视图01.png"
+            image = root / "View 01.png"
             with Image.new("RGB", (1536, 1792), (217, 233, 125)) as im:
                 im.save(image)
             drop(native, image)
@@ -112,7 +112,7 @@ def exercise(exe, root, native_calibration, include_drop=False):
             state = client.stage_adjust({"roll": 2.25}, expected_revision=state["revision"])
             equal(state, client.stage_get())
             assert client.stage_get(include_landmarks=True)["landmark_count"] > 10
-            click(child, 303, 30)
+            click(child, 303, 72 if native_calibration else 30)
             wait_for(lambda: session.pids() == [proc.pid] and user.IsWindowVisible(native), 18)
             session.phase = f"returned_{turn + 1}"
             time.sleep(.3)

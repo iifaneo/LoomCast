@@ -23,7 +23,7 @@ def render_fit_overlay(
         if image.size != (w, h):
             raise LoomCastError(
                 VALIDATION_ERROR,
-                "参考图与投影画布尺寸不符，请先确定裁切、方向和等比缩放",
+                "The reference image and canvas have different dimensions. Check cropping, orientation and uniform scale",
                 details={"image_size": list(image.size), "expected_size": [w, h], "path": str(image_path)},
             )
         if image.mode != "RGB":

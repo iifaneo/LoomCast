@@ -6,7 +6,7 @@ namespace lc {
 inline Json memory() {
     PROCESS_MEMORY_COUNTERS_EX m{};
     require(GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&m),
-            sizeof(m))!=FALSE,"无法读取进程内存");
+            sizeof(m))!=FALSE,"Cannot read process memory");
     constexpr double unit=1024.*1024.;
     return {{"rss",m.WorkingSetSize/unit},{"peak",m.PeakWorkingSetSize/unit},
             {"private",m.PrivateUsage/unit},{"peak_commit",m.PeakPagefileUsage/unit}};
@@ -35,16 +35,18 @@ inline void inspectTrial(const Options &opt) {
     Handle file;
     file.open(opt.workspace+L"\\inspect-trial.json");
     LARGE_INTEGER size;
-    require(GetFileSizeEx(file.h,&size) && size.QuadPart<=maxMetadata,"无效的试算输入");
+    require(GetFileSizeEx(file.h,&size) && size.QuadPart<=maxMetadata,"Invalid trial inputs");
     string text(size.LowPart,'\0');
     file.read(text.data(),size.LowPart);
     auto request=Ordered::parse(text,[](int depth,Ordered::parse_event_t,Ordered &) {
-        require(depth<48,"试算输入嵌套过深");
+        require(depth<48,"Nesting too deep in trial inputs");
         return true;
     });
+    identifiers::settings(request);
+    identifiers::settings(request.at("state"));
     auto &views=request.at("views");
-    require(views.is_array() && !views.empty() && views.size()<=16,"试算视图数量无效");
-    for (auto &v:views) require(v.at("image_path").is_null(),"自检只接受坐标");
+    require(views.is_array() && !views.empty() && views.size()<=16,"Invalid number of trial views");
+    for (auto &v:views) require(v.at("image_path").is_null(),"The self-test accepts coordinates only");
     Json result,state=request.at("state");
     Trial trial;
     double start=now();
@@ -87,7 +89,7 @@ inline void inspect(const Options &opt,Stage &stage,const Surface &surface) {
     SelectObject(surface.dc,surface.original);
     int rows=GetDIBits(surface.dc,surface.bitmap,0,surface.h,data.data(),&bmp,DIB_RGB_COLORS);
     SelectObject(surface.dc,surface.bitmap);
-    require(rows==surface.h,"无法读取画布");
+    require(rows==surface.h,"Cannot read the canvas");
     raw.write(data.data(),DWORD(data.size()*4));
 }
 } // namespace lc

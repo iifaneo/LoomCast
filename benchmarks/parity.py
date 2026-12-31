@@ -50,7 +50,7 @@ def main():
     from reference import core as old
 
     seed = random.Random(args.seed)
-    models = ("头像", "手部", "半身", "全身")
+    models = ("portrait", "hand", "half_body", "full_body")
     lenses = tuple(old.ANGLES)
     catalog = old.builtin_catalog()
     cases = [(m, lens, d) for d in catalog for m in models for lens in lenses]
@@ -63,9 +63,9 @@ def main():
         w, h = (960, 1200) if i < standard else (seed.randint(360, 1400), seed.randint(400, 1600))
         scene = old.make_scene(model, lens, w, h)
         scene["detail_marks"] = available(model)
-        if model != "手部":
-            scene["pose"]["下颌"] = {"rotation": [10, 0, 0]}
-            scene.update(gaze={}, expression={"左眼开度": .4, "右眼开度": 1.})
+        if model != "hand":
+            scene["pose"]["Jaw"] = {"rotation": [10, 0, 0]}
+            scene.update(gaze={}, expression={"LeftEyeOpenness": .4, "RightEyeOpenness": 1.})
         options = {"measure_visibility": True}
         if i >= standard:
             scene["camera"].update(yaw=seed.uniform(-170,170), pitch=seed.uniform(-89,89),

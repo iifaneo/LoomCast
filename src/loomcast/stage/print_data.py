@@ -11,9 +11,8 @@ from .portable import encode
 def _capture(state, dna, angle=0):
     scene = deepcopy(state["scene"])
     if angle:
-        scene["pose"]["下颌"] = {"rotation": [angle, 0, 0]}
+        scene["pose"]["Jaw"] = {"rotation": [angle, 0, 0]}
     p, _, _ = _make_projector(*state["size"], scene, dna, compact_preview=True)
-    p._original_marks = len(p.marks)
     p._original_pins = list(p.tree.anchors)
     p._print_intersections = []
     p.guides(record_world=True)
@@ -38,10 +37,10 @@ def _lines(p):
     boxes = {}
     for name in p.report["boxes"]:
         start = 0
-        if name != "头盒" and p.eyes:
-            start = next(i for i, (part, _) in enumerate(items) if part == "左眼球赤道")
+        if name != "HeadBox" and p.eyes:
+            start = next(i for i, (part, _) in enumerate(items) if part == "LeftEyeballEquator")
         boxes.setdefault(str(start), []).append(name)
-    return dict(lines=items, before=p._mark_insert, boxes=boxes)
+    return dict(lines=items, boxes=boxes)
 
 
 def _trim_locations(obj):
@@ -74,8 +73,8 @@ def _head_attachment(p):
     from ..core.eyes import eye_dimensions
     from ..core.space import vector
 
-    head = p.tree.forms["头"]
-    spec = next(a for a in p.model["forms"] if a["id"] == "头")
+    head = p.tree.forms["Head"]
+    spec = next(a for a in p.model["forms"] if a["id"] == "Head")
     radii = head.radii
     offset = (0., 0., 0.)
     pivot = head.frame.origin
@@ -87,20 +86,20 @@ def _head_attachment(p):
             basis = p.tree.socket_rows.get(ref, p.tree.forms[spec["parent"]].frame.rows)
         offset = tuple(-x*r for x, r in zip(p.nodes.point(spec["pivot"]), radii, strict=True))
     local = {}
-    for key in ("颅心", "颅顶", *[s+k for s in "左右" for k in ("眼窝", "内眦", "外眦")]):
+    for key in ("CranialCenter", "Crown", *[s+k for s in ("Left", "Right") for k in ("EyeSocket", "InnerCanthus", "OuterCanthus")]):
         anchor = spec["anchors"][key]
         local[key] = head.local(p.nodes.point(anchor["param"]), anchor.get("map", "box"))
-    width, depth = vector(p.nodes.value("头.颅球宽深"), 2)
+    width, depth = vector(p.nodes.value("Head.CranialWidthDepth"), 2)
     r, inset, _, alpha = eye_dimensions(p.nodes.value)
     return dict(pivot=pivot, offset=offset, basis=basis, anchors=local, radius=r, inset=inset,
-                ratio=p.eyes.controls[0], iris=sin(alpha), width=width, depth=depth, cut=p.nodes.value("头.侧削位置"))
+                ratio=p.eyes.controls[0], iris=sin(alpha), width=width, depth=depth, cut=p.nodes.value("Head.SideCut"))
 
 
 def write_print_data(path, state, dna, cache):
     p = _capture(state, dna)
     report = p.report
     if [s["part"] for s in p.world_strokes] != [s["part"] for s in cache.world_strokes]:
-        raise ValueError("打印和画布笔路不一致")
+        raise ValueError("Print and canvas strokes differ")
     for key in ("paths", "horizon", "directions"):
         report.pop(key, None)
     for name, form in p.tree.forms.items():
@@ -115,7 +114,7 @@ def write_print_data(path, state, dna, cache):
     for metric in report["measurements"].values():
         for key in ("start", "end", "from_world", "to_world"):
             del metric[key]
-    data = dict(lines=_lines(p), report=report, marks=p.marks, original_marks=p._original_marks, guide_count=len(cache.world_strokes),
+    data = dict(lines=_lines(p), report=report, guide_count=len(cache.world_strokes),
                 dna=dna, fingerprint=fingerprint(dna), pose=state["scene"]["pose"])
     alternate = None
     if p.eyes:
@@ -123,24 +122,24 @@ def write_print_data(path, state, dna, cache):
         alternate = _capture(state, dna, 15)
         data["alternate"] = _lines(alternate)
         data["alternate"]["planes"] = alternate.report["planes"]
-        data["lower"] = [k for k, a in report["anchors"].items() if k != "头面最低点"
+        data["lower"] = [k for k, a in report["anchors"].items() if k != "LowestFacePoint"
                          and dist(a["world"], alternate.report["anchors"][k]["world"]) > 1.e-9]
         data["closed"] = {}
         for side, lid in p.eyes.openings.items():
             lid.openness = 0.
             data["closed"][side] = lid.frame()
-        for side in ("左", "右"):
-            _trim_locations(report["cranium"][side+"侧削心"])
+        for side in ("Left", "Right"):
+            _trim_locations(report["cranium"][side+"SideCutCenter"])
         if "outline" in report["face"]:
-            head = p.tree.forms["头"]
+            head = p.tree.forms["Head"]
             profile = head.profile
             data["shell"] = dict(heights=profile._heights, rows=[r[1:] for r in profile._rows],
                                  slopes=profile._tangents, posterior=profile.rear_ratio,
                                  base=profile.base, center=profile.center, radii=head.radii,
                                  origin=head.frame.origin, axes=head.frame.rows,
                                  normal=list(alternate.jaw.normal))
-            data["candidates"] = [name for name in p._original_pins if name != "头面最低点"]
-            del report["anchors"]["头面最低点"]
-            report["face"]["outline"] = dict(front="颏点", base="颏底")
+            data["candidates"] = [name for name in p._original_pins if name != "LowestFacePoint"]
+            del report["anchors"]["LowestFacePoint"]
+            report["face"]["outline"] = dict(front="Chin", base="ChinBottom")
     _visibility(path, p, alternate)
     path.write_bytes(encode(data))

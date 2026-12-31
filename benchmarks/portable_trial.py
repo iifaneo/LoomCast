@@ -30,7 +30,7 @@ def exercise(exe, root):
                     background_mode="gray", always_on_top=False)
     (root / ".ui_settings.json").write_text(json.dumps(settings), encoding="utf-8")
     proc = subprocess.Popen([str(exe), "--workspace", str(root), "--offscreen-stage", "--inspect-calibration",
-                             "--lens", "平行"], env={**os.environ, "QT_QPA_PLATFORM": "windows"})
+                             "--lens", "orthographic"], env={**os.environ, "QT_QPA_PLATFORM": "windows"})
     session.start(proc)
     try:
         hwnd = wait_for(lambda: find_window(proc.pid))
@@ -71,9 +71,9 @@ def exercise(exe, root):
             return data
 
         session.phase = "prepare"
-        target = load_builtin_dna("基础女")
-        target["nodes"]["头.下颌角"] = [110.0, -0.63, 0.029]
-        entry(159, 246, "右下颌角")
+        target = load_builtin_dna("base_female")
+        target["nodes"]["Head.JawAngle"] = [110.0, -0.63, 0.029]
+        entry(159, 246, "RightJawAngle")
         entry(289, 249, "0.2")
         click(hwnd, 259, 215)
         views = []
@@ -84,15 +84,15 @@ def exercise(exe, root):
             state = client.stage_get()
             scene = state["scene"]
             _, ref = compile_projection(*state["size"], scene, target, measure_visibility=True)
-            screen = ref["projection"]["anchors"]["右下颌角"]["screen"]
+            screen = ref["projection"]["anchors"]["RightJawAngle"]["screen"]
             ox, oy, scale = snapshot()["origin"]
             click(hwnd, (ox+scale*screen[0])/dpi, (oy+scale*screen[1])/dpi)
-            pin = snapshot()["views"][turn]["observed"]["右下颌角"]
+            pin = snapshot()["views"][turn]["observed"]["RightJawAngle"]
             assert pin[-1] == .2 and abs(pin[0]-screen[0]) < 1
-            views.append(dict(scene=scene, size=state["size"], observed={"右下颌角": pin}))
+            views.append(dict(scene=scene, size=state["size"], observed={"RightJawAngle": pin}))
         initial = client.stage_get()
         data = trial("check", 60)
-        expected = fit_check(ws, "基础女", views, "ui_check", write_output=False)
+        expected = fit_check(ws, "base_female", views, "ui_check", write_output=False)
         equal(json.loads(json.dumps(expected)), data["last_result"])
         assert data["candidate"] is None
         assert client.stage_get() == initial
@@ -100,31 +100,31 @@ def exercise(exe, root):
         data = trial("solve", 177)
         adjust = json.loads(data["adjust"])
         assert len(adjust) == 3
-        expected = fit_solve(ws, "基础女", views, adjust, "ui_solve", write_output=False)
+        expected = fit_solve(ws, "base_female", views, adjust, "ui_solve", write_output=False)
         equal(json.loads(json.dumps(expected)), data["last_result"])
-        assert data["candidate"]["nodes"]["头.下颌角"] == data["last_result"]["changes"]["头.下颌角"]["after"]
-        assert data["signature"] == ["基础女", fingerprint(load_builtin_dna("基础女")),
+        assert data["candidate"]["nodes"]["Head.JawAngle"] == data["last_result"]["changes"]["Head.JawAngle"]["after"]
+        assert data["signature"] == ["base_female", fingerprint(load_builtin_dna("base_female")),
                                      fingerprint(views), fingerprint(adjust)]
         assert data["preview"]
         assert client.stage_get() == initial
         session.phase = "custom"
         entry(289, 411, "draft", cancel=True)
         assert snapshot()["signature"] == data["signature"]
-        entry(289, 411, '{"头.下颌角[0]":')
+        entry(289, 411, '{"Head.JawAngle[0]":')
         bad_json = trial("syntax", 177)
-        assert "试算失败" in bad_json["summary"] and not bad_json["candidate"]
-        assert bad_json["adjust"] == '{"头.下颌角[0]":'
+        assert "Trial failed" in bad_json["summary"] and not bad_json["candidate"]
+        assert bad_json["adjust"] == '{"Head.JawAngle[0]":'
         entry(289, 411, "[" * 70 + "]" * 70)
-        assert "嵌套过深" in trial("depth", 177)["summary"]
+        assert "Nesting too deep" in trial("depth", 177)["summary"]
         entry(289, 411, " ")
         no_change = trial("empty", 177)
         assert not no_change["candidate"] and no_change["last_result"]["adjust"] == {}
-        custom = {"头.下颌角[2]": 0.01, "头.下颌角[0]": 6.}
+        custom = {"Head.JawAngle[2]": 0.01, "Head.JawAngle[0]": 6.}
         text = json.dumps(custom, ensure_ascii=False, indent=2) + "\n"
         entry(289, 411, text.replace("\n", "\r\n"))
         partial = trial("subset", 177)
         assert partial["adjust"] == text
-        partial_fit = fit_solve(ws, "基础女", views, custom, "ui_solve", write_output=False)
+        partial_fit = fit_solve(ws, "base_female", views, custom, "ui_solve", write_output=False)
         equal(json.loads(json.dumps(partial_fit)), partial["last_result"])
         entry(289, 411, json.dumps(adjust, ensure_ascii=False))
         data = trial("restore", 177)
@@ -149,8 +149,8 @@ def exercise(exe, root):
         client.stage_adjust({"pitch": 1.25})
         assert snapshot()["preview"]
         session.phase = "stale"
-        entry(245, 517, "过期副本")
-        assert not snapshot()["signature"] and not (ws.dna_dir / "过期副本.json").exists()
+        entry(245, 517, "Stale copy")
+        assert not snapshot()["signature"] and not (ws.dna_dir / "Stale copy.json").exists()
         checks.append("stale fit rejected")
         click(hwnd, 55, 484)
         loaded = snapshot()
@@ -162,7 +162,7 @@ def exercise(exe, root):
         assert not any(cleared[k] for k in ("candidate", "signature", "last_result"))
         checks.append("preview invalidation")
         bad = trial("invalid", 57)
-        assert "失败" in bad["summary"] and not bad["last_result"]
+        assert "failed" in bad["summary"] and not bad["last_result"]
         assert not ws.dna_dir.exists() or not list(ws.dna_dir.glob("*.json"))
         click(hwnd, 55, 484)
         data = trial("repeat", 177)
@@ -170,11 +170,11 @@ def exercise(exe, root):
         assert data["candidate"]
         session.phase = "copy"
         ws.dna_dir.mkdir(exist_ok=True)
-        other = ws.dna_dir / "保留原文件.json"
+        other = ws.dna_dir / "Keep original.json"
         other.write_bytes(b"keep")
-        entry(246, 517, "保留原文件")
+        entry(246, 517, "Keep original")
         assert other.read_bytes() == b"keep" and snapshot()["candidate"] == data["candidate"]
-        name = "校准 副本"
+        name = "Calibrated copy"
         entry(246, 517, name)
         done = snapshot()
         assert not done["candidate"] and not done["signature"] and name in done["summary"], done["summary"]
@@ -182,7 +182,7 @@ def exercise(exe, root):
         from loomcast.services.dna_service import resolve_dna
         candidate, source = resolve_dna(ws, name)
         assert source == "workspace" and candidate["nodes"] == data["candidate"]["nodes"]
-        assert candidate["description"] == "由 基础女 经窗口校准创建" and candidate["calibration"] == "未校准"
+        assert candidate["description"] == "Created from base_female in Calibration" and candidate["calibration"] == "uncalibrated"
         assert (ws.root / ".locks" / ("dna_" + fingerprint(name)[:16] + ".lock")).exists()
         assert not list(ws.dna_dir.glob("*.tmp"))
         reset = client.stage_get()

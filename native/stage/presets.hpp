@@ -5,7 +5,7 @@
 namespace lc::presets {
 using output::Bytes;
 constexpr const char *scopes[]={"camera_only","camera_and_pose","full"};
-constexpr const char *captions[]={"仅镜头","镜头+姿态","完整方案"};
+constexpr const char *captions[]={"Camera only","Camera + pose","Full setup"};
 inline int scope(const Json &value) {
     for (int i=0;i<3;++i) if (value==scopes[i]) return i;
     return -1;
@@ -61,25 +61,26 @@ struct Paths {
         BY_HANDLE_FILE_INFORMATION info{};
         require(parent.valid() && GetFileInformationByHandle(parent.h,&info) &&
                 (info.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY) && !(info.dwFileAttributes&FILE_ATTRIBUTE_REPARSE_POINT),
-                "预设文件夹不可用");
+                "Preset folder unavailable");
     }
     static bool exists(const wstring &path) {
         auto attr=GetFileAttributesW(path.c_str());
         if (attr==INVALID_FILE_ATTRIBUTES) {
-            require(GetLastError()==ERROR_FILE_NOT_FOUND,"无法检查预设文件");
+            require(GetLastError()==ERROR_FILE_NOT_FOUND,"Cannot inspect the preset file");
             return false;
         }
-        require(!(attr&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY)),"预设文件不能是链接或目录");
+        require(!(attr&(FILE_ATTRIBUTE_REPARSE_POINT|FILE_ATTRIBUTE_DIRECTORY)),"Preset file cannot be a link or folder");
         return true;
     }
     wstring path(const string &name,bool png=false) const {
         auto file=wide(name);
-        require(validName(file),"名称需为 1–60 个中英文、数字、空格、短横线或下划线");
+        require(validName(file),"Use 1–60 letters, digits, spaces, hyphens or underscores");
         return base+L"\\"+file+(png?L".png":L".json");
     }
     Json get(const string &name) const {
         auto data=readJson(path(name));
-        require(data.at("name")==name && data.at("data").is_object() && scope(data.at("scope"))>=0,"无效的预设");
+        require(data.at("name")==name && data.at("data").is_object() && scope(data.at("scope"))>=0,"Invalid preset");
+        identifiers::settings(data.at("data"));
         return data;
     }
     static void replace(const wstring &path,const void *data,size_t size,bool overwrite) {
@@ -87,7 +88,7 @@ struct Paths {
         Handle file;
         output::create(file,tmp);
         try {
-            require(size<=maxMetadata,"预设文件过大");
+            require(size<=maxMetadata,"Preset file too large");
             file.write(data,DWORD(size));
             file.reset();
             // Readers that do not share FILE_SHARE_DELETE can briefly block
@@ -96,7 +97,7 @@ struct Paths {
                 if (MoveFileExW(tmp.c_str(),path.c_str(),overwrite?MOVEFILE_REPLACE_EXISTING:0)) break;
                 DWORD err=GetLastError();
                 require(overwrite && retry<4 && (err==ERROR_SHARING_VIOLATION || err==ERROR_ACCESS_DENIED),
-                        "无法保存，文件已存在或正在使用");
+                        "File already exists or is in use");
                 Sleep(2u<<retry);
             }
         } catch (...) {
@@ -107,7 +108,7 @@ struct Paths {
         Handle input;
         input.open(file);
         LARGE_INTEGER size;
-        require(GetFileSizeEx(input.h,&size) && size.QuadPart<=maxMetadata,"缩略图过大");
+        require(GetFileSizeEx(input.h,&size) && size.QuadPart<=maxMetadata,"Thumbnail too large");
         Bytes raw(size.LowPart);
         input.read(raw.data(),size.LowPart);
         return raw;
@@ -125,28 +126,28 @@ struct Paths {
     void rename(const string &name,const string &target) const {
         auto obj=get(name);
         const auto oldFile=path(name),file=path(target),oldImage=path(name,true),image=path(target,true);
-        require(!exists(file) && !exists(image),"目标名称已存在");
+        require(!exists(file) && !exists(image),"Name already in use");
         obj["name"]=target;
         obj["updated_at"]=timestamp();
         bool move=obj.value("thumbnail",Json(nullptr)).is_string() && exists(oldImage);
         if (move) {
             obj["thumbnail"]=target+".png";
-            require(CopyFileW(oldImage.c_str(),image.c_str(),TRUE)!=FALSE,"无法复制缩略图");
+            require(CopyFileW(oldImage.c_str(),image.c_str(),TRUE)!=FALSE,"Cannot copy thumbnail");
         }
         try {persist(file,obj,false);}
         catch (...) {if (move) DeleteFileW(image.c_str());throw;}
         if (!DeleteFileW(oldFile.c_str())) {
             DeleteFileW(file.c_str());
             if (move) DeleteFileW(image.c_str());
-            throw std::runtime_error("原预设正在使用");
+            throw std::runtime_error("Original preset in use");
         }
         if (move) DeleteFileW(oldImage.c_str());
     }
     void erase(const string &name) const {
         auto file=path(name),image=path(name,true);
         bool hasImage=exists(image);
-        require(exists(file) && DeleteFileW(file.c_str()),"无法删除预设");
-        if (hasImage) require(DeleteFileW(image.c_str())!=FALSE,"预设已删除，未能移除缩略图");
+        require(exists(file) && DeleteFileW(file.c_str()),"Cannot delete preset");
+        if (hasImage) require(DeleteFileW(image.c_str())!=FALSE,"Preset deleted. Thumbnail cleanup failed");
     }
     static Json extract(const Json &state,int which) {
         const auto &scene=state.at("scene");
@@ -176,11 +177,11 @@ struct Paths {
     }
     Json save(Stage &stage,const string &name,int which,const Json &description,bool overwrite,
               const Json &pinned=nullptr,bool createIfMissing=false) const {
-        require(which>=0 && which<3,"预设类型无效");
+        require(which>=0 && which<3,"Invalid preset type");
         const auto file=path(name),image=path(name,true);
         bool found=exists(file),hasImage=exists(image);
-        if (overwrite) require(found || (createIfMissing && !hasImage),"预设已不存在");
-        else require(!found && !hasImage,"预设名称已存在，请更换名称");
+        if (overwrite) require(found || (createIfMissing && !hasImage),"Preset no longer exists");
+        else require(!found && !hasImage,"Preset name already exists. Choose another");
         auto now=timestamp();
         Json obj={{"version",1},{"scope",scopes[which]},{"name",name},{"created_at",now},{"updated_at",now},
                   {"pinned",false},{"description",""},{"data",extract(stage.state,which)},{"thumbnail",name+".png"}};
@@ -225,25 +226,25 @@ inline bool validCamera(const Json &cam,const Json &spec,bool lock) {
     if (cam.size()!=size_t(ortho?6:lock?7:8) || !Controls::numeric(cam.at("extent"),.00001,1.e6)) return false;
     for (auto key:{"yaw","pitch","roll"}) if (!Controls::numeric(cam.at(key))) return false;
     triple(cam.at("target"));
-    if (!ortho && (!Controls::numeric(cam.at("fov"),.001,cam.at("lens")=="鱼眼"?180.:179.999) ||
+    if (!ortho && (!Controls::numeric(cam.at("fov"),.001,cam.at("lens")=="fisheye"?180.:179.999) ||
                    (!lock && !Controls::numeric(cam.at("distance"),.00001,1.e6)))) return false;
     return true;
 }
 inline bool validRig(const Json &scene,Model &model) {
     auto &pose=scene.at("pose");
-    for (auto joint:{"头","颈","下颌"}) if (pose.contains(joint)) {
+    for (auto joint:{"Head","Neck","Jaw"}) if (pose.contains(joint)) {
         auto &node=pose.at(joint);
         if (!node.is_object()) return false;
         if (node.contains("rotation")) {
             auto v=triple(node.at("rotation"));
-            if (!strcmp(joint,"下颌") && (node.size()!=1 || v.x<0 || v.x>45 || v.y || v.z)) return false;
+            if (!strcmp(joint,"Jaw") && (node.size()!=1 || v.x<0 || v.x>45 || v.y || v.z)) return false;
         }
     }
     if (scene.contains("expression")) {
         auto &e=scene.at("expression");
         if (!e.is_object() || model.motion.empty()) return false;
         for (auto &[key,value]:e.items())
-            if ((key!="左眼开度" && key!="右眼开度") || !Controls::numeric(value,0.,1.)) return false;
+            if ((key!="LeftEyeOpenness" && key!="RightEyeOpenness") || !Controls::numeric(value,0.,1.)) return false;
     }
     if (scene.contains("gaze")) {
         auto &g=scene.at("gaze");
@@ -280,6 +281,13 @@ inline bool prepare(Json &out,const wstring &root,Controls &controls,const Json 
         Json display=Json::object();
         for (auto key:{"view_profile","pen_visibility","layer_visibility","layer_opacity","stroke_scale","occlusion_mode"})
             if (data.contains(key)) display[key]=data.at(key);
+        // Read pre-0.4.4 full presets without mutating their on-disk data.
+        for (auto key:{"layer_visibility","layer_opacity","pen_visibility"})
+            if (display.contains(key) && display.at(key).is_object()) display.at(key).erase("Markers");
+        if (display.contains("pen_visibility") && display.at("pen_visibility").is_object()) {
+            display.at("pen_visibility").erase("EyeCorners");
+            display.at("pen_visibility").erase("DetailMarkers");
+        }
         if (!controls.display(display,out)) return false;
     }
     return validCamera(out.at("scene").at("camera"),controls.spec,out.at("lock_subject_size"));

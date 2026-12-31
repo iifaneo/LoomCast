@@ -15,7 +15,11 @@ from ..core.projection import WorldGuideCache
 from ..core.scene import camera_settings
 from ..core.space import Camera, add, scale
 from ..core.validation import fingerprint
+from ..errors import LoomCastError
 from ..services.dna_service import resolve_dna
+from ..stage.calculation import landmark_hint
+from .i18n import notice, tr
+from ..stage.calibration_options import MOUTH_CORNERS
 from ..stage.state import StageManager, normalize_orbit_camera
 from ..workspace import Workspace
 
@@ -43,6 +47,7 @@ class GuideCanvas(QWidget):
     opacityDeltaRequested = Signal(float)
     userInteracted = Signal()
     canvasPointPicked = Signal(float, float)
+    landmarkHintChanged = Signal(str)
     imageFileDropped = Signal(str)
     viewportResized = Signal()
 
@@ -75,6 +80,8 @@ class GuideCanvas(QWidget):
         self._ref_visible: bool = True
         self._calibration_active: bool = False
         self._pick_mode: bool = False
+        self._landmark = ""
+        self._landmark_xy = None
         self._calibration_pins: dict[str, dict] = {}
         self._calibration_preview_points: dict[str, dict] | None = None
         self._preview_dna_override: dict | None = None
@@ -139,10 +146,39 @@ class GuideCanvas(QWidget):
         if not active:
             self._pick_mode = False
             self.setCursor(Qt.CursorShape.ArrowCursor)
+        self._refresh_landmark()
         self.update()
+
+    def set_landmark(self, name: str) -> None:
+        self._landmark = name.strip()
+        self._refresh_landmark()
+        self.update()
+
+    def _refresh_landmark(self, scene=None) -> None:
+        self._landmark_xy = None
+        name = self._landmark
+        if not self._calibration_active or not name or (not self._pick_mode and name not in MOUTH_CORNERS):
+            self.landmarkHintChanged.emit("")
+            return
+        try:
+            state = self._state
+            preview = self._preview_dna_override is not None
+            dna, _ = resolve_dna(self.workspace, state["dna"]) if preview else self._get_dna(state["dna"])
+            self._landmark_xy, hint = landmark_hint(dna, scene or state["scene"], state["size"], name)
+            if hint.startswith("Reference only · "):
+                hint = tr(self, "Reference only") + " · " + notice(self, hint.removeprefix("Reference only · "))
+            else:
+                hint = tr(self, hint)
+            if preview and self._landmark_xy is not None:
+                hint = tr(self, "Original character") + " · " + hint
+        except (KeyError, ValueError, TypeError, LoomCastError):
+            hint = tr(self, "Point unavailable in this view")
+        self.landmarkHintChanged.emit(hint)
 
     def set_pick_mode(self, enabled: bool) -> None:
         self._pick_mode = bool(enabled)
+        self._refresh_landmark()
+        self.update()
         self.setCursor(
             Qt.CursorShape.CrossCursor if (self._calibration_active and self._pick_mode) else Qt.CursorShape.ArrowCursor
         )
@@ -228,6 +264,8 @@ class GuideCanvas(QWidget):
             self._world_cache = WorldGuideCache.build(w, h, scene, dna_data, key=g_key)
         cam_dict = camera_settings(scene, {"width": w, "height": h})
         self._current_ir = self._world_cache.project(cam_dict, w, h, _packed=True)
+        if self._calibration_active:
+            self._refresh_landmark(scene)
         self.last_project_ms = (time.perf_counter() - t0) * 1000.0
         self.last_frame_ms = self.last_project_ms
         self.update()
@@ -270,10 +308,11 @@ class GuideCanvas(QWidget):
         if not ir:
             return 1.0, 0.0, 0.0, float(self.width()), float(self.height())
         iw, ih = max(1, int(ir["width"])), max(1, int(ir["height"]))
-        ww, wh = max(1, self.width()), max(1, self.height())
+        area = self.contentsRect()
+        ww, wh = max(1, area.width()), max(1, area.height())
         s = min(ww / iw, wh / ih)
         dw, dh = iw * s, ih * s
-        return s, (ww - dw) * 0.5, (wh - dh) * 0.5, dw, dh
+        return s, area.x() + (ww - dw) * 0.5, area.y() + (wh - dh) * 0.5, dw, dh
 
     def _paint_background(self, p: QPainter, rect: QRectF) -> None:
         mode = self._state.get("background_mode", "gray")
@@ -417,6 +456,16 @@ class GuideCanvas(QWidget):
                 p.setPen(QPen(QColor("#FFFFFF"), 1.0))
                 p.drawRect(QRectF(p_a.x() - 3.5, p_a.y() - 3.5, 7.0, 7.0))
 
+        # This ring is a calibration overlay only, never a guide or an exported mark.
+        if self._landmark_xy is not None:
+            x, y = self._landmark_xy
+            center = QPointF(ox + x*s, oy + y*s)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor("#141a25"), 4.0))
+            p.drawEllipse(center, 10, 10)
+            p.setPen(QPen(QColor("#ffda68"), 2.0))
+            p.drawEllipse(center, 10, 10)
+
         # Draw user-placed calibration pins.
         font = p.font()
         font.setPointSize(9)
@@ -431,9 +480,10 @@ class GuideCanvas(QWidget):
             p.setPen(QPen(col, 1.8))
             p.drawEllipse(pt, 5.5, 5.5)
             p.setPen(QColor(0, 0, 0, 210))
-            p.drawText(QPointF(pt.x() + 8.0, pt.y() + 4.0), name)
+            title = tr(self, name)
+            p.drawText(QPointF(pt.x() + 8.0, pt.y() + 4.0), title)
             p.setPen(QColor("#F4F7FF"))
-            p.drawText(QPointF(pt.x() + 7.0, pt.y() + 3.0), name)
+            p.drawText(QPointF(pt.x() + 7.0, pt.y() + 3.0), title)
 
     # ── Edge hit-testing & PureRef mouse gestures ─────────────────────────
 
@@ -584,7 +634,7 @@ class GuideCanvas(QWidget):
         if self._drag_mode == "resize" and self._drag_start_geo is not None:
             geo = self._drag_start_geo
             left, top, right, bottom = geo.left(), geo.top(), geo.right(), geo.bottom()
-            min_w, min_h = 300, 340
+            min_w, min_h = win.minimumWidth(), 340
             if "L" in self._resize_edges:
                 left = min(right - min_w, int(round(geo.left() + dx)))
             if "R" in self._resize_edges:
@@ -641,7 +691,7 @@ class GuideCanvas(QWidget):
             return
         cam = normalize_orbit_camera(cam, lock_subject_size=self._state["lock_subject_size"])
         factor = 0.90 if delta_y > 0 else 1.11
-        if self._state["lock_subject_size"] or cam["lens"] in ("平行", "等距"):
+        if self._state["lock_subject_size"] or cam["lens"] in ("orthographic", "isometric"):
             cam["extent"] = round(max(0.15, float(cam["extent"]) * factor), 4)
         else:
             dist = float(cam.get("distance", 2.0)) * factor

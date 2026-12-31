@@ -6,10 +6,13 @@ import json
 from pathlib import Path
 from typing import Any
 
+from ..core import identifiers
+from ..core.projection import _make_projector
 from ..core.validation import fingerprint
 from ..services.dna_service import resolve_dna
-from ..services.fitting_service import fit_check, fit_gaze, fit_solve
+from ..services.fitting_service import fit_check, fit_gaze, fit_solve, reason
 from ..workspace import Workspace
+from ..localization import format_text, label, message
 
 
 def _effective_workspace(workspace: Workspace, views) -> Workspace:
@@ -48,39 +51,75 @@ def view_payload(views) -> list[dict]:
     return payload
 
 
-def format_summary(res: dict) -> str:
-    lines = [f"来源 DNA: {res['source']} · 参与实测点: {res['active_points']}"]
-    for grp, label in (("observed", "实测"), ("used", "参与"), ("check", "留出")):
+def landmark_hint(dna, scene, size, name):
+    """Classify the actual projected anchor using the fitter's visibility rules."""
+    if name == "MouthCorner":
+        return None, "Choose LeftMouthCorner or RightMouthCorner"
+    if scene["model"] != "portrait":
+        return None, "Switch to the portrait model"
+    projector, _, _ = _make_projector(*size, scene, dna)
+    projection = projector.fitting_pins([name])
+    pin = projection["anchors"].get(name)
+    if pin is None:
+        return None, "Unknown landmark. Check the anchor name"
+    excluded = reason(name, pin, projection, None, {"scene": scene})
+    if not pin["in_frame"]:
+        return None, "Outside frame"
+    if pin["blocked_by"]:
+        return pin["screen"], "Occluded at this angle"
+    if excluded:
+        return pin["screen"], f"Reference only · {excluded}"
+    return pin["screen"], "Use the front view for left and right. Check mirrored images" if name.endswith("MouthCorner") else "Ready to check"
+
+
+def format_summary(res: dict, language: str = "en") -> str:
+    def local(source):
+        return label(source, language)
+
+    source = res["source"]
+    if source in ("base_female", "base_male"):
+        source = local(source)
+    lines = [format_text(language, "Source DNA · {0} · Active points · {1}", source, res["active_points"])]
+    for grp, title in (("observed", "Measured"), ("used", "Used"), ("check", "Holdout")):
         st = res["errors_px"][grp]
         if st["total"]:
             mx = st["max_after_px"]
-            err_txt = f"{mx['error']:.3f} px ({mx['point']})" if mx else "无可比点"
-            lines.append(f"{label} {st['comparable']}/{st['total']} · 最大偏差: {err_txt}")
+            err_txt = f"{mx['error']:.3f} px ({local(mx['point'])})" if mx else local("No comparable points")
+            lines.append(format_text(language, "{0} {1}/{2} · Max error {3}",
+                                     local(title), st["comparable"], st["total"], err_txt))
+    alignment = res["errors_px"]["register"]
+    if alignment["total"]:
+        worst = alignment["max_after_px"]
+        detail = (format_text(language, "View {0} · {1} off by {2} px", worst["view"],
+                              local(worst["point"]), f"{worst['error']:.2f}")
+                  if worst else local("No comparable points"))
+        lines.append(format_text(language, "Registration {0}/{1} · {2}",
+                                 alignment["comparable"], alignment["total"], detail))
     if res["changes"]:
-        lines.append("建议修改:")
+        lines.append(local("Suggested changes"))
         for k, v in res["changes"].items():
             lines.append(f"  {k}: {v['before']} → {v['after']}")
     else:
-        lines.append("建议修改: 无")
+        lines.append(local("No changes suggested"))
     for g in res.get("gaze_calibration", []):
         if g.get("fitted"):
             ang = g["head_angles_deg"]
-            lines.append(f"视图{g['view']}视线: yaw={ang['yaw']:+.2f}° pitch={ang['pitch']:+.2f}°")
+            lines.append(message(f"View {g['view']} gaze · yaw {ang['yaw']:+.2f}° · pitch {ang['pitch']:+.2f}°", language))
     report = res.get("report")
     if isinstance(report, dict):
         for i, row in enumerate(report.get("views", []), 1):
             crown = row.get("crown")
             if isinstance(crown, dict):
-                role = crown.get("role", "只复查")
+                role = local(crown.get("role", "Review only"))
                 dist_px = crown.get("distance_to_segment_px")
                 if dist_px is None:
-                    lines.append(f"视图{i}发厚区间({role}): 超出相机深度")
+                    lines.append(message(f"View {i} hair interval ({role}) · outside camera depth range", language))
                 else:
-                    lines.append(f"视图{i}发厚区间({role}): 距推定线段 {dist_px:.2f} px")
+                    lines.append(message(f"View {i} hair interval ({role}) · {dist_px:.2f} px from estimated segment", language))
     if res.get("warnings"):
-        lines.append("警告:")
+        lines.append(local("Warnings"))
         for w in res["warnings"][:5]:
-            lines.append("  • " + w)
+            lines.append("  • " + message(w, language))
     return "\n".join(lines)
 
 
@@ -100,7 +139,7 @@ def calculate(workspace, manager, views, index, tool, *, text="{}", adjust=None,
         result = fit_check(ws, name, payload, "ui_check", **options)
     elif tool == "solve":
         if adjust is None:
-            adjust = json.loads(text.strip() or "{}")
+            adjust = identifiers.keyed(json.loads(text.strip() or "{}"))
         result = fit_solve(ws, name, payload, adjust, "ui_solve", **options)
         dna, _ = resolve_dna(workspace, name)
         signature = (name, fingerprint(dna), fingerprint(payload), fingerprint(adjust))
@@ -116,5 +155,5 @@ def calculate(workspace, manager, views, index, tool, *, text="{}", adjust=None,
                 views[i]["scene"]["gaze"] = deepcopy(entry["gaze"])
         manager.set_state(workspace, scene=deepcopy(views[index]["scene"]), source="ui", update_anchor=False)
     else:
-        raise ValueError("未知的校准操作")
+        raise ValueError("Unknown calibration action")
     return dict(last_result=result, signature=signature, candidate=candidate, summary=format_summary(result))

@@ -13,16 +13,16 @@ inline bool compatible(const Json &data,const Json &base,const string &name) {
     auto &refs=data.at("references");
     if (!refs.is_array()) return false;
     for (auto &item:refs) if (!item.is_string() || presets::trim(item.get<string>()).empty()) return false;
-    if (data.at("calibration")!="未校准" && (data.at("calibration")!="已校准" || refs.empty())) return false;
+    if (data.at("calibration")!="uncalibrated" && (data.at("calibration")!="calibrated" || refs.empty())) return false;
     const auto &nodes=data.at("nodes"),&source=base.at("nodes");
     if (!nodes.is_object() || nodes.size()!=source.size()) return false;
     for (auto &[key,original]:source.items()) {
         auto &value=nodes.at(key);
         if (value.is_boolean()) return false;
         if (value==original) continue;
-        if (key!="头.下颌角" && key!="头.鼻尖" && key!="头.眉心") return false;
+        if (key!="Head.JawAngle" && key!="Head.NoseTip" && key!="Head.Glabella") return false;
         V a=triple(value),b=triple(original);
-        if (key=="头.下颌角") {
+        if (key=="Head.JawAngle") {
             if (std::abs(a.y)>1 || std::abs(a.x-b.x)>12 || std::abs(a.y-b.y)>.075 || std::abs(a.z-b.z)>.04) return false;
         } else if (a.x!=0 || std::abs(a.y-b.y)>.06 || std::abs(a.z-b.z)>.1) return false;
     }
@@ -31,8 +31,8 @@ inline bool compatible(const Json &data,const Json &base,const string &name) {
 
 inline void replaceFeature(output::Report &source,const Json &nodes,bool jaw) {
     const auto &initial=source.data.at("dna").at("nodes");
-    if (jaw ? initial.at("头.下颌角")==nodes.at("头.下颌角") :
-              initial.at("头.鼻尖")==nodes.at("头.鼻尖") && initial.at("头.眉心")==nodes.at("头.眉心")) return;
+    if (jaw ? initial.at("Head.JawAngle")==nodes.at("Head.JawAngle") :
+              initial.at("Head.NoseTip")==nodes.at("Head.NoseTip") && initial.at("Head.Glabella")==nodes.at("Head.Glabella")) return;
     calibration::Deform edit(calibration::Feature(nodes,jaw));
     edit.prepare(source);
     for (auto &guide:source.model.guides) edit.amend(guide.points);
@@ -59,8 +59,8 @@ inline void replaceFeature(output::Report &source,const Json &nodes,bool jaw) {
     } else {
         const Solid &head=calibration::cranium(source.model.sight);
         auto &report=source.report,&pins=report.at("anchors");
-        for (string key:{"鼻尖","眉心"}) {
-            V point=triple(nodes.at("头."+key));
+        for (string key:{"NoseTip","Glabella"}) {
+            V point=triple(nodes.at("Head."+key));
             V ref=head.center+output::exactApply(head.basis,calibration::Feature::surface(head,0.,point.y));
             auto &pin=pins.at(key);
             pin["reference"]=output::xyz(ref);
@@ -71,7 +71,7 @@ inline void replaceFeature(output::Report &source,const Json &nodes,bool jaw) {
         }
         if (report.at("cranium").contains("brow_cross")) {
             auto &cross=report.at("cranium").at("brow_cross");
-            V brow=triple(pins.at("眉心").at("world")),ideal=triple(cross.at("ideal").at("world"));
+            V brow=triple(pins.at("Glabella").at("world")),ideal=triple(cross.at("ideal").at("world"));
             cross["offset_local"]=output::xyz(head.basis.transpose().apply(brow-ideal));
         }
     }
@@ -122,6 +122,9 @@ inline bool tryLoad(Stage &next,const Options &opt,const string &name,const stri
         file.open(dir+L"\\"+label+L".json");
         if (!GetFileInformationByHandle(file.h,&info) || info.nFileSizeHigh || info.nFileSizeLow>262144) return false;
         auto data=file.json(info.nFileSizeLow);
+        if (data.contains("nodes")) identifiers::keyed(data.at("nodes"));
+        if (data.contains("calibration") && data.at("calibration").is_string())
+            data["calibration"]=identifiers::identifier(data.at("calibration"));
         Stage reference;
         if (!bindTemplate(reference,opt,builtins,std::move(data),name,model,lens)) return false;
         auto &time=info.ftLastWriteTime;

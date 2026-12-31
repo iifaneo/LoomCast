@@ -68,7 +68,7 @@ struct QuickExport {
         if (!visible) return;
         const bool compact=w<t.px(580);
         const int widths[]={78,78,56,56,44,69,45,48,25};
-        const char *texts[]={"分层SVG","拆分SVG","PSD","PNG",scale==1?"1×":"2×","透明底","复制","导出","×"};
+        const char *texts[]={"SVG layers","3 SVGs","PSD","PNG",scale==1?"1×":"2×","Alpha","Copy","Export","×"};
         const int panelW=compact?std::min(t.px(330),w-t.px(16)):t.px(547);
         const int left=(w-panelW)/2,top=h-t.px(compact?112:52);
         outer={left,top,left+panelW,h-t.px(12)};
@@ -83,7 +83,7 @@ struct QuickExport {
                 buttons[i]={left+t.px(x),top+t.px(6),left+t.px(x+widths[i]),top+t.px(34)};
                 x+=widths[i]+4;
             }
-            labels[i]=masks.get((on(i)?string("✓ "):string())+texts[i]);
+            labels[i]=masks.get((on(i)?string("✓ "):string())+language::tr(texts[i]));
         }
     }
     void draw(Raster &r,const Toolbar &t) const {

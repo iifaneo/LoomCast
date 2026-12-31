@@ -48,7 +48,7 @@ def verify(wheel, source, codec):
             if not any(n.startswith("loomcast/" + module + ".") and n.endswith(".pyd") for n in names):
                 raise ValueError(f"Missing extension {module}")
         for file in (ROOT / "src/loomcast").rglob("*"):
-            if file.suffix in (".py", ".json") and file.is_file():
+            if file.suffix in (".py", ".json", ".md", ".html") and file.is_file():
                 if z.read(file.relative_to(ROOT / "src").as_posix()) != file.read_bytes():
                     raise ValueError(f"Wheel differs from source: {file.name}")
         for key in ("COPYING", "PATENTS"):
@@ -61,7 +61,7 @@ def verify(wheel, source, codec):
         if any(not (m.isfile() or m.isdir()) or m.name.endswith((".pyd", ".so")) for m in archive.getmembers()):
             raise ValueError("Unexpected file type in source archive")
         members = {n.partition("/")[2] for n in names}
-        for folder in ("native", "tests", "packaging", "benchmarks", "docs"):
+        for folder in ("native", "tests", "packaging", "benchmarks", "docs", ".agents/skills"):
             for file in (ROOT / folder).rglob("*"):
                 if file.is_file() and "__pycache__" not in file.parts and file.suffix != ".pyc":
                     if file.relative_to(ROOT).as_posix() not in members:

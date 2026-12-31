@@ -8,11 +8,11 @@ namespace lc::calibration {
 inline void pythonJson(string &dest,const Json &item) {
     if (item.is_number_float()) {
         double x=item.get<double>();
-        require(std::isfinite(x),"试算参数须为有限值");
+        require(std::isfinite(x),"Trial parameters must be finite");
         bool decimal=x==0. || (std::abs(x)>=1.e-4 && std::abs(x)<1.e16);
         char text[48];
         auto p=std::to_chars(text,text+sizeof(text),x,decimal?std::chars_format::fixed:std::chars_format::scientific);
-        require(p.ec==std::errc(),"无效的试算参数");
+        require(p.ec==std::errc(),"Invalid trial parameters");
         dest.append(text,p.ptr);
         if (decimal && std::find(text,p.ptr,'.')==p.ptr) dest+=".0";
     } else if (item.is_object() || item.is_array()) {
@@ -82,12 +82,12 @@ struct TrialRecords {
         report["lid_calibration"]=updated.at("lid_calibration");
         auto &warnings=report.at("warnings");
         warnings=gazeWarnings?*gazeWarnings:Ordered::array();
-        if (!eye.at("fields").at("眼.虹膜立体角").at("evidence").empty())
-            warnings.push_back("虹膜边缘本轮仅对照，校准时将眼.虹膜立体角列入 adjust");
+        if (!eye.at("fields").at("Eye.IrisSolidAngle").at("evidence").empty())
+            warnings.push_back("Iris edges were used for review only. Include Eye.IrisSolidAngle in adjust to calibrate them");
         if (!limits.empty()) {
             string msg;
-            for (auto &key:limits) {if (!msg.empty()) msg+="、";msg+=key.get<string>();}
-            warnings.push_back("达到本轮改量上限，先复核配准与证据　"+msg);
+            for (auto &key:limits) {if (!msg.empty()) msg+=", ";msg+=key.get<string>();}
+            warnings.push_back("Change limit reached. Check registration and evidence for "+msg);
         }
         auto &stats=report.at("errors_px");
         for (auto &st:stats) st={{"total",0},{"comparable",0},{"max_before_px",nullptr},{"max_after_px",nullptr}};
@@ -101,7 +101,7 @@ struct TrialRecords {
             for (auto k:{"face","irises","canthi"}) row.at(k)=next.at(k);
             for (auto &[name,p]:row.at("points").items()) {
                 auto &q=next.at("points").at(name);
-                string group=p.at("group"),prefix="视图 "+std::to_string(n)+" "+name;
+                string group=p.at("group"),prefix="View "+std::to_string(n);
                 bool moved=p.at("in_frame")!=q.at("in_frame") || p.at("blocked_by")!=q.at("blocked_by");
                 for (auto k:{"excluded_after","after","after_px","delta_px","in_frame","blocked_by"})
                     p.at(k)=q.at(k);
@@ -112,23 +112,23 @@ struct TrialRecords {
                 if (use) {
                     if (!gazeWarnings && (!a.is_null() || !b.is_null())) return false;
                     ++active;
-                    p["role"]="参与拟合";
+                    p["role"]="Fitted";
                     count(stats.at("used"),p,n,name);
                     if (gazeWarnings && !p.at("after_px").is_null() && p.at("after_px")>p.at("sigma"))
-                        warnings.push_back(prefix+" 的位置偏差超过读数误差，请另查眼窝、视线和中心");
+                        warnings.push_back(prefix+" residual for "+name+" exceeds uncertainty. Check socket, gaze and center");
                 } else if (!gazeWarnings && group=="observed" && a.is_null())
-                    p["role"]=contains(hair.at(i),name)?"外发不参与头颈拟合":"未用于本轮独立校准";
+                    p["role"]=contains(hair.at(i),name)?"Outer hair is excluded from head and neck fitting":"Excluded from this independent calibration pass";
                 count(stats.at(group),p,n,name);
                 if (moved) {
-                    warnings.push_back(prefix+" 的遮挡或出框状态变化");
+                    warnings.push_back(prefix+" visibility or frame status changed for "+name);
                     changed.push_back({{"view",n},{"point",name},{"in_frame",p.at("in_frame")},
                                        {"blocked_by",p.at("blocked_by")}});
                 }
                 if (group!="observed" && (!a.is_null() || !b.is_null())) {
                     auto &why=b.is_null()?a:b;
-                    warnings.push_back(prefix+" 无法作有效的"+p.at("role").get<string>()+"，"+why.get<string>());
+                    warnings.push_back(prefix+" cannot use "+name+" for "+p.at("role").get<string>()+". "+why.get<string>());
                 } else if (group=="check" && p.at("after_px").get<double>()>p.at("before_px").get<double>()+1.e-5)
-                    warnings.push_back("视图 "+std::to_string(n)+" 留出点 "+name+" 的误差增大，请核对读数精度");
+                    warnings.push_back("View "+std::to_string(n)+" holdout error increased for "+name+". Check measurement precision");
             }
         }
         report["active_points"]=before.active=active;

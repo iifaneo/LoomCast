@@ -3,28 +3,28 @@ from .validation import keys, number
 from .models import DIGITS, SIDES
 from .space import add, mix, rotate
 
-GROUPS = ("眼睑", "口唇", "鼻耳", "发量", "指甲", "指垫", "趾群", "衣口")
+GROUPS = ("Eyelids", "Lips", "NoseAndEar", "HairVolume", "Nails", "FingerPad", "Toes", "GarmentEdges")
 
 
 def available(model):
     result = []
-    if model != "手部":
-        result.extend(("眼睑", "口唇", "鼻耳", "发量"))
-    if model != "头像":
-        result.extend(("指甲", "指垫"))
-    if model == "全身":
-        result.append("趾群")
-    if model in ("半身", "全身"):
-        result.append("衣口")
+    if model != "hand":
+        result.extend(("Eyelids", "Lips", "NoseAndEar", "HairVolume"))
+    if model != "portrait":
+        result.extend(("Nails", "FingerPad"))
+    if model == "full_body":
+        result.append("Toes")
+    if model in ("half_body", "full_body"):
+        result.append("GarmentEdges")
     return result
 
 
 def validate_details(model, selected, expression):
     if not isinstance(selected, list) or any(g not in available(model) for g in selected):
-        raise ValueError(f"{model} 的 detail_marks 可选 {available(model)}")
+        raise ValueError(f"Available detail_marks for {model} include {available(model)}")
     if len(selected) != len(set(selected)):
-        raise ValueError("detail_marks 不要重复选择同一个部位")
-    keys(expression, {"左眼开度", "右眼开度"} if model != "手部" else set())
+        raise ValueError("Select each detail group only once")
+    keys(expression, {"LeftEyeOpenness", "RightEyeOpenness"} if model != "hand" else set())
     for key, value in expression.items():
         number(value, 0, 1, key)
 
@@ -44,7 +44,7 @@ class DetailPoints:
 
     def put(self, group, form, name, key, point, lower=False, surface=True):
         if name in self.anchors:
-            raise ValueError(f"细节锚点重名 {name}")
+            raise ValueError(f"Duplicate detail anchor {name}")
         if lower and self.jaw:
             point = self.jaw.move(point)
         self.anchors[name] = dict(form=form, world=point, surface=surface, detail=group, param=key)
@@ -65,71 +65,71 @@ class DetailPoints:
         # t runs along the landmark chord. The offsets use normalized head axes.
         t, dy, dz = self.nodes.point(key)
         number(t, 0, 1, key)
-        head = self.forms["头"]
+        head = self.forms["Head"]
         delta = rotate(head.frame.rows, head.local((0, dy, dz)))
-        self.put(group, "头", name, key, add(mix(self.at(a), self.at(b), t), delta), lower)
+        self.put(group, "Head", name, key, add(mix(self.at(a), self.at(b), t), delta), lower)
 
     def head(self):
         for side in SIDES:
-            left = side == "左"
+            left = side == "Left"
             opening = self.eyes.openings[side]
             for name, key in opening.keys.items():
-                self.put("眼睑", "头", side+name, key, opening.point(name))
-            for name in ("唇峰", "下唇侧"):
-                self.between("口唇", side+name, "唇."+name, "唇心", side+"嘴角", name == "下唇侧")
-            self.between("鼻耳", side+"鼻孔", "鼻.鼻孔", "鼻下点", side+"鼻翼")
-            for name in ("耳轮折", "耳甲", "对耳轮"):
-                self.surface("鼻耳", side+"耳", side+name, "耳."+name, left)
-            for name in ("鬓角", "侧量", "耳后"):
-                self.surface("发量", "头", side+name, "发."+name, left)
-        self.offset("口唇", "头", "唇珠", "唇.唇珠", "唇心")
-        self.offset("口唇", "头", "下唇前缘", "唇.下唇前缘", "唇心", lower=True)
-        self.offset("鼻耳", "头", "鼻小柱", "鼻.鼻小柱", "鼻下点")
-        self.offset("发量", "头", "发顶", "发.顶量", "颅顶")
-        for name in ("分缝", "发旋", "额前", "枕量"):
-            self.surface("发量", "头", name, "发."+name)
+                self.put("Eyelids", "Head", side+name, key, opening.point(name))
+            for name in ("CupidPeak", "LowerLipSide"):
+                self.between("Lips", side+name, "Lip."+name, "LipCenter", side+"MouthCorner", name == "LowerLipSide")
+            self.between("NoseAndEar", side+"Nostril", "Nose.Nostril", "Subnasale", side+"NoseWing")
+            for name in ("HelixFold", "Concha", "Antihelix"):
+                self.surface("NoseAndEar", side+"Ear", side+name, "Ear."+name, left)
+            for name in ("Sideburn", "SideVolume", "BehindEar"):
+                self.surface("HairVolume", "Head", side+name, "Hair."+name, left)
+        self.offset("Lips", "Head", "LipTubercle", "Lip.LipTubercle", "LipCenter")
+        self.offset("Lips", "Head", "LowerLipEdge", "Lip.LowerLipEdge", "LipCenter", lower=True)
+        self.offset("NoseAndEar", "Head", "Columella", "Nose.Columella", "Subnasale")
+        self.offset("HairVolume", "Head", "HairTop", "Hair.CrownVolume", "Crown")
+        for name in ("Parting", "HairWhorl", "Fringe", "BackVolume"):
+            self.surface("HairVolume", "Head", name, "Hair."+name)
 
     def hand(self, side):
-        flip = side == "右"
-        self.surface("指垫", side+"掌", side+"掌背峰", "掌.掌背峰", flip)
+        flip = side == "Right"
+        self.surface("FingerPad", side+"Palm", side+"HandBackPeak", "Palm.HandBackPeak", flip)
         for digit in DIGITS:
             root = side+digit
-            for part, name in (("近节", "掌指垫"), ("中节", "中节垫"), ("末节", "指垫")):
+            for part, name in (("Proximal", "KnucklePad"), ("Middle", "MiddlePad"), ("Distal", "FingerPad")):
                 form = root+part
                 if form not in self.forms:
                     continue
-                self.surface("指垫", form, root+name, "指."+name, flip)
-                self.surface("指垫", form, form+"背节", "指.背节", flip)
-            for name in ("甲根", "甲尖"):
-                self.surface("指甲", root+"末节", root+name, "指."+name, flip)
+                self.surface("FingerPad", form, root+name, "Finger."+name, flip)
+                self.surface("FingerPad", form, form+"DorsalKnuckle", "Finger.DorsalKnuckle", flip)
+            for name in ("NailRoot", "NailTip"):
+                self.surface("Nails", root+"Distal", root+name, "Finger."+name, flip)
 
     def foot(self, side):
-        for name in ("拇趾端", "二趾端", "中趾端", "四趾端", "小趾端", "拇趾根", "小趾根"):
-            base = {"拇趾根": "内跖", "小趾根": "外跖"}.get(name, "足尖")
+        for name in ("BigToeTip", "SecondToeTip", "MiddleToeTip", "FourthToeTip", "LittleToeTip", "BigToeRoot", "LittleToeRoot"):
+            base = {"BigToeRoot": "InnerMetatarsal", "LittleToeRoot": "OuterMetatarsal"}.get(name, "FootTip")
             # These are internal toe axes inside the coarse shoe/foot wedge.
-            self.offset("趾群", side+"足", side+name, "足."+name, side+base,
-                        flip=side == "右", surface=False)
+            self.offset("Toes", side+"Foot", side+name, "Foot."+name, side+base,
+                        flip=side == "Right", surface=False)
 
     def clothing(self):
-        for form, names in (("颈", ("领前", "领后")), ("骨盆", ("腰前",))):
+        for form, names in (("Neck", ("CollarFront", "CollarBack")), ("Pelvis", ("WaistFront",))):
             for name in names:
-                self.surface("衣口", form, name, "衣."+name)
+                self.surface("GarmentEdges", form, name, "Clothing."+name)
         for side in SIDES:
-            for form, names in (("颈", ("领侧",)), ("骨盆", ("腰侧", "下摆")),
-                                (side+"上臂", ("肩缝",)), (side+"前臂", ("袖内", "袖外")),
-                                (side+"小腿", ("裤脚内", "裤脚外"))):
+            for form, names in (("Neck", ("CollarSide",)), ("Pelvis", ("WaistSide", "Hem")),
+                                (side+"UpperArm", ("ShoulderSeam",)), (side+"Forearm", ("InnerSleeve", "OuterSleeve")),
+                                (side+"Calf", ("InnerCuff", "OuterCuff"))):
                 if form in self.forms:
                     for name in names:
-                        self.surface("衣口", form, side+name, "衣."+name, side == "左")
+                        self.surface("GarmentEdges", form, side+name, "Clothing."+name, side == "Left")
 
     def build(self):
-        if "头" in self.forms:
+        if "Head" in self.forms:
             self.head()
         for side in ("", *SIDES):
-            if side+"掌" in self.forms:
+            if side+"Palm" in self.forms:
                 self.hand(side)
-            if side+"足" in self.forms:
+            if side+"Foot" in self.forms:
                 self.foot(side)
-        if "胸廓" in self.forms:
+        if "Ribcage" in self.forms:
             self.clothing()
         return self.groups

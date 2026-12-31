@@ -78,8 +78,8 @@ def generate(exe, folder):
         for name in ("transparent", "paper", "hidden", "empty"):
             formats = ["psd", "png", "svg_layered", "svg_split"] if name == "transparent" else ["psd", "png"]
             if name in ("hidden", "empty"):
-                hide = ["切面"] if name == "hidden" else ["透视", "结构", "切面", "定位"]
-                delta = {"hide_layers": hide, "layer_opacity": {"结构": .57}}
+                hide = ["Planes"] if name == "hidden" else ["Perspective", "Structure", "Planes"]
+                delta = {"hide_layers": hide, "layer_opacity": {"Structure": .57}}
                 mgr.adjust(old, delta)
                 api.stage_adjust(delta)
             options = dict(out_name=name, formats=formats, transparent=name != "paper")
@@ -100,7 +100,7 @@ def verify(report):
 
     old = files("baseline")
     new = files("current")
-    assert old.keys() == new.keys() and len(new) == 13, sorted(new)
+    assert old.keys() == new.keys() and len(new) == 12, sorted(new)
     for path, item in new.items():
         assert old[path] == item, (path, old[path], item)
         assert item["size"] == [960, 1200], item
@@ -108,9 +108,9 @@ def verify(report):
         if path.endswith(".svg"):
             assert all(layer["kind"] == "vectorlayer" and layer["shapes"] for layer in item["layers"]), item
         elif path.endswith(".psd"):
-            labels = ["透视", "结构", "切面", "定位"]
+            labels = ["Perspective", "Structure", "Planes"]
             if path.startswith("paper/"):
-                labels.insert(0, "纸底")
+                labels.insert(0, "Paper")
             assert [x["name"] for x in item["layers"]] == labels, item
         if path.startswith("paper/"):
             assert item["image"]["minimum"] == 255, item

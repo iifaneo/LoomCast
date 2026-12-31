@@ -53,8 +53,8 @@ class Workspace:
         except ValueError as exc:
             raise LoomCastError(
                 SANDBOX_VIOLATION,
-                f"路径越界或包含链接: {'/'.join(parts)}",
-                hint="请仅访问 --workspace 目录内的文件，避免 .. 穿越或符号链接。",
+                f"Path outside workspace or containing a link · {'/'.join(parts)}",
+                hint="Use files inside --workspace and avoid parent traversal and symbolic links.",
                 details={"parts": list(parts)},
             ) from exc
 
@@ -67,8 +67,8 @@ class Workspace:
         except ValueError as exc:
             raise LoomCastError(
                 SANDBOX_VIOLATION,
-                f"路径越界或包含链接: {'/'.join(parts)}",
-                hint="请仅访问 --workspace 目录内的文件。",
+                f"Path outside workspace or containing a link · {'/'.join(parts)}",
+                hint="Use files inside --workspace.",
                 details={"parts": list(parts)},
             ) from exc
 
@@ -79,15 +79,15 @@ class Workspace:
             raise LoomCastError(
                 VALIDATION_ERROR,
                 str(exc),
-                hint="目录名仅使用中英文、数字、空格、下划线或短横线，最长 60 字符。",
+                hint="Use up to 60 English letters, Chinese characters, digits, spaces, underscores or hyphens for directory names.",
                 details={"name": name},
             ) from exc
         target = self.safe_under(base_dir, safe_name)
         if target.exists():
             raise LoomCastError(
                 CONFLICT_OR_EXISTS,
-                f"目标目录已存在: {safe_name}",
-                hint="请换一个输出名称，避免覆盖历史投影快照。",
+                f"Output directory {safe_name} already exists",
+                hint="Choose another output name to keep the existing projection.",
                 details={"path": str(target)},
             )
         return target
@@ -111,7 +111,7 @@ class Workspace:
                 staged.rename(target)
             except OSError as exc:
                 if target.exists():
-                    raise LoomCastError(CONFLICT_OR_EXISTS, f"目标目录已存在: {name}") from exc
+                    raise LoomCastError(CONFLICT_OR_EXISTS, f"Output directory {name} already exists") from exc
                 raise
 
     def resolve_projection_dir(self, projection_dir: str) -> Path:
@@ -121,8 +121,8 @@ class Workspace:
             if not resolved.is_relative_to(self.root):
                 raise LoomCastError(
                     SANDBOX_VIOLATION,
-                    f"投影目录不在工作区内: {projection_dir}",
-                    hint="请传入工作区 projections/ 下的名称或工作区内的路径。",
+                    f"Projection directory is outside the workspace at {projection_dir}",
+                    hint="Supply a name under projections/ or a path within the workspace.",
                 )
             target = resolved
         else:
@@ -135,8 +135,8 @@ class Workspace:
         if not target.is_dir():
             raise LoomCastError(
                 VALIDATION_ERROR,
-                f"找不到投影目录: {projection_dir}",
-                hint="请先调用 project_guides 生成投影，或检查名称拼写。",
+                f"Projection directory {projection_dir} was not found",
+                hint="Call project_guides first or check the projection name.",
             )
         return target
 
@@ -147,7 +147,7 @@ class Workspace:
         try:
             resolved = raw.resolve(strict=False)
         except OSError as exc:
-            raise LoomCastError(SANDBOX_VIOLATION, f"无法解析路径: {path_str}") from exc
+            raise LoomCastError(SANDBOX_VIOLATION, f"Cannot resolve path {path_str}") from exc
         allowed_roots = (self.root, *self.allow_ref_dirs)
         for root in allowed_roots:
             if resolved.is_relative_to(root):
@@ -157,19 +157,19 @@ class Workspace:
                 except ValueError as exc:
                     raise LoomCastError(
                         SANDBOX_VIOLATION,
-                        f"参考路径包含符号链接或越界: {path_str}",
-                        hint="请将参考图直接放在 --workspace 或 --allow-ref-dir 内。",
+                        f"Reference path contains a link or leaves the allowed directory · {path_str}",
+                        hint="Place the reference directly under --workspace or --allow-ref-dir.",
                     ) from exc
                 if not checked.is_file():
                     raise LoomCastError(
                         VALIDATION_ERROR,
-                        f"参考文件不存在: {checked}",
-                        hint="请确认文件路径拼写正确。",
+                        f"Reference file {checked} was not found",
+                        hint="Check the file path.",
                     )
                 return checked
         raise LoomCastError(
             SANDBOX_VIOLATION,
-            f"无权访问工作区与参考白名单之外的文件: {path_str}",
-            hint="请将文件移入 --workspace，或通过 --allow-ref-dir 授权该目录。",
+            f"File outside workspace and allowed reference directories · {path_str}",
+            hint="Move the file into --workspace or allow its directory with --allow-ref-dir.",
             details={"path": path_str},
         )

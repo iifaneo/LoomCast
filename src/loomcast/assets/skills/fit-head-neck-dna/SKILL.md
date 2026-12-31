@@ -1,56 +1,61 @@
 ---
 name: fit-head-neck-dna
-description: 根据 LoomCast 新版 223+3 头颈 DNA 模板，从单张或多视图参考拟合或复核头颈节点、下颌角与眼部六项（内外眼角、眼球位置、眼球大小、视线方向、虹膜立体角、上下睑），解释节点、投影点与拟合报告。
+description: Fit or review LoomCast head and neck DNA from one or more reference views. Use for landmark identification, jaw angle, eye corners, eye position and size, gaze, iris solid angle, eyelids and interpretation of projection and fitting reports.
 ---
 
-# 头颈 DNA 拟合（LoomCast）
+# Fit head and neck DNA in LoomCast
 
-通过 LoomCast MCP Server、CLI（`loomcast-cli` / `loomcast`）或悬浮窗可视化校准面板（`Ctrl+Shift+C`）操作。**只用 DNA 时**，仅查节点、结构定义和本次投影，不得打开 `references` 列出的参考图、说明文档或旧稿。
+Use the LoomCast MCP server, the CLI (`loomcast-cli` or `loomcast`) or the stage calibration panel (`Ctrl+Shift+C`). For a **DNA-only review**, inspect nodes, structural definitions and the current projection only. Leave images, notes and old drawings listed in `references` unopened.
 
-- 新版基准模板（`基础女`、`基础男`）含 `nodes` **223 项必填 + 3 项可选 = 226 项**。带颈头像读取 **92 项必填 + 3 项可选 = 95 项**（含 5 项共享只读量）。
-- 已退役的 `头.颌角`、`头.颌底`、`眼.虹膜半径比`、`眼.瞳孔*` 不得写入新版档案。内置 `基础女`、`基础男` 永久只读（试图修改返回 `READONLY_BUILTIN`）。
-- 拟合报告默认按遮挡测量（`measure_visibility=True`）核对参考点；日常辅助线导出与悬浮窗默认按原笔色画实线（`full`），静止精算态可切换 `dim_occluded` / `visible_only`。
+The two built-in templates, `base_female` and `base_male`, contain **223 required and 3 optional nodes** each. A portrait with a neck reads **92 required and 3 optional fields**, including 5 shared read-only values. Keep the complete archive when fitting a subset.
 
-| 任务 | MCP / CLI / 文档入口 |
+- The built-ins are permanently read-only. Attempts to change them return `READONLY_BUILTIN`.
+- Keep retired fields `Head.JawCorner`, `Head.JawBase`, `Eye.IrisRadiusRatio` and `Eye.Pupil*` out of current archives.
+- Fitting measures visibility by default (`measure_visibility=True`). The stage and exports draw full lines in their original colors by default. Use `dim_occluded` or `visible_only` for an accurate still view.
+- Use English keys in saved data in either UI language. Left and right refer to the neutral front view on the page.
+
+| Task | Entry point |
 |---|---|
-| 查点、解释投影 | [逐点定位表](references/landmarks.md)（`loomcast://guides/head-neck-spec`） · `generate_atlas` / `loomcast atlas` |
-| 复核已有拟合 | [量取说明](references/measurements.md)（`loomcast://guides/measurements-and-reports`），调用 `fit_check` 或 `loomcast fit check`（忽略 `adjust` 与 `fit_gaze`），保留原档 |
-| 新建或修正人物 | 用 `dna_copy` / `loomcast dna copy` 从完整模板复制工作区副本（默认 `基础女`）；采用建议时仅用带 `expected_before` 乐观锁的 `dna_patch` |
-| 拟合方法与排错 | [拟合方法](references/fitting.md)（`loomcast://guides/fitting-methodology`） · [眼部参考](references/eyes.md)（`loomcast://guides/eye-fitting`） |
-| 可视化标点校准 | 悬浮窗 `Ctrl+Shift+C` 打开「参考图配准与校准」面板（含底图叠放、配准、标点、试算预览与写入新副本） |
+| Locate points and interpret projection | [Landmark reference](references/landmarks.md), `loomcast://guides/head-neck-spec`, `generate_atlas` or `loomcast atlas` |
+| Review an existing fit | [Measurements and reports](references/measurements.md), `loomcast://guides/measurements-and-reports`. Run `fit_check` or `loomcast fit check` to ignore `adjust` and `fit_gaze` and keep the original archive intact. |
+| Create or revise a character | Use `dna_copy` or `loomcast dna copy` to copy a full template (default `base_female`) into the workspace. Apply approved suggestions through `dna_patch` with `expected_before`. |
+| Plan or troubleshoot a fit | [Fitting procedure](references/fitting.md), `loomcast://guides/fitting-methodology`, [Eye fitting](references/eyes.md), `loomcast://guides/eye-fitting` |
+| Mark image points | Open **Calibrate** with `Ctrl+Shift+C`. Load and align references, mark points, preview a trial fit and save a new copy. |
 
-## 拟合顺序
+## Fitting sequence
 
-1. **选档与逐图配准**　按[配准规则](references/fitting.md#配准每张图)记录方向、镜像、裁切与等比缩放。每张图分别设定 `size`、`scene`（镜头、头颈姿势、开颌、眼睛开度与视线）；多视图共用一套中性 `nodes`。读取工作区外参考图时需显式加入 `--allow-ref-dir` 白名单（越界返回 `SANDBOX_VIOLATION`）。
-2. **去发厚与定裸头**　按[去发厚步骤](references/fitting.md#先定裸头再放回发量)分开记录发际、裸头顶截面、颅顶和主发团外顶，先定头部半轴、截面、后颅深度与面中线。
-3. **鼻唇颏、下颌角与耳颈**　按[下颌角与面部转折拟合](references/fitting.md#下颌角与面部转折拟合)独立校准 `头.下颌角`（耳下下颚线转向下巴处，随下颌转动）；`颊面分界落点` 由模板按 `cheek_split = 0.155` 自动推算，不可作为实测点写入拟合。核对耳根、耳块与颈截面，胸廓与共享中环只读。
-4. **眼部六项分步拟合**　按[眼部参考](references/eyes.md)依次分开校准，不混调耦合项（违者触发 `COUPLING_VIOLATION`）：
-   - **内外眼角**：`头.内眦`、`头.外眦` 与可选 `眼.外眦退深比`（绑定球面，复核三维眦距 `W`）。
-   - **眼球位置**：`头.眼窝`（用视线已知的正/斜视图 `虹膜心` 定位，禁止与球体或退深同轮求解，禁止只靠 `fit_gaze` 视图求解）。
-   - **眼球大小与前后位置**：`眼.球半径比`、`眼.球心后退比`（固定眼窝，至少两张视线已知的独立视图，排除 `fit_gaze` 视图）。
-   - **视线方向**：每图在量取 JSON 设 `fit_gaze` 或直接调用 `fit_gaze`（单眼固定距离解 2 自由度偏航/俯仰，双眼默认可联解 3 自由度汇聚），写回该图的 `scene.gaze.target`，不写入 DNA。
-   - **虹膜立体角**：`眼.虹膜立体角`（单位 sr，依赖正确视线法向；量同眼对端或单端加实测中心）。
-   - **上下睑与睑褶**：`眼.闭合切面角`（闭眼）→ `眼.上睑切面角`、`眼.下睑切面角`（正视全开优先）→ `眼.上睑随动比`、`眼.下睑随动比`（同眼同开度、不同视线俯仰）→ `眼.睑褶`（固定上睑后单独拟合）。
-5. **分组试算与放回发量**　用 `fit_solve` / `loomcast fit solve` 按组试算（`render_overlay=True` 输出 `view-*.png` 叠图），比较 `observed`、`used` 与留出 `check` 的像素偏差及遮挡。头形、眼窝、两眦或球体变动后复量 `W`。裸头与五官确认后，再单独校准 `发.*`。
-6. **保存和验收**　按[保存和验收](references/fitting.md#保存和验收)记录改值、依据、未校准项、`W`、各图视线与误差；用 `dna_patch`（`expected_before`）写入获准的工作区副本，重新跑 `fit_check` 复投，再完成 `dna_compare`、`dna_audit`（确认 `unverified` 为空）与可选 `generate_atlas`。
+1. **Choose the archive and [register each image](references/fitting.md#register-each-image).** Record orientation, mirroring, crop and uniform scale. Define `size` and `scene` for each view, including camera, head and neck pose, jaw rotation, eye openness and gaze. Share one neutral `nodes` object across views. For references outside the workspace, explicitly allow the directory with `--allow-ref-dir`.
+2. **[Fit the bare skull](references/fitting.md#fit-the-bare-skull-before-hair).** Distinguish hairline, top section, crown and outer hair surface. Set head semi-axes, sections, rear depth and facial midline first.
+3. **[Fit the jaw and facial planes](references/fitting.md#jaw-angle-and-facial-planes).** Check nose, lips and chin. Fit `Head.JawAngle` independently at the turn below the ear that moves with the jaw. The template derives `CheekSplit` at `cheek_split = 0.155`. Exclude it from measurements. Check the ear roots, ear blocks and neck sections. Keep the ribcage and shared middle ring fixed.
+4. **[Fit the eyes in separate passes](references/eyes.md).** Follow this order and apply the seven safeguards below.
+   - **Canthi.** Locate `Head.InnerCanthus` and `Head.OuterCanthus`, then the optional `Eye.OuterCanthusDepthRatio`. Recheck attached 3D canthus distance `W`.
+   - **Socket.** Use iris centers from frontal or oblique views with known gaze to place `Head.EyeSocket`.
+   - **Globe.** Hold the socket fixed. Fit `Eye.RadiusRatio` and `Eye.RecessionRatio` from at least two independent views with known gaze.
+   - **Gaze.** Specify `fit_gaze` for each measurement view or call the tool directly. With one eye and fixed distance, solve yaw and pitch. Two eyes can also solve convergence by default. Store `scene.gaze.target` for that view only.
+   - **Iris.** Set `Eye.IrisSolidAngle` in steradians using the gaze normal and two opposite edges of one iris or one edge plus a measured center.
+   - **Lids.** Fit `Eye.ClosedPlaneAngle` from closed eyes. Prefer fully open, forward-looking observations for `Eye.UpperLidPlaneAngle` and `Eye.LowerLidPlaneAngle`. Use the same eye and openness at different gaze pitches for `Eye.UpperLidFollowRatio` and `Eye.LowerLidFollowRatio`. Freeze the upper lid before fitting `Eye.LidCrease`.
+5. **Run grouped trials and restore hair volume.** Call `fit_solve` or `loomcast fit solve`. Use `render_overlay=True` for `view-*.png`. Compare `observed`, `used` and held-out `check` pixel errors and visibility. Remeasure `W` after changing the head, socket, canthi or globe. Fit `Hair.*` separately once the bare head and features are confirmed.
+6. **[Save and verify](references/fitting.md#save-and-verify).** Record values, evidence, unresolved items, `W`, per-view gaze and residuals. Apply approved changes only to the authorized workspace copy using `dna_patch` with `expected_before`. Reproject with `fit_check`, then run `dna_compare` and `dna_audit`. Confirm `unverified` is empty. Optionally generate an atlas.
 
-## 7 条防耦合硬红线（违者返回 `COUPLING_VIOLATION`）
+## Seven coupling safeguards
 
-1. 裸头字段与 `发.*` 不得同轮混调。
-2. 按 `crown` 区间试算 `头.半轴[1]` 时，不得同时调整 `头.颅顶`。
-3. `头.眼窝` 不得与 `眼.球半径比` / `眼.球心后退比` 同轮放开。
-4. `眼.外眦退深比` 不得与 `头.外眦`、`头.内眦`、`头.眼窝`、`眼.球半径比` 或 `眼.球心后退比` 同轮放开。
-5. `眼.上睑随动比` / `眼.下睑随动比` 不得与对应中性切面角同轮放开。
-6. `眼.睑褶` 不得与 `眼.上睑切面角` 或 `眼.上睑随动比` 同轮放开。
-7. 开启 `fit_gaze` 的视图绝不参与 `头.眼窝`、`眼.球半径比` 或 `眼.球心后退比` 的求解。
+Violations return `COUPLING_VIOLATION`.
 
-## 常见结构化错误码
+1. Separate bare-head fields and `Hair.*`.
+2. During a `crown` interval trial for `Head.SemiAxes[1]`, freeze `Head.Crown`.
+3. Fit `Head.EyeSocket` separately from `Eye.RadiusRatio` and `Eye.RecessionRatio`.
+4. Fit `Eye.OuterCanthusDepthRatio` separately from `Head.OuterCanthus`, `Head.InnerCanthus`, `Head.EyeSocket`, `Eye.RadiusRatio` and `Eye.RecessionRatio`.
+5. Separate each lid follow ratio from its corresponding neutral plane angle.
+6. Separate `Eye.LidCrease` from `Eye.UpperLidPlaneAngle` and `Eye.UpperLidFollowRatio`.
+7. Exclude views with `fit_gaze` enabled from socket, radius and recession solves.
 
-| 错误码 | 含义与处理 |
+## Structured errors
+
+| Code | Recovery |
 |---|---|
-| `COUPLING_VIOLATION` | 违反 7 条防耦合红线；拆分成多轮独立试算，或补充未开启 `fit_gaze` 的已知视线视图 |
-| `ILL_CONDITIONED_FIT` | SVD 奇异值过小或局部试探越界；补充独立视角、冻结弱项或缩小 `adjust` 幅度 |
-| `SANDBOX_VIOLATION` | 参考图/场景路径越出工作区或白名单；显式配置 `--allow-ref-dir` |
-| `CONFLICT_OR_EXISTS` | 报告/图谱输出目录已存在，或 `dna_patch` 的 `expected_before` 过期；换新 `out_name` 或先 `dna_get` 回读 |
-| `READONLY_BUILTIN` | 试图修改内置 `基础女` / `基础男`；先用 `dna_copy` 创建工作区副本 |
-| `VALIDATION_ERROR` | 字段缺失、类型/数值越界、图片尺寸与 `size` 不一致；按 `message` / `hint` / `details` 修正 |
+| `COUPLING_VIOLATION` | Split the trial into independent passes or add a known-gaze view with `fit_gaze` off. |
+| `ILL_CONDITIONED_FIT` | A singular value is too small or a probe left its valid range. Add an independent angle, freeze weak variables or reduce `adjust` bounds. |
+| `SANDBOX_VIOLATION` | Check scene and reference paths. Set `--allow-ref-dir` for an authorized external directory. |
+| `CONFLICT_OR_EXISTS` | Use a new `out_name` for reports or atlases. For an outdated `expected_before`, read current values with `dna_get`. |
+| `READONLY_BUILTIN` | Create a workspace copy with `dna_copy`. |
+| `VALIDATION_ERROR` | Use `message`, `hint` and `details` to correct missing fields, types, ranges or a mismatch between image dimensions and `size`. |

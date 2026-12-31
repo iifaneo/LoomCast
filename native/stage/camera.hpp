@@ -12,7 +12,7 @@ struct V {
     V cross(V b) const { return {y*b.z-z*b.y,z*b.x-x*b.z,x*b.y-y*b.x}; }
     V unit() const {
         const double n = std::sqrt(dot(*this));
-        require(n > eps && std::isfinite(n), "无效的相机方向");
+        require(n > eps && std::isfinite(n), "Invalid camera direction");
         return *this*(1./n);
     }
 };
@@ -26,13 +26,13 @@ struct Camera {
         const auto &lens = cam.at("lens");
         const auto &t = cam.at("target");
         target = {t.at(0),t.at(1),t.at(2)};
-        ortho = lens=="平行" || lens=="等距";
-        fisheye = lens=="鱼眼";
+        ortho = lens=="orthographic" || lens=="isometric";
+        fisheye = lens=="fisheye";
         const double a = cam.at("yaw").get<double>()*rad, b = cam.at("pitch").get<double>()*rad;
         const double roll = cam.at("roll").get<double>()*rad;
         const double fov = cam.value("fov",34.)*rad;
         extent = cam.at("extent");
-        require(extent > 0 && w > 0 && h > 0 && fov > 0 && fov <= pi, "无效的取景参数");
+        require(extent > 0 && w > 0 && h > 0 && fov > 0 && fov <= pi, "Invalid framing parameters");
         const double base = extent/(2*std::tan(fov*.5));
         distance = cam.value("distance", fisheye ? std::max(.64*extent,base) : base);
         nearZ = distance*.001;

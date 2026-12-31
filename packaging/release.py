@@ -145,21 +145,32 @@ components from Microsoft. Windows is a registered trademark of Microsoft.
     (folder / "THIRD-PARTY-NOTICES.txt").write_text(notes, encoding="utf-8")
 
 
+MANUALS = ("README.md", "README.en.md", "docs/DNA_LICENSE.md", "docs/PERFORMANCE.md",
+           "docs/PRD.md", "docs/DEVLOG.md", "docs/ROADMAP.md")
+ASSETS = "_internal/loomcast/assets"
+
+
 def copy_docs(folder):
-    """Ship the tutorial's linked calibration example, with no local test outputs."""
+    """Keep the introductory guides, fitting references and examples usable offline."""
     dest = folder / "docs"
     dest.mkdir(exist_ok=True)
-    for name in ("DNA_LICENSE.md", "PERFORMANCE.md"):
-        shutil.copyfile(ROOT / "docs" / name, dest / name)
+    for name in MANUALS:
+        text = (ROOT / name).read_text(encoding="utf-8")
+        text = (text.replace("packaging/USER_GUIDE.txt", "USER_GUIDE.txt")
+                .replace("](.agents/skills/", f"]({ASSETS}/skills/")
+                .replace("](../.github/workflows/",
+                         "](https://github.com/iifaneo/LoomCast/blob/main/.github/workflows/"))
+        (folder / name).write_text(text, encoding="utf-8", newline="\n")
     example = Path("examples/synthetic_character_calibration")
     (dest / example).mkdir(parents=True, exist_ok=True)
-    for name in ("README.md", "run_example.py", "step1_jaw_and_nose.json", "step2_eyes.json", "step3_gaze_iris.json"):
+    for name in ("README.md", "run_example.py", "step1_jaw_and_nose.json",
+                 "step1_yaw86.json", "step1_yaw86_register.json", "step2_eyes.json", "step3_gaze_iris.json"):
         shutil.copyfile(ROOT / "docs" / example / name, dest / example / name)
 
 
 def manifest(folder):
     shutil.copyfile(ROOT / "LICENSE", folder / "LICENSE")
-    shutil.copyfile(ROOT / "packaging" / "使用说明.txt", folder / "使用说明.txt")
+    shutil.copyfile(ROOT / "packaging" / "USER_GUIDE.txt", folder / "USER_GUIDE.txt")
     copy_docs(folder)
     notices(folder)
     write_manifest(folder)
@@ -167,10 +178,17 @@ def manifest(folder):
 
 SUMS = "SHA256SUMS.txt"
 REQUIRED = ("LoomCast.exe", "LoomCastEditor.exe", "loomcast-cli.exe",
-            "geometry/index.json", "geometry/controls.json",
+            "geometry/index.json", "geometry/controls.json", "geometry/language.json",
+            *(f"geometry/toolbar-{lang}-{dpi}.bin" for lang in ("en", "zh")
+              for dpi in (96, 120, 144, 168, 192, 240, 288)),
             "geometry/calibration.json", "geometry/check.json", "geometry/word.json",
-            "LICENSE", "THIRD-PARTY-NOTICES.txt", "使用说明.txt", "docs/DNA_LICENSE.md",
-            "docs/PERFORMANCE.md",
+            "LICENSE", "THIRD-PARTY-NOTICES.txt", "USER_GUIDE.txt", *MANUALS,
+            "docs/examples/synthetic_character_calibration/README.md",
+            *(f"{ASSETS}/dna/{name}.json" for name in ("base_female", "base_male")),
+            *(f"{ASSETS}/i18n/{name}.json" for name in ("en_names", "zh_names", "zh_native", "zh_ui", "zh_messages")),
+            f"{ASSETS}/guides/head_neck.json", f"{ASSETS}/skills/fit-head-neck-dna/SKILL.md",
+            *(f"{ASSETS}/skills/fit-head-neck-dna/references/{name}.md"
+              for name in ("eyes", "fitting", "landmarks", "measurements")),
             "licenses/libwebp-COPYING.txt", "licenses/libwebp-PATENTS.txt")
 FORBIDDEN = frozenset(("workspace", ".stage_ipc.json", ".ui_settings.json", ".env", ".git",
                        "__pycache__", ".drag_cache", ".locks", "canvas-error.json",

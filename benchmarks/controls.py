@@ -39,7 +39,7 @@ def equal(expected, actual, field=""):
 
 def fragmented_update(ws, client, expected):
     info = json.loads((ws.root / ".stage_ipc.json").read_bytes())
-    data = json.dumps({"delta": {"yaw": -7.5, "hide_layers": ["定位"]}},
+    data = json.dumps({"delta": {"yaw": -7.5, "hide_layers": ["Perspective"]}},
                       ensure_ascii=False).encode("utf-8")
     header = (
         "POST /stage/adjust HTTP/1.1\r\nHost: 127.0.0.1\r\n"
@@ -96,25 +96,26 @@ def drive(exe, ws, extra):
         step({"jaw_angle": 45, "right_eye_open": .3})
         step({"jaw_angle": -80, "left_eye_open": .7, "gaze_mode": "straight"})
         step({"head_rot": [5., 2., 1.], "neck_rot": [-2.75, .3, 4.2], "jaw_angle": 14.})
-        step({"detail_marks": ["口唇", "鼻耳", "眼睑", "发量", "指甲"]})
+        step({"detail_marks": ["Lips", "NoseAndEar", "Eyelids", "HairVolume", "Nails"]})
         step({"detail_marks": []})
-        step({"dna": "基础男"})
-        step({"model": "半身", "detail_marks": ["衣口", "手部"]})
-        step({"model": "全身", "jaw_angle": 14.5, "head_rot": [-8., 16., -9.]})
-        step({"model": "手部", "detail_marks": ["指甲", "指垫"]}, source="ui")
+        step({"dna": "base_male"})
+        step({"model": "half_body", "detail_marks": ["GarmentEdges", "hand"]})
+        step({"model": "full_body", "jaw_angle": 14.5, "head_rot": [-8., 16., -9.]})
+        step({"model": "hand", "detail_marks": ["Nails", "FingerPad"]}, source="ui")
         rev = expected.snapshot()["revision"]
         post(hwnd, 0x100, ord("R"))
         wait_for(lambda: client.stage_get()["revision"] == rev + 1)
         equal(expected.reset_to_anchor(ws), client.stage_get())
-        step({"model": "头像", "dna": "基础女", "left_eye_open": .5, "right_eye_open": .7})
-        step({"show_layers": ["结构", "切面"], "hide_layers": ["切面"], "layer_opacity": {"定位": .4}})
-        step({"stroke_scale": .5, "layer_visibility": {"定位": False}, "pen_visibility": {"辅助": False},
+        step({"model": "portrait", "dna": "base_female", "left_eye_open": .5, "right_eye_open": .7})
+        step({"show_layers": ["Structure", "Planes"], "hide_layers": ["Planes"], "layer_opacity": {"Perspective": .4}})
+        step({"stroke_scale": .5, "layer_visibility": {"Perspective": False}, "pen_visibility": {"Guides": False},
               "export_preset": "png", "background_mode": "transparent"}, adjust=False)
         for profile in VIEW_PROFILES:
             step({"view_profile": profile, "stroke_scale": 2.5, "background_mode": "gray"})
         for lens in ANGLES:
             step({"lens": lens, "lock_subject_size": False, "yaw": -212.375})
-            if lens not in ("平行", "等距"):
+            step({"lens": lens})  # Reselect after orbiting, including orthographic lenses.
+            if lens not in ("orthographic", "isometric"):
                 step({"distance": .012, "fov": .25})
             step({"lock_subject_size": True, "extent_scale": 1.05})
         step({"yaw": 3.25, "left_eye_open": 0., "jaw_angle": 17.5, "gaze_mode": "camera",

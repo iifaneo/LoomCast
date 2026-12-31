@@ -25,15 +25,15 @@ def test_autolaunch_uses_python_by_default_even_with_exe_in_workspace(tmp_path, 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows desktop path")
 def test_autolaunch_portable_only_by_explicit_absolute_path(tmp_path, monkeypatch):
-    exe = tmp_path / "画布 程序" / "LoomCast.exe"
+    exe = tmp_path / "Canvas program" / "LoomCast.exe"
     exe.parent.mkdir()
     exe.write_bytes(b"mock")
-    ws = Workspace(tmp_path / "草稿 有空格")
+    ws = Workspace(tmp_path / "Draft with spaces")
     client = StageIPCClient(ws)
     with patch.object(client, "is_alive", return_value=False), patch("subprocess.Popen") as launch:
         for bad in ("LoomCast.exe", str(exe.parent / "missing.exe"), str(exe) + ' --arg'):
             monkeypatch.setenv("LOOMCAST_DESKTOP_EXE", bad)
-            with pytest.raises(LoomCastError, match="绝对路径"):
+            with pytest.raises(LoomCastError, match="absolute path"):
                 client.launch_ui()
         launch.assert_not_called()
     monkeypatch.setenv("LOOMCAST_DESKTOP_EXE", str(exe))
@@ -46,9 +46,9 @@ def test_autolaunch_portable_only_by_explicit_absolute_path(tmp_path, monkeypatc
 def test_ui_entry_preserves_options_and_smoke_result(tmp_path, monkeypatch, capsys):
     exe = tmp_path / "LoomCast.exe"
     exe.write_bytes(b"mock")
-    workspace = tmp_path / "中文 草稿"
-    options = ["--workspace", str(workspace), "--dna", "基础男", "--model", "半身",
-               "--lens", "三点", "--port", "5821", "--no-ipc"]
+    workspace = tmp_path / "Café draft"
+    options = ["--workspace", str(workspace), "--dna", "base_male", "--model", "half_body",
+               "--lens", "three_point", "--port", "5821", "--no-ipc"]
     monkeypatch.setenv("LOOMCAST_DESKTOP_EXE", str(exe))
     with patch("subprocess.Popen") as launch, patch("subprocess.run") as smoke:
         smoke.return_value.returncode = 6
@@ -131,10 +131,10 @@ def test_reuse_rechecks_discovery_and_retires_old_token(session_server):
     assert client.stage_adjust({"yaw": 3})["delta"]["yaw"] == 3
     assert calls[0][0] == calls[1][0]
     publish("second")
-    client.stage_adjust({"model": "头像"})
+    client.stage_adjust({"model": "portrait"})
     assert calls[2][0] != calls[1][0]
     assert calls[2][1] == "Bearer second"
-    assert calls[2][3]["delta"]["model"] == "头像"
+    assert calls[2][3]["delta"]["model"] == "portrait"
     client.close()
     assert client.is_alive()
     assert calls[3][0] != calls[2][0]
@@ -182,7 +182,7 @@ def test_frozen_sibling_desktop_autodetection(tmp_path, monkeypatch):
     assert desktop.configured_desktop() == override_exe
 
     monkeypatch.setenv("LOOMCAST_DESKTOP_EXE", "LoomCast.exe")
-    with pytest.raises(LoomCastError, match="绝对路径"):
+    with pytest.raises(LoomCastError, match="absolute path"):
         desktop.configured_desktop()
 
 
@@ -233,4 +233,4 @@ def test_cli_doctor_outputs_valid_json_without_importing_qt(tmp_path):
         encoding="utf-8",
         check=True,
     )
-    assert "DOCTOR_OK 0.4.3" in res.stdout
+    assert "DOCTOR_OK 0.4.4" in res.stdout

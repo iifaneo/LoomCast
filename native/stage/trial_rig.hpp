@@ -8,13 +8,13 @@ using Triple=BoundedFit::Step;
 // linear approximation of how a landmark might move in image coordinates.
 inline const Solid &cranium(const Visibility &sight) {
     for (auto &s:sight.bodies) if (s.head && !s.curves.empty()) return s;
-    throw std::runtime_error("缺少头部截面");
+    throw std::runtime_error("Missing head section");
 }
 struct Feature {
     bool jaw;
     V corner,tip,brow;
-    explicit Feature(const Json &nodes,bool hinge):jaw(hinge),corner(triple(nodes.at("头.下颌角"))),
-        tip(triple(nodes.at("头.鼻尖"))),brow(triple(nodes.at("头.眉心"))) {}
+    explicit Feature(const Json &nodes,bool hinge):jaw(hinge),corner(triple(nodes.at("Head.JawAngle"))),
+        tip(triple(nodes.at("Head.NoseTip"))),brow(triple(nodes.at("Head.Glabella"))) {}
     Feature changed(Triple step,Triple span) const {
         Feature result=*this;
         if (jaw) result.corner=corner+V{step[0]*span[0],step[1]*span[1],step[2]*span[2]};
@@ -46,8 +46,8 @@ struct Feature {
         return xyz+unit(unit(dx).cross(unit(dy)))*corner.z;
     }
     string name(int k) const {
-        if (jaw) return k?"右下颌角":"左下颌角";
-        return k?"眉心":"鼻尖";
+        if (jaw) return k?"RightJawAngle":"LeftJawAngle";
+        return k?"Glabella":"NoseTip";
     }
     Ordered changes(const Json &nodes,const Ordered &adjust) const {
         Ordered records=Ordered::object();
@@ -56,10 +56,10 @@ struct Feature {
             auto fresh=output::xyz(value);
             if (old!=fresh) records[key]={{"before",old},{"after",fresh}};
         };
-        if (jaw) set("头.下颌角",corner);
+        if (jaw) set("Head.JawAngle",corner);
         else for (auto &[component,value]:adjust.items()) {
-            if (component=="头.鼻尖[2]") set("头.鼻尖",tip);
-            else set("头.眉心",brow);
+            if (component=="Head.NoseTip[2]") set("Head.NoseTip",tip);
+            else set("Head.Glabella",brow);
         }
         return records;
     }
@@ -82,8 +82,8 @@ struct SampleView {
     vector<Pin> pins;
     SampleView(const output::Report &report,const output::Measurements &m):
         camera(report.cam),frame(report.frame),sight(m.sight),wedge(m.triangles),
-        radius(m.pins.at("鼻尖").at("unit")),hinge(triple(report.report.at("joints").at("下颌").at("pivot"))),
-        tip(m.point("鼻尖")),joint(output::exactProduct(frame.basis,Axes::rotation({report.angle,0.,0.}))) {}
+        radius(m.pins.at("NoseTip").at("unit")),hinge(triple(report.report.at("joints").at("Jaw").at("pivot"))),
+        tip(m.point("NoseTip")),joint(output::exactProduct(frame.basis,Axes::rotation({report.angle,0.,0.}))) {}
     V placed(const Feature &f,int k) const {
         auto &head=cranium(sight);
         V p=frame.world(f.local(head,k,radius));
@@ -133,7 +133,7 @@ struct Capture final:Inspection {
         auto &sample=samples.emplace_back(source,m);
         Feature f(dna.at("nodes"),jaw);
         for (int k=0;k<2;++k)
-            require(nearPoint(sample.placed(f,k),m.point(f.name(k))),"头部参数与当前姿态不符");
+            require(nearPoint(sample.placed(f,k),m.point(f.name(k))),"Head parameters do not match the pose");
         for (auto &[name,entry]:points.items()) {
             if (entry.at("group")!="observed" || !entry.at("excluded_before").is_null()) continue;
             if (source.report.at("cranium").at("hair").contains(name)) {
@@ -144,9 +144,9 @@ struct Capture final:Inspection {
             if (a.contains("eye")) continue;
             int i=name==f.name(0)?0:name==f.name(1)?1:-1;
             double sigma=entry.at("sigma");
-            require(sigma>0.,"实测误差须为正值");
+            require(sigma>0.,"Measurement uncertainty must be positive");
             sample.pins.push_back({i,output::pair(entry.at("target")),sigma,m.point(name),
-                                   a.at("surface")==true && a.at("form")=="头"});
+                                   a.at("surface")==true && a.at("form")=="Head"});
             used.push_back(name);
         }
     }
@@ -164,8 +164,8 @@ struct Deform final:Inspection {
         moves.clear();
         // Print records and guide control points live in the neutral head
         // frame. Let the normal hinge, pose and camera logic act afterwards.
-        V brow=point("眉心");
-        const double radius=pins.at("鼻尖").at("unit");
+        V brow=point("Glabella");
+        const double radius=pins.at("NoseTip").at("unit");
         for (int k=0;k<2;++k) {
             string name=feature.name(k);
             V a=point(name);
@@ -173,20 +173,20 @@ struct Deform final:Inspection {
             moves.push_back({a,b});
             pins.at(name).at("world")=output::xyz(b);
             if (feature.jaw) {
-                string side=k?"右":"左",chord=side+"颊面分界落点";
-                V mid=point(chord),c=point(side+"颏角"),d=c-a;
+                string side=k?"Right":"Left",chord=side+"CheekSplit";
+                V mid=point(chord),c=point(side+"ChinCorner"),d=c-a;
                 double ratio=(mid-a).dot(d)/d.dot(d);
-                require(ratio>0. && ratio<1. && nearPoint(lerp(a,c,ratio),mid),"颊面分界位置异常");
+                require(ratio>0. && ratio<1. && nearPoint(lerp(a,c,ratio),mid),"Invalid cheek boundary");
                 auto next=lerp(b,c,ratio);
                 moves.push_back({mid,next});
                 pins.at(chord).at("world")=output::xyz(next);
             }
         }
         if (!feature.jaw) {
-            double half=output::distance(point("左眉头")-point("右眉头"))*.5;
+            double half=output::distance(point("LeftBrowStart")-point("RightBrowStart"))*.5;
             auto axes=head.basis.transpose();
-            auto span=[&](V p){return std::min(half,std::abs(axes.apply(p-point("鼻根")).y));};
-            V now=point("眉心");
+            auto span=[&](V p){return std::min(half,std::abs(axes.apply(p-point("NoseRoot")).y));};
+            V now=point("Glabella");
             for (auto axis:{axes.x,axes.y}) for (double sign:{-1.,1.})
                 moves.push_back({brow+axis*(span(brow)*sign),now+axis*(span(now)*sign)});
         }
@@ -205,7 +205,7 @@ struct Deform final:Inspection {
     }
     std::unique_ptr<Calibration::TrialPreview> preview(const wstring &root,const Json &state) {
         Stage stage;
-        require(stage.catalogFor(root,state) && stage.model.bindSight(),"需要完整试算预览");
+        require(stage.catalogFor(root,state) && stage.model.bindSight(),"Full trial preview required");
         stage.state=state;
         {
             output::Report src(stage);

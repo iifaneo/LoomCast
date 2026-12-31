@@ -2,6 +2,7 @@
 import importlib.util
 import os
 from pathlib import Path
+import re
 from zipfile import ZipFile
 
 import pytest
@@ -29,9 +30,23 @@ def staged(tmp_path):
     return folder
 
 
+def test_portable_manuals_use_bundled_files(staged):
+    release.copy_docs(staged)
+    intro = (staged / "README.md").read_text(encoding="utf-8")
+    assert "## English" in intro and "## " + "\u7b80\u4f53\u4e2d\u6587" in intro
+    assert "base_male" in intro and "base_female" in intro
+    for name in release.MANUALS:
+        source = staged / name
+        for link in re.findall(r"\]\(([^)]+)\)", source.read_text(encoding="utf-8")):
+            dest = link.partition("#")[0]
+            if dest and not dest.startswith(("http:", "https:")):
+                target = (source.parent / dest).resolve()
+                assert target.is_relative_to(staged) and target.is_file(), (name, link)
+
+
 def test_release_round_trip_and_old_workspace_untouched(staged, tmp_path):
     out = tmp_path / "dist"
-    old = out / "LoomCast" / "workspace" / "dna" / "旧稿.json"
+    old = out / "LoomCast" / "workspace" / "dna" / "Old draft.json"
     old.parent.mkdir(parents=True)
     old.write_bytes(b"keep")
     expected = release.verify(staged)
@@ -98,7 +113,7 @@ def test_staging_failure_cleans_only_its_own_files(tmp_path):
 def test_published_files_can_inherit_destination_permissions(staged, tmp_path):
     import ctypes as ct
 
-    out = tmp_path / "发布 目录"
+    out = tmp_path / "Release folder"
     release.publish(staged, out)
     get_security = ct.WinDLL("advapi32", use_last_error=True).GetFileSecurityW
     control = ct.WinDLL("advapi32", use_last_error=True).GetSecurityDescriptorControl

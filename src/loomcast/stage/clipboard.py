@@ -48,4 +48,4 @@ def copy_png_bytes(png_bytes: bytes) -> dict:
         except Exception as exc:
             return {"copied": False, "backend": "win32", "error": str(exc)}
 
-    return {"copied": False, "backend": "none", "error": "当前平台无可用剪贴板后端"}
+    return {"copied": False, "backend": "none", "error": "No clipboard backend is available on this platform"}

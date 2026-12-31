@@ -48,7 +48,7 @@ struct Model {
     }
     vector<Eye> motion, tracking;
     vector<Pen> pens;
-    std::array<string,4> layers;
+    std::array<string,layerCount> layers;
     vector<Guide> guides;
     size_t pointCount = 0;
     int perspectivePen = -1;
@@ -56,44 +56,44 @@ struct Model {
     Json load(const Handle &file,bool allowPreview=false) {
         Packet header;
         file.read(&header, sizeof header);
-        require(!memcmp(header.magic,"LC04",4) && header.count && header.count<=16384, "不兼容的画布文件");
+        require(!memcmp(header.magic,"LC04",4) && header.count && header.count<=16384, "Incompatible canvas data");
         Json meta = file.json(header.length);
-        require(meta.at("layers").is_array() && meta.at("layers").size()==4, "无效的图层");
-        layers = meta.at("layers").get<std::array<string,4>>();
+        require(meta.at("layers").is_array() && meta.at("layers").size()==layerCount, "Invalid layer");
+        layers = meta.at("layers").get<std::array<string,layerCount>>();
         for (size_t i=0; i<layers.size(); ++i)
-            require(!layers[i].empty() && std::count(layers.begin(),layers.end(),layers[i])==1, "无效的图层");
+            require(layers[i]==layerNames[i], "Invalid layer");
         auto &spec = meta.at("pens");
-        require(spec.is_array() && spec.size() <= 256, "无效的线条样式");
+        require(spec.is_array() && spec.size() <= 256, "Invalid line style");
         perspectivePen = -1;
         pens.clear();
         for (auto &p : spec) {
             string color = p.at("color");
             double size = p.at("size"), alpha = p.at("opacity");
             require(color.size()==7 && color[0]=='#' && color.find_first_not_of("0123456789abcdefABCDEF",1)==string::npos
-                    && size>0 && size<=1000 && alpha>=0 && alpha<=1, "无效的画笔");
+                    && size>0 && size<=1000 && alpha>=0 && alpha<=1, "Invalid pen");
             require(p.at("name").is_string() && !p.at("name").get_ref<const string&>().empty() &&
-                    std::none_of(pens.begin(),pens.end(),[&](const Pen &pen){return pen.name==p.at("name");}), "重复的画笔");
-            if (p.at("name") == "透视") perspectivePen = int(pens.size());
+                    std::none_of(pens.begin(),pens.end(),[&](const Pen &pen){return pen.name==p.at("name");}), "Duplicate pen");
+            if (p.at("name") == "Perspective") perspectivePen = int(pens.size());
             pens.push_back({std::stoul(color.substr(1), nullptr, 16),size,alpha,p.at("name")});
         }
-        require(perspectivePen>=0, "缺少透视画笔");
+        require(perspectivePen>=0, "Missing perspective pen");
         guides.clear();
         guides.reserve(header.count);
         pointCount = 0;
         for (unsigned i=0; i<header.count; ++i) {
             Record r;
             file.read(&r,sizeof r);
-            require(!r.reserved && r.layer<4 && r.pen<pens.size() && r.kind<=4 && r.count<=1000000 &&
-                    (r.kind==0 ? r.count>=2 : r.kind==4 ? r.count==2 : r.count==1), "无效的辅助线");
+            require(!r.reserved && r.layer<layerCount && r.pen<pens.size() && r.count<=1000000 &&
+                    (r.kind==0 ? r.count>=2 : r.kind==4 && r.count==2), "Invalid guide");
             pointCount += r.kind==4 ? 65 : r.count;
-            require(pointCount<=1000000, "辅助线点数超出限制");
+            require(pointCount<=1000000, "Too many guide points");
             auto &g = guides.emplace_back();
             g.record = r;
             g.points.resize(r.count);
             file.read(g.points.data(), r.count*sizeof(V));
             for (V p:g.points)
-                require(std::abs(p.x)<1e15 && std::abs(p.y)<1e15 && std::abs(p.z)<1e15, "无效的辅助线坐标");
-            if (r.kind==4) require(g.points[1].x>0 && !g.points[1].y && !g.points[1].z, "无效的眼球半径");
+                require(std::abs(p.x)<1e15 && std::abs(p.y)<1e15 && std::abs(p.z)<1e15, "Invalid guide coordinates");
+            if (r.kind==4) require(g.points[1].x>0 && !g.points[1].y && !g.points[1].z, "Invalid eye radius");
         }
         rigPath.clear();
         stamp={};printTable.clear();sight=Visibility{};
@@ -105,35 +105,35 @@ struct Model {
         tracking.clear();
         if (meta.contains("motion")) {
             const auto &eyes=meta.at("motion");
-            require(eyes.is_array() && (eyes.empty() || eyes.size()==2),"无效的双眼参数");
+            require(eyes.is_array() && (eyes.empty() || eyes.size()==2),"Invalid eye parameters");
             for (auto &eye:eyes) {
                 motion.emplace_back(eye,guides);
                 tracking.emplace_back(eye.at("tracking"),guides);
                 auto &a=motion.back(), &b=tracking.back();
-                require(a.side==b.side && a.strokes==b.strokes && a.marks==b.marks &&
+                require(a.side==b.side && a.strokes==b.strokes &&
                         a.ring==b.ring && a.equator==b.equator && a.openness==b.openness,
-                        "眼球跟踪参数不一致");
+                        "Inconsistent eye tracking parameters");
             }
-            if (motion.size()==2) require(motion[0].side!=motion[1].side,"重复的眼睛方向");
+            if (motion.size()==2) require(motion[0].side!=motion[1].side,"Duplicate eye direction");
             meta.erase("motion");
         }
         if (allowPreview && meta.contains("stamp")) {
             stamp=meta.at("stamp").get<std::array<uint64_t,2>>();
-            require(workspaceDna(),"无法读取角色修改时间");
+            require(workspaceDna(),"Cannot read character timestamp");
             if (meta.contains("tables")) {
                 auto &tables=meta.at("tables");
-                require(tables.is_array() && tables.size()==(motion.empty()?3:4),"角色绑定数据无效");
+                require(tables.is_array() && tables.size()==(motion.empty()?3:4),"Invalid character rig");
                 auto size=[&](size_t i){return DWORD(asInt(tables.at(i),1,maxMetadata));};
-                details.decode(file.json(size(0)),guides,motion,pens);
+                details.decode(file.json(size(0)));
                 sight.decode(file.json(size(1)));
                 printTable.resize(size(2));
                 file.read(printTable.data(),DWORD(printTable.size()));
                 if (!motion.empty()) {
                     LARGE_INTEGER before{},after{};
-                    require(SetFilePointerEx(file.h,{},&before,FILE_CURRENT),"无法读取关节位置");
+                    require(SetFilePointerEx(file.h,{},&before,FILE_CURRENT),"Cannot read joint position");
                     jaw.decode(file,guides,pens.size());
                     require(SetFilePointerEx(file.h,{},&after,FILE_CURRENT) &&
-                            after.QuadPart-before.QuadPart==size(3),"关节绑定异常");
+                            after.QuadPart-before.QuadPart==size(3),"Invalid joint binding");
                 }
             }
         }
@@ -167,16 +167,6 @@ struct Drawing {
         lines.push_back({layer,pen,points.size(),2});
         points.push_back(a);
         points.push_back(b);
-    }
-    void mark(const Camera &cam, V point, int layer, int pen, int kind) {
-        V p=cam.local(point);
-        if (p.z<cam.nearZ || p.z>cam.farZ) return;
-        Point q=cam.screen(p);
-        if (!(q.x>=0 && q.x<w && q.y>=0 && q.y<h)) return;
-        double radius=std::max(2.,std::min(w,h)*.005);
-        double half=kind==3 ? .72 : kind==2 ? .56*radius : radius;
-        double l=std::max(0.,q.x-half),u=std::min(w-1.,q.x+half);
-        if (u>l) add(layer,pen,{l,q.y},{u,q.y});
     }
     void project(const Camera &cam, int layer, int pen, const V *path, int count,bool dim=false) {
         size_t first = points.size();
@@ -245,9 +235,9 @@ struct Drawing {
         lines.reserve(model.guides.size()+16);
         perspective(cam,model.perspectivePen);
         const auto &pose=scene.at("pose");
-        if (visibility) require(model.bindSight(),"缺少遮挡体块");
-        double open=pose.contains("下颌") && pose.at("下颌").contains("rotation") ?
-            pose.at("下颌").at("rotation").at(0).get<double>() : 0.;
+        if (visibility) require(model.bindSight(),"Missing occlusion solids");
+        double open=pose.contains("Jaw") && pose.at("Jaw").contains("rotation") ?
+            pose.at("Jaw").at("rotation").at(0).get<double>() : 0.;
         auto &jaw=model.jaw;
         bool bound=!jaw.blocks.empty(), move=open!=0. && bound;
         if (move) jaw.move(open);
@@ -290,16 +280,10 @@ struct Drawing {
                     path[k]=v[0]+(right*std::cos(angle)+up*std::sin(angle))*v[1].x;
                 }
                 line(path,65);
-            } else {
-                mark(viewCam,v[0],r.layer,r.pen,r.kind);
             }
         };
         size_t cursor=0;
-        for (size_t i=0;i<=model.guides.size();++i) {
-            if (!model.details.groups.empty() && i==model.details.before && scene.contains("detail_marks"))
-                model.details.draw(scene.at("detail_marks"),eyes,motion,jaw,open,
-                                   [&](V p,int pen) {mark(cam,p,3,pen,2);});
-            if (i==model.guides.size()) break;
+        for (size_t i=0;i<model.guides.size();++i) {
             auto &blocks=model.jaw.blocks;
             bool replace=move && cursor<blocks.size() && blocks[cursor].index==i;
             auto custom=bound?jaw.pose.custom(i):nullptr;

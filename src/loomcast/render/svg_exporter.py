@@ -1,4 +1,4 @@
-"""Single-file 4-layer named SVG and 4-file split SVG exporters."""
+"""Single-file 3-layer named SVG and 3-file split SVG exporters."""
 from pathlib import Path
 
 from .._backend import native
@@ -6,10 +6,9 @@ from ..core.guide_styles import DIM_OCCLUDED_FACTOR, GUIDE_LAYERS, resolve_displ
 from ..core.validation import write_text_atomic
 
 SPLIT_FILENAMES = {
-    "透视": "01-透视.svg",
-    "结构": "02-结构.svg",
-    "切面": "03-切面.svg",
-    "定位": "04-定位.svg",
+    "Perspective": "01-Perspective.svg",
+    "Structure": "02-Structure.svg",
+    "Planes": "03-Planes.svg",
 }
 
 
@@ -120,7 +119,7 @@ def build_layered_svg(
     include_hidden_layers: bool = False,
     transparent: bool = True,
 ) -> str:
-    """Build a single-file 4-layer Inkscape-named SVG from a LoomCast vector IR."""
+    """Build a single-file 3-layer Inkscape-named SVG from a LoomCast vector IR."""
     eff_occlusion = ir.get("occlusion_mode", "full") if occlusion_mode is None else occlusion_mode
     filters = resolve_display_filters(
         view_profile=view_profile,
@@ -165,7 +164,7 @@ def export_split_svgs(
     include_hidden_layers: bool = False,
     transparent: bool = True,
 ) -> list[Path]:
-    """Export 4 equal-size independent SVG files (01-透视.svg .. 04-定位.svg) for CSP multi-layer import."""
+    """Export 3 equal-size independent SVG files (01-Perspective.svg .. 03-Planes.svg) for CSP multi-layer import."""
     eff_occlusion = ir.get("occlusion_mode", "full") if occlusion_mode is None else occlusion_mode
     filters = resolve_display_filters(
         view_profile=view_profile,

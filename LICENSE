@@ -23,7 +23,7 @@ SOFTWARE.
 ---
 
 Third-Party Notices:
-- Optional desktop UI builds (`loomcast[ui]`) dynamically link `PySide6-Essentials`
+- Desktop UI builds dynamically link `PySide6-Essentials`
   (Qt for Python), distributed under the GNU Lesser General Public License v3 (LGPLv3).
-- Built-in Digital Node Archive (DNA) templates (`基础女.json`, `基础男.json`) and
+- Built-in Digital Node Archive (DNA) templates (`base_female.json`, `base_male.json`) and
   user-derived DNA files are additionally covered by `docs/DNA_LICENSE.md`.

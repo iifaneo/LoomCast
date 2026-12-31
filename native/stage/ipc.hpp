@@ -13,7 +13,7 @@ inline void closeSocket(SOCKET &s) {
 }
 inline void blocking(SOCKET s, bool block) {
     u_long mode=block?0:1;
-    require(ioctlsocket(s,FIONBIO,&mode)==0,"无法切换本机连接");
+    require(ioctlsocket(s,FIONBIO,&mode)==0,"Cannot switch the local connection");
 }
 inline bool respond(SOCKET client, int status, const Json &data,bool reuse=false) {
     const auto body=data.dump();
@@ -67,7 +67,7 @@ struct Ipc {
     void watch(bool enabled) {
         if (!active()) return;
         if (enabled) {
-            require(WSAAsyncSelect(listener,owner,acceptMessage,FD_ACCEPT)==0,"无法监听本机请求");
+            require(WSAAsyncSelect(listener,owner,acceptMessage,FD_ACCEPT)==0,"Cannot accept local requests");
         } else {
             WSAAsyncSelect(listener,owner,0,0);
             for (auto &peer:peers)
@@ -78,10 +78,10 @@ struct Ipc {
     }
     void start(HWND window, const wstring &workspace, int requested) {
         WSADATA wsa{};
-        require(WSAStartup(MAKEWORD(2,2),&wsa)==0,"无法启动本机联动");
+        require(WSAStartup(MAKEWORD(2,2),&wsa)==0,"Cannot start local IPC");
         initialized=true; owner=window;
         listener=socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
-        require(active() && requested>=0 && requested<=65535,"无效的监听端口");
+        require(active() && requested>=0 && requested<=65535,"Invalid listening port");
         BOOL exclusive=TRUE;
         setsockopt(listener,SOL_SOCKET,SO_EXCLUSIVEADDRUSE,reinterpret_cast<char*>(&exclusive),sizeof(exclusive));
         sockaddr_in address{};
@@ -91,7 +91,7 @@ struct Ipc {
         int len=sizeof address;
         require(bind(listener,reinterpret_cast<sockaddr*>(&address),len)==0 &&
                 listen(listener,16)==0 && getsockname(listener,reinterpret_cast<sockaddr*>(&address),&len)==0,
-                "无法监听 127.0.0.1，端口可能已被占用");
+                "Cannot listen on 127.0.0.1. The port may be busy");
         port=ntohs(address.sin_port);
         token=randomHex();
         watch(true);
@@ -226,7 +226,7 @@ struct Ipc {
                     try {
                         data=Json::parse(request.begin()+end+4,request.end(),
                             [](int depth,Json::parse_event_t,Json &) {
-                                require(depth<32,"请求嵌套过深");
+                                require(depth<32,"Nesting too deep in request");
                                 return true;
                             });
                     } catch (const std::exception &) { data=nullptr; }

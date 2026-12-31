@@ -20,9 +20,9 @@ from loomcast.render.svg_exporter import quoteattr as svg_attr
 @pytest.fixture(scope="module")
 def portrait():
     w, h = 481, 579
-    scene = make_scene("头像", "鱼眼", w, h)
-    scene.update(gaze={}, detail_marks=["眼睑", "口唇", "鼻耳"])
-    return compile_projection(w, h, scene, load_builtin_dna("基础女"), occlusion_mode="dim_occluded")
+    scene = make_scene("portrait", "fisheye", w, h)
+    scene.update(gaze={}, detail_marks=["Eyelids", "Lips", "NoseAndEar"])
+    return compile_projection(w, h, scene, load_builtin_dna("base_female"), occlusion_mode="dim_occluded")
 
 
 def assert_pixels(left, right):
@@ -33,9 +33,9 @@ def assert_pixels(left, right):
 @pytest.mark.parametrize("options", [
     {},
     {"scale": 2, "transparent": False, "stroke_scale": 1.7},
-    {"layer_visibility": {"透视": False}, "occlusion_mode": "visible_only"},
-    {"zoom": 3.5, "box": [114.8, 27.5, 187.1, 260.2], "layer_opacity": {"结构": .51}},
-    {"box": [-3.3, -15.7, 402.7, 514.4], "zoom": 2, "layers": ["定位", "切面"]},
+    {"layer_visibility": {"Perspective": False}, "occlusion_mode": "visible_only"},
+    {"zoom": 3.5, "box": [114.8, 27.5, 187.1, 260.2], "layer_opacity": {"Structure": .51}},
+    {"box": [-3.3, -15.7, 402.7, 514.4], "zoom": 2, "layers": ["Structure", "Planes"]},
     {"layers": []},
 ])
 def test_streamed_png_matches_reference(portrait, options):
@@ -51,7 +51,7 @@ def test_labels_legend_and_overlaps(portrait, monkeypatch):
     ir, snap = portrait
     anchors = dict(snap["projection"]["anchors"])
     for i, y in enumerate((0, .8, 3.2, 22, 49.2, 86.4, 89, 100, 177.3, 279.5, 578.1)):
-        anchors[f"标记{i}"] = dict(in_frame=True, screen=(183.5 if i % 2 else 412., y))
+        anchors[f"Mark{i}"] = dict(in_frame=True, screen=(183.5 if i % 2 else 412., y))
     kwargs = dict(anchors=anchors, show_labels=True, show_legend=True, transparent=False)
     original = png.native
     monkeypatch.setattr(png, "native", None)
@@ -79,9 +79,9 @@ def test_short_bands_wide_joins_and_clipped_endpoints(portrait, monkeypatch):
 
 
 @pytest.mark.parametrize("options", [
-    {"scale": 3, "layer_visibility": {"结构": False}, "layer_opacity": {"透视": .23}},
+    {"scale": 3, "layer_visibility": {"Structure": False}, "layer_opacity": {"Perspective": .23}},
     {"include_paper_bg": True, "stroke_scale": 1.4},
-    {"pen_visibility": {"透视": False}, "occlusion_mode": "visible_only"},
+    {"pen_visibility": {"Perspective": False}, "occlusion_mode": "visible_only"},
 ])
 def test_decoded_psd_planes_and_composite(portrait, options):
     ir, _ = portrait
@@ -162,7 +162,7 @@ def test_no_partial_overlays_when_late_input_is_corrupt(tmp_path):
     assert not list(tmp_path.glob(".overlay-*"))
 
 
-@pytest.mark.parametrize("text", ["角度", "'<a&b>\t\n", '"', '单双引号"\'\r'])
+@pytest.mark.parametrize("text", ["Angle", "'<a&b>\t\n", '"', 'Quotes"\'\r'])
 def test_svg_attribute_escaping(text):
     assert quoteattr(text) == svg_attr(text)
 

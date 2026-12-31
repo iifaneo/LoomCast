@@ -97,7 +97,7 @@ def create_server(
 
     @mcp.tool(name="stage_get")
     def tool_stage_get(include_landmarks: bool = False) -> CallToolResult:
-        """读取当前 PureRef 悬浮窗（或无头会话）的精确镜头、姿态、图层与 revision 状态。"""
+        """Read the current camera, pose, layers and revision from the floating stage or headless session."""
         try:
             if _use_live_ipc():
                 res = ipc_client.stage_get(include_landmarks=include_landmarks)
@@ -124,7 +124,7 @@ def create_server(
         expected_revision: int | None = None,
         auto_launch: bool = False,
     ) -> CallToolResult:
-        """将精确场景、DNA 与显示设置实时推送到 PureRef 悬浮窗（支持 expected_revision 乐观锁）。"""
+        """Apply an exact scene, DNA archive and display settings to the live stage. Use expected_revision to detect concurrent changes."""
         try:
             kwargs = dict(
                 dna=dna,
@@ -155,7 +155,7 @@ def create_server(
         delta: dict[str, Any],
         expected_revision: int | None = None,
     ) -> CallToolResult:
-        """基于当前窗口状态叠加相对增量（角度/焦距/景别/表情/视线/图层/预设），适合连续微调对话。"""
+        """Adjust the current camera, framing, expression, gaze, layers or profile by relative increments."""
         try:
             if _use_live_ipc():
                 res = ipc_client.stage_adjust(delta, expected_revision=expected_revision, source="mcp")
@@ -175,7 +175,7 @@ def create_server(
         transparent: bool = True,
         copy_to_clipboard: bool = False,
     ) -> CallToolResult:
-        """按当前窗口精确状态（含图层显隐、12 笔开关、不透明度与遮挡模式）导出文件并可选写入剪贴板。"""
+        """Export the current stage with its layer visibility, nine pen switches, opacity and occlusion mode. Optionally copy to the clipboard."""
         try:
             if _use_live_ipc():
                 res = ipc_client.stage_export(
@@ -204,7 +204,7 @@ def create_server(
 
     @mcp.tool(name="dna_list")
     def tool_dna_list(source: str = "all") -> CallToolResult:
-        """列出内置只读基准与工作区中的人物 DNA 档案摘要。"""
+        """List built-in read-only templates and workspace DNA archives."""
         try:
             return _ok({"items": dna_list(workspace, source=source)})
         except Exception as exc:
@@ -216,7 +216,7 @@ def create_server(
         prefix: str | None = None,
         keys: list[str] | None = None,
     ) -> CallToolResult:
-        """读取指定人物 DNA 的元数据与按 prefix/keys 筛选后的节点子集。"""
+        """Read character metadata and filter DNA nodes by prefix or keys."""
         try:
             return _ok(dna_get(workspace, name, prefix=prefix, keys=keys))
         except Exception as exc:
@@ -227,7 +227,7 @@ def create_server(
         name: str | None = None,
         data: dict[str, Any] | None = None,
     ) -> CallToolResult:
-        """校验指定名称或内联 JSON 的 DNA 约束合法性及旧字段兼容迁移提醒。"""
+        """Validate a named or inline DNA archive and report any legacy conversions."""
         try:
             return _ok(dna_validate(workspace, name=name, data=data))
         except Exception as exc:
@@ -239,7 +239,7 @@ def create_server(
         dest: str,
         description: str | None = None,
     ) -> CallToolResult:
-        """从内置基准或工作区档案复制可写副本（calibration 重置为未校准）。"""
+        """Create a writable copy of a template or workspace archive with calibration reset to uncalibrated."""
         try:
             return _ok(dna_copy(workspace, source, dest, description=description))
         except Exception as exc:
@@ -253,7 +253,7 @@ def create_server(
         references: list[str] | None = None,
         description: str | None = None,
     ) -> CallToolResult:
-        """携带 expected_before 乐观锁并经全约束校验后，原子更新工作区 DNA 副本。"""
+        """Validate all constraints and atomically patch workspace DNA using expected_before for conflict detection."""
         try:
             res = dna_patch(
                 workspace,
@@ -283,7 +283,7 @@ def create_server(
         parts: list[str] | None = None,
         lens: str | None = None,
     ) -> CallToolResult:
-        """在完全一致的场景下对比两份 DNA 的节点差异与按 shift_px 排序的锚点偏移。"""
+        """Compare two archives in an identical scene. Return node differences and anchor shifts ordered by shift_px."""
         try:
             return _ok(
                 dna_compare(workspace, dna_a, dna_b, scene, size, parts=parts, lens=lens)
@@ -298,7 +298,7 @@ def create_server(
         models: list[str] | None = None,
         ctx: Context | None = None,
     ) -> CallToolResult:
-        """逐字段施加有效微扰，验证 DNA 无未响应或未读取字段。"""
+        """Perturb each DNA field within its valid range to find unread or unresponsive fields."""
         try:
             def _progress(done: int, total: int, key: str) -> None:
                 if ctx is not None and hasattr(ctx, "info") and done % 40 == 0:
@@ -330,7 +330,7 @@ def create_server(
         height: int = 1200,
         output_path: str | None = None,
     ) -> CallToolResult:
-        """生成指定模型与镜头预设的合法默认 scene.json。"""
+        """Create a valid default scene.json for a model and lens preset."""
         try:
             return _ok(
                 scene_init(
@@ -363,7 +363,7 @@ def create_server(
         scale: int = 1,
         transparent: bool = True,
     ) -> CallToolResult:
-        """无头编译三维辅助线并导出 IR / 分层 SVG / 拆分 SVG / 分层 RGBA PSD / 透明 PNG。"""
+        """Project 3D drawing guides without a UI. Export IR, layered or split SVG, layered RGBA PSD and transparent PNG."""
         try:
             return _ok(
                 project_guides(
@@ -396,7 +396,7 @@ def create_server(
         in_frame_only: bool = False,
         include_paths: bool = False,
     ) -> CallToolResult:
-        """从已生成投影目录按部件/分组/画框过滤锚点坐标、深度与遮挡状态。"""
+        """Read anchor coordinates, depth and occlusion from a projection. Filter by part, group or frame visibility."""
         try:
             return _ok(
                 query_landmarks(
@@ -425,7 +425,7 @@ def create_server(
         inline_image: bool = False,
         out_name: str | None = None,
     ) -> CallToolResult:
-        """渲染辅助线预览或局部矢量放大图，可选内联返回 PNG ImageContent。"""
+        """Render a preview or vector close-up and optionally return inline PNG ImageContent."""
         try:
             res = render_guide_preview(
                 workspace,
@@ -464,7 +464,7 @@ def create_server(
         scope: str = "all",
         pinned_only: bool = False,
     ) -> CallToolResult:
-        """列出工作区已保存的镜头/姿态/完整预设列表。"""
+        """List saved camera, pose and full presets in the workspace."""
         try:
             return _ok({"items": preset_list(workspace, scope=scope, pinned_only=pinned_only)})
         except Exception as exc:
@@ -480,11 +480,11 @@ def create_server(
         pinned: bool | None = None,
         source: str = "stage",
     ) -> CallToolResult:
-        """保存镜头/姿态/完整预设至工作区 presets/ 目录（data 省略时从当前窗口抽取并自动生成缩略图）。"""
+        """Save a camera, pose or full preset under presets/. Omit data to capture the stage and generate a thumbnail."""
         try:
             if data is not None or source == "scene":
                 if data is None:
-                    raise LoomCastError(VALIDATION_ERROR, "source='scene' 时须提供 data 参数")
+                    raise LoomCastError(VALIDATION_ERROR, "Supply data when source='scene'")
                 res = preset_save(
                     workspace,
                     name,
@@ -524,7 +524,7 @@ def create_server(
         name: str,
         expected_revision: int | None = None,
     ) -> CallToolResult:
-        """将工作区中指定预设应用到 PureRef 悬浮窗（或无头会话）并返回最新 revision。"""
+        """Apply a saved preset to the live stage or headless session and return the new revision."""
         try:
             if _use_live_ipc():
                 res = ipc_client.preset_apply(name, expected_revision=expected_revision)
@@ -539,7 +539,7 @@ def create_server(
 
     @mcp.tool(name="preset_delete")
     def tool_preset_delete(name: str) -> CallToolResult:
-        """删除工作区指定预设及其缩略图。"""
+        """Delete a workspace preset and its thumbnail."""
         try:
             return _ok(preset_delete(workspace, name))
         except Exception as exc:
@@ -554,7 +554,7 @@ def create_server(
         out_name: str,
         render_overlay: bool = False,
     ) -> CallToolResult:
-        """只读基准核查：忽略 adjust/fit_gaze，输出四组误差统计、遮挡排除与发厚检查。"""
+        """Check baseline alignment, four error groups, occlusions and hair thickness. Ignore adjust and fit_gaze."""
         try:
             return _ok(fit_check(workspace, dna, views, out_name, render_overlay=render_overlay))
         except Exception as exc:
@@ -568,7 +568,7 @@ def create_server(
         out_name: str,
         render_overlay: bool = False,
     ) -> CallToolResult:
-        """执行 6 阶段防耦合多视角 DNA 拟合求解并输出报告与叠图（绝不自动改写 DNA）。"""
+        """Fit multiple views in six stages with coupling safeguards. Return a report and overlays without modifying DNA."""
         try:
             return _ok(fit_solve(workspace, dna, views, adjust, out_name, render_overlay=render_overlay))
         except Exception as exc:
@@ -583,7 +583,7 @@ def create_server(
         vergence: bool | None = None,
         render_overlay: bool = False,
     ) -> CallToolResult:
-        """固定 DNA 眼球参数，逐图从实测虹膜心反解 scene.gaze.target 与虹膜法向。"""
+        """Hold eye geometry fixed and infer scene.gaze.target and iris normals from measured iris centers in each view."""
         try:
             return _ok(
                 fit_gaze(
@@ -605,7 +605,7 @@ def create_server(
         dna_compare: str | None = None,
         out_name: str = "head_neck_atlas",
     ) -> CallToolResult:
-        """生成离线单文件交互式 HTML 头颈定位图谱（默认对照基础女与基础男）。"""
+        """Generate a self-contained offline HTML atlas. The default comparison uses base_female and base_male."""
         try:
             return _ok(
                 generate_atlas(
@@ -647,8 +647,8 @@ def create_server(
     def res_lenses() -> str:
         lenses = {}
         for lens_name, (yaw, pitch) in ANGLES.items():
-            kind = "orthographic" if lens_name in ("平行", "等距") else "fisheye" if lens_name == "鱼眼" else "perspective"
-            default_fov = {"鱼眼": 118, "广角": 78, "长焦": 16}.get(lens_name, 34)
+            kind = "orthographic" if lens_name in ("orthographic", "isometric") else "fisheye" if lens_name == "fisheye" else "perspective"
+            default_fov = {"fisheye": 118, "wide": 78, "telephoto": 16}.get(lens_name, 34)
             lenses[lens_name] = {
                 "type": kind,
                 "yaw": yaw,
@@ -703,18 +703,18 @@ def create_server(
     @mcp.prompt(name="nl_to_camera_stage")
     def prompt_nl_to_camera_stage(
         description: str,
-        character: str = "基础女",
+        character: str = "base_female",
         preserve_current: bool = False,
     ) -> str:
         return (
-            "请先读取资源 `loomcast://presets/camera-vocabulary` 与 `loomcast://presets/lenses`，"
-            f"将以下口语化构图描述转换为精确镜头与姿态参数：\n\n「{description}」\n\n"
-            f"- 角色 DNA：{character}\n"
-            f"- 保留当前手动微调视角：{preserve_current}\n"
-            "- 如 `preserve_current=True`，先调用 `stage_get` 读取当前窗口状态与 `revision`，"
-            "再调用 `stage_adjust(delta=..., expected_revision=...)` 叠加相对增量。\n"
-            "- 如需直接设定完整构图或应用用户预设，可调用 `stage_set` 或 `preset_apply`；"
-            "无头批处理可改用 `scene_init` + `project_guides`。"
+            "Read `loomcast://presets/camera-vocabulary` and `loomcast://presets/lenses`. "
+            f"Translate this composition request into camera and pose parameters.\n\n“{description}”\n\n"
+            f"- Character DNA · {character}\n"
+            f"- Preserve manual camera adjustments · {preserve_current}\n"
+            "- If `preserve_current=True`, call `stage_get` for the current state and `revision`, "
+            "then apply relative changes with `stage_adjust(delta=..., expected_revision=...)`.\n"
+            "- Use `stage_set` for a complete composition or `preset_apply` for a saved preset. "
+            "Use `scene_init` and `project_guides` for headless batches."
         )
 
     @mcp.prompt(name="calibrate_head_neck_workflow")
@@ -724,64 +724,64 @@ def create_server(
         has_side_view: bool = True,
     ) -> str:
         side_note = (
-            "- 已具备侧视图：可结合正面与侧面分别约束宽度/高度与深度/经度（如 `头.下颌角[0/2]`、`头.鼻尖[2]`、`头.后颅深度比`、`眼.球心后退比`）。"
+            "- Use the front view for width and height and the profile for depth and longitude. Check `Head.JawAngle[0/2]`, `Head.NoseTip[2]`, `Head.RearDepthRatio` and `Eye.RecessionRatio`."
             if has_side_view
             else (
-                "- **缺少侧视图（`has_side_view=False`）**：必须冻结深度与经度分量（例如 `头.下颌角[0]`、`头.鼻尖[2]`、`头.后颅深度比`、`眼.球心后退比`、`眼.外眦退深比`），"
-                "保留模板原值并在结论中将未测方向明确标注为「推定 / 未观测」。"
+                "- **No profile (`has_side_view=False`)**. Freeze depth and longitude, including `Head.JawAngle[0]`, `Head.NoseTip[2]`, `Head.RearDepthRatio`, `Eye.RecessionRatio` and `Eye.OuterCanthusDepthRatio`. "
+                "Keep template values and mark unobserved directions as estimated or unobserved in the conclusions."
             )
         )
         return (
-            f"你正在为角色副本「{character}」执行多视角头颈 DNA 校准（{view_count} 个视图，"
-            f"含正侧视图：{has_side_view}）。\n\n"
-            "请先读取以下 5 份 LoomCast 方法论资源再开始量取与求解：\n"
-            "- `loomcast://guides/fitting-workflow`（总流程与 7 条防耦合硬红线）\n"
-            "- `loomcast://guides/head-neck-spec`（逐点定位表）\n"
-            "- `loomcast://guides/fitting-methodology`（配准、去发厚、下颌角与验收规范）\n"
-            "- `loomcast://guides/eye-fitting`（眼部六项分工、三维眦距 `W`、视线反解与睑部阶段）\n"
-            "- `loomcast://guides/measurements-and-reports`（截面取样、`crown` 发厚区间、`report.json` 与叠图判读）\n\n"
+            f"Calibrate head and neck DNA for the workspace copy “{character}” using {view_count} views. "
+            f"Profile available · {has_side_view}.\n\n"
+            "Read all five LoomCast resources before measuring or solving.\n"
+            "- `loomcast://guides/fitting-workflow` covers the workflow and seven coupling safeguards.\n"
+            "- `loomcast://guides/head-neck-spec` identifies each landmark.\n"
+            "- `loomcast://guides/fitting-methodology` covers registration, hair thickness, jaw angle and acceptance criteria.\n"
+            "- `loomcast://guides/eye-fitting` covers eye controls, 3D canthus distance `W`, gaze and eyelid passes.\n"
+            "- `loomcast://guides/measurements-and-reports` covers section samples, `crown` intervals, `report.json` and overlays.\n\n"
             f"{side_note}\n\n"
-            "执行顺序：\n"
-            "1. 先用 `dna_copy` 从 `基础女` 或 `基础男` 复制工作区副本（必要时 `dna_validate` 辨认旧档），绝不修改内置只读模板。\n"
-            "2. 首轮调用 `fit_check` 建立只读基准（提供参考图时设 `render_overlay=True` 并确认目录已授权），核对配准误差、遮挡排除与发厚检查。\n"
-            "3. 分轮次调用 `fit_solve` / `fit_gaze`，严格遵守顺序：\n"
-            "   - 裸头体块（有独立依据时配合 `crown` `basis` + `sigma_px` 软约束）→ 下颌角/鼻唇颏/耳颈（`头截面`/`颈截面` 须相对该体正交平视）\n"
-            "   - 眼部六项：`头.内眦`/`头.外眦` → `眼.外眦退深比` → `头.眼窝` → `眼.球半径比`/`眼.球心后退比` → 视图级 `fit_gaze`（2/3-DoF）→ `眼.虹膜立体角` → `眼.闭合切面角` → `眼.上睑切面角`/`眼.下睑切面角` → `眼.上睑随动比`/`眼.下睑随动比` → `眼.睑褶`\n"
-            "   - 裸头与五官确认后，再单独校准 `发.*`。\n"
-            "4. 严格遵守 7 条防耦合红线：禁止混调裸头与 `发.*`；禁止 `crown` 试算同时改 `头.颅顶`；禁止 `头.眼窝` 与球体同轮放开；"
-            "禁止 `眼.外眦退深比` 与两眦/眼窝/球体同轮放开；禁止随动比与对应中性睑角同轮放开；禁止 `眼.睑褶` 与上睑切面角/上睑随动比同轮放开；"
-            "禁止 `fit_gaze` 视图参与眼窝/眼球求解。\n"
-            "5. 写回前必须核查：`eye_calibration.width_changed`（`W` 变动）、`errors_px.check`（留出点误差）、`visibility_changed`、`limits_reached` 与 `view-*.png` 叠图。\n"
-            "6. 仅通过携带 `expected_before` 的 `dna_patch`（对应 `suggested_patches`）写入获准副本；"
-            "写回后换新 `out_name` 重跑 `fit_check` 复投，再完成 `dna_compare`、`dna_audit`（确认 `unverified` 为空）与可选 `generate_atlas`。"
+            "Follow this order.\n"
+            "1. Use `dna_copy` to copy `base_female` or `base_male` into the workspace. Use `dna_validate` to identify legacy archives. Keep built-in templates read-only.\n"
+            "2. Run `fit_check` for a read-only baseline. For reference images, allow the directory and set `render_overlay=True`. Check registration, occlusion exclusions and hair thickness.\n"
+            "3. Use separate `fit_solve` and `fit_gaze` passes in this order.\n"
+            "   - Fit the bare skull before jaw, nose, lips, chin, ears and neck. Use a soft `crown` constraint with `basis` and `sigma_px` only with independent evidence. Measure `HeadSection` and `NeckSection` in level orthographic views of the corresponding form.\n"
+            "   - Fit `Head.InnerCanthus`/`Head.OuterCanthus` → `Eye.OuterCanthusDepthRatio` → `Head.EyeSocket` → `Eye.RadiusRatio`/`Eye.RecessionRatio` → per-view `fit_gaze` (2 or 3 degrees of freedom) → `Eye.IrisSolidAngle` → `Eye.ClosedPlaneAngle` → `Eye.UpperLidPlaneAngle`/`Eye.LowerLidPlaneAngle` → `Eye.UpperLidFollowRatio`/`Eye.LowerLidFollowRatio` → `Eye.LidCrease`.\n"
+            "   - Fit `Hair.*` separately after confirming the bare skull and facial features.\n"
+            "4. Observe all seven safeguards. Separate bare head and `Hair.*`. Freeze `Head.Crown` during a `crown` height trial. Separate `Head.EyeSocket` and globe geometry. "
+            "Separate `Eye.OuterCanthusDepthRatio` from both canthi, socket and globe. Separate each follow ratio from its neutral lid angle. Separate `Eye.LidCrease` from the upper lid angle and follow ratio. "
+            "Exclude `fit_gaze` views from socket and globe fitting.\n"
+            "5. Review `eye_calibration.width_changed` (a change in `W`), `errors_px.check` (holdouts), `visibility_changed`, `limits_reached` and `view-*.png` overlays before writing.\n"
+            "6. Apply `suggested_patches` only to the approved copy via `dna_patch` with `expected_before`. "
+            "Repeat `fit_check` with a new `out_name`, then run `dna_compare` and `dna_audit`. Confirm `unverified` is empty. Optionally call `generate_atlas`."
         )
 
     @mcp.prompt(name="create_character_guides")
     def prompt_create_character_guides(
-        character: str = "基础女",
-        model: str = "头像",
-        lens: str = "两点",
-        purpose: str = "起稿参考",
+        character: str = "base_female",
+        model: str = "portrait",
+        lens: str = "two_point",
+        purpose: str = "Sketch reference",
     ) -> str:
         return (
-            f"请为角色「{character}」生成「{model}」模型的「{lens}」镜头辅助线（用途：{purpose}）：\n"
-            "1. 调用 `scene_init` 获取默认合法场景。\n"
-            "2. 调用 `project_guides`，同时输出 `ir`, `svg_layered`, `svg_split`, `psd`, `png`。\n"
-            "3. 使用 `render_guide_preview(inline_image=True, show_legend=True)` 复核构图与可读性。\n"
-            "4. 提示用户：CSP 推荐全选拖入 `layers/*.svg` 得 4 个独立矢量层；Photoshop/Procreate/Krita 需 4 个可开关图层推荐直接打开 `guides.psd`；Illustrator/Affinity/Inkscape/Figma 推荐打开 `guides.svg`（实测 Krita 5.3.4.1 直接打开 `guides.svg` 仅生成 1 个矢量层）。"
+            f"Create guides for {character} using the {model} model and {lens} lens for {purpose}.\n"
+            "1. Call `scene_init` for a valid default scene.\n"
+            "2. Call `project_guides` to export `ir`, `svg_layered`, `svg_split`, `psd` and `png` together.\n"
+            "3. Review framing and readability with `render_guide_preview(inline_image=True, show_legend=True)`.\n"
+            "4. For three vector layers in Clip Studio Paint, drag all `layers/*.svg` files together. Open `guides.psd` for three switchable layers in Photoshop, Procreate or Krita. Open `guides.svg` in Illustrator, Affinity, Inkscape or Figma. Krita 5.3.4.1 opens the combined SVG as one vector layer."
         )
 
     @mcp.prompt(name="audit_dna_change")
     def prompt_audit_dna_change(
         before_dna: str,
         after_dna: str,
-        focus_parts: str = "眼,鼻,颌",
+        focus_parts: str = "Eye,Nose,Jaw",
     ) -> str:
         return (
-            f"请对比角色 DNA 变更：`{before_dna}` → `{after_dna}`（重点部位：{focus_parts}）。\n"
-            "1. 调用 `scene_init` 创建相同基准场景。\n"
-            "2. 调用 `dna_compare` 输出差异节点与按 `shift_px` 排序的锚点位移。\n"
-            f"3. 调用 `dna_audit(name='{after_dna}')` 确认 `unverified` 为空。"
+            f"Compare `{before_dna}` with `{after_dna}`. Focus on {focus_parts}.\n"
+            "1. Call `scene_init` to establish an identical baseline scene.\n"
+            "2. Call `dna_compare` for changed nodes and anchor displacements ordered by `shift_px`.\n"
+            f"3. Call `dna_audit(name='{after_dna}')` and confirm that `unverified` is empty."
         )
 
     return mcp
@@ -822,7 +822,7 @@ class _BearerTokenASGIApp:
 def create_streamable_http_app(mcp: FastMCP, *, token: str):
     """Wrap FastMCP's Streamable HTTP ASGI app with constant-time Bearer token authentication."""
     if not token:
-        raise LoomCastError(VALIDATION_ERROR, "Streamable HTTP 服务需要非空 Bearer token")
+        raise LoomCastError(VALIDATION_ERROR, "Streamable HTTP requires a nonempty Bearer token")
     return _BearerTokenASGIApp(mcp.streamable_http_app(), token)
 
 
@@ -838,8 +838,8 @@ def run_streamable_http(
     if host not in LOOPBACK_HOSTS:
         raise LoomCastError(
             SANDBOX_VIOLATION,
-            f"Streamable HTTP 仅允许绑定本机回环地址，拒绝 {host!r}",
-            hint="请将 --host 设为 127.0.0.1、localhost 或 ::1。",
+            f"Streamable HTTP requires a loopback address. Rejected {host!r}",
+            hint="Use 127.0.0.1, localhost or ::1 for --host.",
         )
     import uvicorn
 
@@ -863,28 +863,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--workspace",
         default=default_workspace(),
-        help="可写工作区根目录（默认读取 LOOMCAST_WORKSPACE 或用户数据目录）",
+        help="Writable workspace root. Defaults to LOOMCAST_WORKSPACE or the user data directory",
     )
     parser.add_argument(
         "--allow-ref-dir",
         action="append",
         default=[],
-        help="只读参考图白名单目录（可重复指定）",
+        help="Read-only reference directory. Repeat for multiple directories",
     )
     parser.add_argument(
         "--stage-ipc",
         default=os.environ.get("LOOMCAST_STAGE_IPC"),
-        help="已启动 PureRef 悬浮窗的本地 IPC 地址/发现文件路径（默认自动读取工作区 .stage_ipc.json）",
+        help="Local IPC URL or discovery file for a running stage. Defaults to .stage_ipc.json in the workspace",
     )
     parser.add_argument(
         "--transport",
         choices=("stdio", "streamable-http"),
         default="stdio",
-        help="传输协议（默认 stdio）",
+        help="Transport protocol. Defaults to stdio",
     )
-    parser.add_argument("--host", default="127.0.0.1", help="Streamable HTTP 绑定地址（仅限回环）")
-    parser.add_argument("--port", type=int, default=8765, help="Streamable HTTP 监听端口")
-    parser.add_argument("--token", default=os.environ.get("LOOMCAST_MCP_TOKEN"), help="Streamable HTTP Bearer token（省略则随机生成）")
+    parser.add_argument("--host", default="127.0.0.1", help="Loopback address for Streamable HTTP")
+    parser.add_argument("--port", type=int, default=8765, help="Listening port for Streamable HTTP")
+    parser.add_argument("--token", default=os.environ.get("LOOMCAST_MCP_TOKEN"), help="Streamable HTTP Bearer token. A random token is generated if omitted")
     args = parser.parse_args(argv)
     ws = Workspace(args.workspace, allow_ref_dirs=args.allow_ref_dir)
     if args.transport == "streamable-http":

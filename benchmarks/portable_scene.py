@@ -47,12 +47,12 @@ def check(exe, tmp, dna_name, model, lens, index, mode):
         if mode == "pose" or visibility:
             delta["detail_marks"] = available(model)[::1 if index%2 else -1]
             delta["head_rot"] = [(index*13 % 57)-28.5, (index*7 % 61)-30.5, (index*11 % 39)-19]
-            if model == "头像":
+            if model == "portrait":
                 delta["neck_rot"] = [-19.5+index%40, 14.3, -12.5]
             if index % 5 == 0:
                 delta.pop("jaw_angle")
         if visibility:
-            if model == "手部":
+            if model == "hand":
                 updates = [{"yaw": -8.7, "roll": 8.75, "pitch": 5.25, "detail_marks": available(model)}]
             if mode == "visible_only" and index % 2 == 0:
                 updates = []
@@ -66,7 +66,7 @@ def check(exe, tmp, dna_name, model, lens, index, mode):
                    "gaze_mode": ("camera", "straight", "target")[index % 3],
                    "head_rot": [4., 10.3, -9.6], "jaw_angle": 13.75, "detail_marks": available(model),
                    "yaw": -8.7, "roll": 8.75, "pitch": 5.25}
-        if model == "头像":
+        if model == "portrait":
             updates["neck_rot"] = [-2., 3.5, 1.]
         mgr.adjust(ws, updates)
         (tmp / "test-scene.lcg").write_bytes(serialize(mgr, dna))
@@ -110,7 +110,7 @@ def invalid_packets():
     yield "excessive records", HEADER.pack(magic, size, 20000) + raw[HEADER.size:]
     yield "truncated", raw[:-1]
     yield "trailing", raw + b"x"
-    for field, update in [("layer", 255), ("pen", 255), ("kind", 6), ("reserved", 1)]:
+    for field, update in [("layer", 3), ("pen", 255), ("kind", 6), ("reserved", 1)]:
         loc = start+4+("layer", "pen", "kind", "reserved").index(field)
         yield field, raw[:loc]+bytes([update])+raw[loc+1:]
     yield "excessive vertices", raw[:start]+struct.pack("<I", 1_000_001)+raw[start+4:]
@@ -127,7 +127,7 @@ def invalid_packets():
         raise AssertionError("no eye contour to test")
     for label, key, value in (
         ("bad stroke", "strokes", [count]*9),
-        ("bad mark", "marks", [-2]*9),
+        ("bad stroke count", "strokes", [-1]*8),
         ("bad radius", "radius", 0.),
         ("duplicate side", "side", meta["motion"][1]["side"]),
         ("bad angle", "angles", [1., 0., .5, 2.]),
@@ -155,9 +155,9 @@ def main():
         args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
 
     for mode in modes if args.mode == "all" else modes[3:] if args.mode == "visibility" else [args.mode]:
-        models = ["头像", "半身", "全身"]
+        models = ["portrait", "half_body", "full_body"]
         if mode in modes[3:]:
-            models.append("手部")
+            models.append("hand")
         cases = [(d, m, lens) for d in builtin_catalog() for m in models for lens in ANGLES]
         for idx, case in enumerate(cases if args.all else cases[::9]):
             try:

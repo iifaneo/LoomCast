@@ -17,22 +17,22 @@ struct Controls {
         return value.at(0).get<int>()*value.at(1).get<int>()<=40000000;
     }
     static bool ortho(const Json &cam) {
-        return cam.at("lens")=="平行" || cam.at("lens")=="等距";
+        return cam.at("lens")=="orthographic" || cam.at("lens")=="isometric";
     }
     static double decimal(double value,int precision=4) {
         // Python rounds a binary double to the closest decimal, ties to even.
         char buf[64];
         auto result=std::to_chars(buf,buf+sizeof(buf),value,std::chars_format::fixed,precision);
-        require(result.ec==std::errc{}, "无效的相机参数");
+        require(result.ec==std::errc{}, "Invalid camera parameters");
         double n=0;
         auto parsed=std::from_chars(buf,result.ptr,n);
-        require(parsed.ec==std::errc{},"无效的相机参数");
+        require(parsed.ec==std::errc{},"Invalid camera parameters");
         return n;
     }
     static double distance(const Json &cam) {
         double extent=cam.at("extent"),fov=cam.at("fov");
         double base=extent/(2.*std::tan(fov*rad*.5));
-        return cam.at("lens")=="鱼眼"?std::max(.64*extent,base):base;
+        return cam.at("lens")=="fisheye"?std::max(.64*extent,base):base;
     }
     static bool provided(const Json &d,const char *k) {
         return d.contains(k) && !d.at(k).is_null();
@@ -85,7 +85,7 @@ struct Controls {
                 cam[key]=decimal(v==-180. && angle>0 ? 180. : v);
             }
         }
-        bool fish=cam.at("lens")=="鱼眼";
+        bool fish=cam.at("lens")=="fisheye";
         if (provided(d,"fov")) {
             if (ortho(cam)) return false;
             cam["fov"]=decimal(clamp(cam.at("fov").get<double>()+d.at("fov").get<double>(),
@@ -171,7 +171,7 @@ struct Controls {
         auto &scene=out.at("scene");
         if (provided(d,"detail_marks")) {
             auto &marks=d.at("detail_marks");
-            if (!marks.is_array() || !model.details.load(model.guides,model.motion,model.pens)) return false;
+            if (!marks.is_array() || !model.details.load()) return false;
             Json selected=Json::array();
             for (auto &v:marks) {
                 if (!v.is_string()) return false;
@@ -182,8 +182,8 @@ struct Controls {
             if (selected.empty()) scene.erase("detail_marks");
             else scene["detail_marks"]=std::move(selected);
         }
-        for (auto joint:{"头","颈"}) {
-            auto key=!strcmp(joint,"头")?"head_rot":"neck_rot";
+        for (auto joint:{"Head","Neck"}) {
+            auto key=!strcmp(joint,"Head")?"head_rot":"neck_rot";
             if (!provided(d,key)) continue;
             auto &values=d.at(key);
             if (!values.is_array() || values.size()!=3 || !scene.at("pose").contains(joint) ||
@@ -198,18 +198,18 @@ struct Controls {
         }
         if (provided(d,"jaw_angle")) {
             if (!numeric(d.at("jaw_angle")) || !model.bindJaw()) return false;
-            auto &hinge=scene.at("pose")["下颌"];
+            auto &hinge=scene.at("pose")["Jaw"];
             if (!hinge.contains("rotation")) hinge["rotation"]={0.,0.,0.};
             auto &angle=hinge.at("rotation").at(0);
             angle=decimal(clamp(angle.get<double>()+d.at("jaw_angle").get<double>(),0.,45.),3);
         }
         for (auto &eye:model.motion) {
-            const char *k=eye.side=="左"?"left_eye_open":"right_eye_open";
+            const char *k=eye.side=="Left"?"left_eye_open":"right_eye_open";
             if (!provided(d,k)) continue;
             if (!numeric(d.at(k))) return false;
             double v=decimal(clamp(d.at(k).get<double>(),0.,1.));
             if (!eye.supports(v)) return false;
-            scene["expression"][eye.side+"眼开度"]=v;
+            scene["expression"][eye.side+"EyeOpenness"]=v;
         }
         bool mode=provided(d,"gaze_mode"),offset=provided(d,"gaze_offset");
         if (model.motion.empty()) return !mode && !offset && !provided(d,"left_eye_open") && !provided(d,"right_eye_open");
@@ -262,9 +262,9 @@ struct Controls {
             if (!expected.is_number_integer() || !numeric(expected,-2147483648.,2147483647.)) return nullptr;
             if (expected!=actual) {
                 Json details={{"expected_revision",expected},{"current_revision",actual},{"current_state",stage.snapshot()}};
-                string msg="窗口状态版本冲突：期望 revision="+expected.dump()+"，当前为 "+actual.dump();
+                string msg="Stage revision conflict. Expected revision="+expected.dump()+", current revision="+actual.dump();
                 return {{"ok",false},{"error",{{"code","CONFLICT_OR_EXISTS"},{"message",msg},
-                    {"hint","画师可能刚在窗口中微调了镜头，请先调用 stage_get 读取最新状态后再更新。"},{"details",details}}}};
+                    {"hint","The artist may have adjusted the view. Call stage_get for the latest state before retrying."},{"details",details}}}};
             }
         }
         if (body.contains("source") && !body.at("source").is_string()) return nullptr;

@@ -35,6 +35,8 @@ using std::wstring;
 using std::vector;
 using std::clamp;
 using Json = nlohmann::json;
+inline constexpr const char *layerNames[]={"Perspective","Structure","Planes"};
+inline constexpr int layerCount=sizeof(layerNames)/sizeof(layerNames[0]);
 constexpr int maxMetadata = 4 * 1024 * 1024;
 constexpr wchar_t editorName[] = L"LoomCastEditor.exe";
 
@@ -44,7 +46,7 @@ inline void require(bool condition, const char *reason) {
 inline string utf8(const wstring &s) {
     if (s.empty()) return {};
     int n = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, s.data(), int(s.size()), nullptr, 0, nullptr, nullptr);
-    require(n > 0, "路径编码错误");
+    require(n > 0, "Path encoding error");
     string result(n, '\0');
     WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, s.data(), int(s.size()), result.data(), n, nullptr, nullptr);
     return result;
@@ -52,7 +54,7 @@ inline string utf8(const wstring &s) {
 inline wstring wide(const string &s) {
     if (s.empty()) return {};
     int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), int(s.size()), nullptr, 0);
-    require(n > 0, "无效的 UTF-8");
+    require(n > 0, "Invalid UTF-8");
     wstring result(n, L'\0');
     MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, s.data(), int(s.size()), result.data(), n);
     return result;
@@ -60,7 +62,7 @@ inline wstring wide(const string &s) {
 inline wstring appDirectory() {
     wstring buf(32768, L'\0');
     DWORD n = GetModuleFileNameW(nullptr, buf.data(), DWORD(buf.size()));
-    require(n && n < buf.size(), "无法读取程序目录");
+    require(n && n < buf.size(), "Cannot read program directory");
     buf.resize(n);
     return buf.substr(0, buf.find_last_of(L'\\') + 1);
 }
@@ -69,14 +71,14 @@ inline wstring environment(const wchar_t *key) {
     if (!n) return {};
     wstring buf(n, L'\0');
     DWORD actual = GetEnvironmentVariableW(key, buf.data(), n);
-    require(actual < n, "环境变量长度错误");
+    require(actual < n, "Invalid environment variable length");
     buf.resize(actual);
     return buf;
 }
 inline wstring absolutePath(wstring path) {
     wstring buf(32768, L'\0');
     DWORD n = GetFullPathNameW(path.c_str(), DWORD(buf.size()), buf.data(), nullptr);
-    require(n && n < buf.size(), "目录路径过长");
+    require(n && n < buf.size(), "Folder path is too long");
     buf.resize(n);
     while (buf.size() > 3 && buf.back() == L'\\') buf.pop_back();
     return buf;
@@ -84,13 +86,13 @@ inline wstring absolutePath(wstring path) {
 inline void ensureDirectory(const wstring &dir) {
     const auto attr = GetFileAttributesW(dir.c_str());
     if (attr != INVALID_FILE_ATTRIBUTES) {
-        require((attr & FILE_ATTRIBUTE_DIRECTORY) != 0, "指定的工作区不是文件夹");
+        require((attr & FILE_ATTRIBUTE_DIRECTORY) != 0, "Workspace must be a folder");
         return;
     }
     auto cut = dir.find_last_of(L'\\');
-    require(cut != wstring::npos && cut > 0 && dir.size() > 3, "无法创建工作区");
+    require(cut != wstring::npos && cut > 0 && dir.size() > 3, "Cannot create the workspace");
     if (cut > 2) ensureDirectory(dir.substr(0, cut));
-    require(CreateDirectoryW(dir.c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS, "无法创建工作区");
+    require(CreateDirectoryW(dir.c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS, "Cannot create the workspace");
 }
 inline string timestamp() {
     SYSTEMTIME t;
@@ -102,7 +104,7 @@ inline string timestamp() {
 inline string randomHex() {
     unsigned char bytes[32];
     require(BCryptGenRandom(nullptr, bytes, sizeof bytes, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0,
-            "无法生成会话令牌");
+            "Cannot create a session token");
     const char *digits = "0123456789abcdef";
     string out;
     for (auto c : bytes) {
@@ -130,31 +132,31 @@ struct Handle {
         BY_HANDLE_FILE_INFORMATION info{};
         require(valid() && GetFileInformationByHandle(h, &info) &&
                 !(info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)),
-                "无法读取文件或文件是链接");
+                "Unreadable file or link");
     }
     void read(void *p, DWORD count) const {
         DWORD done = 0;
-        require(ReadFile(h, p, count, &done, nullptr) && done == count, "画布数据不完整");
+        require(ReadFile(h, p, count, &done, nullptr) && done == count, "Incomplete canvas data");
     }
     void write(const void *p, DWORD count) const {
         DWORD done = 0;
-        require(WriteFile(h, p, count, &done, nullptr) && done == count, "无法写入文件");
+        require(WriteFile(h, p, count, &done, nullptr) && done == count, "Cannot write the file");
     }
     void rewind() const {
-        require(SetFilePointerEx(h, {}, nullptr, FILE_BEGIN) != FALSE, "无法读取窗口状态");
+        require(SetFilePointerEx(h, {}, nullptr, FILE_BEGIN) != FALSE, "Cannot read window state");
     }
     void expectEnd() const {
         LARGE_INTEGER size{}, pos{};
         require(GetFileSizeEx(h,&size) && SetFilePointerEx(h,{},&pos,FILE_CURRENT)
-                && size.QuadPart==pos.QuadPart, "画布数据尾部异常");
+                && size.QuadPart==pos.QuadPart, "Unexpected trailing canvas data");
     }
     Json json(DWORD length) const {
-        require(length > 0 && length <= maxMetadata, "JSON 文件过大");
+        require(length > 0 && length <= maxMetadata, "JSON file is too large");
         string data(length, '\0');
         read(data.data(), length);
         // Bound nesting for untrusted settings and workspace files.
         return Json::parse(data, [](int depth, Json::parse_event_t, Json &) {
-            require(depth < 64, "JSON 嵌套过深");
+            require(depth < 64, "Nesting too deep in JSON");
             return true;
         });
     }
@@ -163,18 +165,18 @@ inline Json readJson(const wstring &path) {
     Handle file;
     file.open(path);
     LARGE_INTEGER size;
-    require(GetFileSizeEx(file.h, &size) && size.QuadPart <= maxMetadata, "JSON 文件过大");
+    require(GetFileSizeEx(file.h, &size) && size.QuadPart <= maxMetadata, "JSON file is too large");
     return file.json(size.LowPart);
 }
 inline void writeJson(const wstring &path, const Json &value) {
     auto data = value.dump();
     auto tmp = path + L"." + std::to_wstring(GetCurrentProcessId()) + L".tmp";
     Handle file(CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr));
-    require(file.valid(), "无法创建工作区文件");
+    require(file.valid(), "Cannot create workspace file");
     try {
         file.write(data.data(), DWORD(data.size()));
         file.reset();
-        require(MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE, "无法保存工作区文件");
+        require(MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE, "Cannot save workspace file");
     } catch (...) {
         file.reset();
         DeleteFileW(tmp.c_str());
@@ -187,7 +189,7 @@ inline double wrapped(double angle) {
     return angle - 360. * std::floor((angle + 180.) / 360.);
 }
 inline int asInt(const Json &value, int low, int high) {
-    require(value.is_number(), "预期数值");
+    require(value.is_number(), "Expected a number");
     return integer(clamp(value.get<double>(), double(low), double(high)));
 }
 inline bool inRect(const RECT &r, int x, int y) {

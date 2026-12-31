@@ -1,0 +1,172 @@
+{
+  "views": [
+    {
+      "size": [
+        960,
+        1200
+      ],
+      "scene": {
+        "version": 1,
+        "model": "portrait",
+        "pose": {
+          "Head": {
+            "position": [
+              0,
+              0,
+              0
+            ]
+          },
+          "Neck": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "camera": {
+          "lens": "orthographic",
+          "yaw": 0,
+          "target": [
+            0,
+            -0.1,
+            0
+          ],
+          "extent": 1.5
+        },
+        "gaze": {}
+      },
+      "observed": {
+        "RightJawAngle": [
+          678.4233,
+          783.0103,
+          0.2
+        ]
+      }
+    },
+    {
+      "size": [
+        960,
+        1200
+      ],
+      "scene": {
+        "version": 1,
+        "model": "portrait",
+        "pose": {
+          "Head": {
+            "position": [
+              0,
+              0,
+              0
+            ]
+          },
+          "Neck": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "camera": {
+          "lens": "orthographic",
+          "yaw": 86,
+          "target": [
+            0,
+            -0.1,
+            0
+          ],
+          "extent": 1.5
+        },
+        "gaze": {}
+      },
+      "observed": {
+        "RightJawAngle": [
+          502.0999,
+          783.0103,
+          0.2
+        ],
+        "NoseTip": [
+          61.1301,
+          662.56,
+          0.2
+        ]
+      },
+      "register": {
+        "Glabella": [
+          135.3398,
+          491.092
+        ],
+        "NoseRoot": [
+          156.4121,
+          541.78
+        ],
+        "Chin": [
+          183.9984,
+          898.972
+        ],
+        "RightOuterCanthus": [
+          203.5691,
+          549.004
+        ],
+        "RightTragus": [
+          483.0576,
+          598.488
+        ]
+      }
+    },
+    {
+      "size": [
+        960,
+        1200
+      ],
+      "scene": {
+        "version": 1,
+        "model": "portrait",
+        "pose": {
+          "Head": {
+            "position": [
+              0,
+              0,
+              0
+            ]
+          },
+          "Neck": {
+            "rotation": [
+              0,
+              0,
+              0
+            ]
+          }
+        },
+        "camera": {
+          "lens": "orthographic",
+          "yaw": 40,
+          "target": [
+            0,
+            -0.1,
+            0
+          ],
+          "extent": 1.5
+        },
+        "gaze": {}
+      },
+      "check": {
+        "RightJawAngle": [
+          646.2066,
+          783.0103
+        ],
+        "NoseTip": [
+          210.7556,
+          662.56
+        ]
+      }
+    }
+  ],
+  "adjust": {
+    "Head.JawAngle[0]": 8.0,
+    "Head.JawAngle[1]": 0.04,
+    "Head.JawAngle[2]": 0.02,
+    "Head.NoseTip[2]": 0.06
+  }
+}

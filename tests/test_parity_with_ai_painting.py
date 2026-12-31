@@ -4,6 +4,8 @@ from pathlib import Path
 import sys
 import pytest
 
+from legacy_reference import canonical, legacy
+
 from loomcast.core import builtin_catalog, compile_projection, load_builtin_dna, make_scene
 from loomcast.core.details import available
 from loomcast.services import dna_audit
@@ -40,22 +42,23 @@ def _load_source_compiler():
     return LAYOUT, src_load_dna, src_compile_plan
 
 
-@pytest.mark.parametrize("character", ["基础女", "基础男"])
-@pytest.mark.parametrize("model", ["头像", "手部", "半身", "全身"])
-@pytest.mark.parametrize("lens", ["两点", "平行", "鱼眼", "仰视"])
+@pytest.mark.parametrize("character", ["base_female", "base_male"])
+@pytest.mark.parametrize("model", ["portrait", "hand", "half_body", "full_body"])
+@pytest.mark.parametrize("lens", ["two_point", "orthographic", "fisheye", "low_angle"])
 def test_projection_parity_with_ai_painting(character, model, lens):
     layout, src_load_dna, src_compile_plan = _load_source_compiler()
     width, height = 960, 1200
     scene = make_scene(model, lens, width, height)
     scene["detail_marks"] = available(model)
-    if model != "手部":
+    if model != "hand":
         scene["gaze"] = {}
-        scene["expression"] = {"左眼开度": 0.4, "右眼开度": 1.0}
-        scene["pose"]["下颌"] = {"rotation": [10, 0, 0]}
+        scene["expression"] = {"LeftEyeOpenness": 0.4, "RightEyeOpenness": 1.0}
+        scene["pose"]["Jaw"] = {"rotation": [10, 0, 0]}
 
     cfg = dict(version=1, width=width, height=height, dpi=144, review_every=4, layout=layout)
-    src_dna = src_load_dna(character)
-    src_plan, src_snap = src_compile_plan(cfg, scene, src_dna, measure_visibility=True)
+    src_dna = src_load_dna(legacy(character))
+    src_plan, src_snap = src_compile_plan(cfg, legacy(scene), src_dna, measure_visibility=True)
+    src_plan, src_snap = canonical(src_plan), canonical(src_snap)
 
     lc_dna = load_builtin_dna(character)
     lc_ir, lc_snap = compile_projection(width, height, scene, lc_dna, measure_visibility=True)
@@ -78,7 +81,7 @@ def test_projection_parity_with_ai_painting(character, model, lens):
     src_strokes = [
         (s["layer"], s["note"], [[p[0], p[1]] for p in s["points"]])
         for s in src_plan["steps"]
-        if s["op"] == "stroke"
+        if s["op"] == "stroke" and s["layer"] != "Markers"  # Retired in v0.4.4.
     ]
     lc_strokes = [(s["layer"], s["part"], s["points"]) for s in lc_ir["strokes"]]
     assert len(src_strokes) == len(lc_strokes)
@@ -89,7 +92,7 @@ def test_projection_parity_with_ai_painting(character, model, lens):
             assert dist(p0, p1) < 1e-4, f"stroke {idx} ({ss[1]}) point mismatch {p0} vs {p1}"
 
 
-@pytest.mark.parametrize("character", ["基础女", "基础男"])
+@pytest.mark.parametrize("character", ["base_female", "base_male"])
 def test_builtin_dna_audit_zero_unverified(tmp_path, character):
     assert character in builtin_catalog()
     ws = Workspace(tmp_path / "ws")

@@ -13,7 +13,7 @@ struct Jaw {
     vector<Block> blocks;
     double previous = -1;
     static int index(const Json &n, int lo, int hi) {
-        require(n.is_number_integer() && n>=lo && n<=hi, "下颌数据索引超出范围");
+        require(n.is_number_integer() && n>=lo && n<=hi, "Jaw index out of bounds");
         return n.get<int>();
     }
     void load(const wstring &path, const vector<Guide> &guides, size_t pens) {
@@ -26,33 +26,33 @@ struct Jaw {
         Packet head{};
         file.read(&head, sizeof head);
         size_t count=guides.size();
-        require(!memcmp(head.magic,"LCJ2",4) && head.count==count, "下颌记录不兼容");
+        require(!memcmp(head.magic,"LCJ2",4) && head.count==count, "Incompatible jaw record");
         auto meta=file.json(head.length);
         pose.init(meta.at("pose"),guides);
         axis=triple(meta.at("axis"));
-        require(std::abs(axis.dot(axis)-1.)<1e-10,"无效的下颌轴");
+        require(std::abs(axis.dot(axis)-1.)<1e-10,"Invalid jaw axis");
         auto &rows=meta.at("blocks");
-        require(rows.is_array() && !rows.empty() && rows.size()<=count,"下颌数据不完整");
+        require(rows.is_array() && !rows.empty() && rows.size()<=count,"Incomplete jaw data");
         int prev=-1, total=0;
         for (auto &row:rows) {
             auto &block=blocks.emplace_back();
             prev=index(row.at(0),prev+1,int(count)-1);
             block.index=prev;
             auto &items=row.at(1);
-            require(items.is_array() && !items.empty() && items.size()<=8,"下颌笔路数据不完整");
+            require(items.is_array() && !items.empty() && items.size()<=8,"Incomplete jaw stroke");
             for (auto &e:items) {
                 auto &curve=block.curves.emplace_back();
-                uint8_t layer=uint8_t(index(e.at(0),0,3)), pen=uint8_t(index(e.at(1),0,int(pens)-1));
-                uint8_t kind=uint8_t(index(e.at(2),0,3));
-                int n=index(e.at(3),kind?1:2,kind?1:8192);
+                uint8_t layer=uint8_t(index(e.at(0),0,layerCount-1)), pen=uint8_t(index(e.at(1),0,int(pens)-1));
+                uint8_t kind=uint8_t(index(e.at(2),0,0));
+                int n=index(e.at(3),2,8192);
                 total+=n;
-                require(total<=32768,"下颌笔路数据过长");
+                require(total<=32768,"Jaw stroke is too long");
                 curve.guide.record={uint32_t(n),layer,pen,kind,0};
                 curve.vertices.resize(n);
                 curve.guide.points.resize(n);
                 file.read(curve.vertices.data(),DWORD(n*sizeof(Vertex)));
                 for (auto &v:curve.vertices)
-                    require(v.center.dot(v.center)<1e20 && v.radius.dot(v.radius)<1e20,"下颌坐标无效");
+                    require(v.center.dot(v.center)<1e20 && v.radius.dot(v.radius)<1e20,"Invalid jaw coordinates");
             }
         }
     }

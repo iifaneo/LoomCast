@@ -35,7 +35,7 @@ def _png_orientation(image):
                     after_pixels = True
                 if after_pixels and tag in (b"eXIf", b"tEXt", b"zTXt", b"iTXt"):
                     if size > PngImagePlugin.MAX_TEXT_MEMORY:
-                        raise ValueError("参考图元数据过大")
+                        raise ValueError("Reference image metadata is too large")
                     if tag == b"eXIf" or fp.read(min(size, 32)).split(b"\0", 1)[0] in (
                         b"Raw profile type exif", b"XML:com.adobe.xmp", b"exif", b"xmp"
                     ):
@@ -50,7 +50,7 @@ def _png_orientation(image):
 
 def _check_size(width, height):
     if width * height > 40_000_000 or max(width, height) > 16384:
-        raise ValueError("参考图不能超过 4000 万像素，单边不能超过 16384 像素")
+        raise ValueError("Reference images must be at most 40 million pixels and 16,384 pixels per side")
 
 
 def _orientation(image):

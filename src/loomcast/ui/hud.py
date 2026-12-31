@@ -1,4 +1,4 @@
-"""Floating frosted-glass HUD (angles/focal Dolly Zoom, 4 layers + 12 pens, pose, presets, drag-out, export bar)."""
+"""Floating frosted-glass HUD (angles/focal Dolly Zoom, 3 layers + 9 pens, pose, presets, drag-out, export bar)."""
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core.details import available as available_details
 from ..core.guide_styles import GUIDE_LAYERS, VIEW_PROFILES, load_guide_styles
 from ..core.models import KINDS as MODEL_KINDS
 from ..core.projection import compile_projection
@@ -36,35 +35,36 @@ from ..render.svg_exporter import export_layered_svg, export_split_svgs
 from ..services.dna_service import dna_list, resolve_dna
 from ..stage.state import BACKGROUND_MODES, EXPORT_PRESETS, StageManager, normalize_orbit_camera
 from ..workspace import Workspace
+from .i18n import add_choices, caption, display, notice, refresh_choices, select, tooltip, tr
 from .presets_panel import PresetsPanel
 
 VIEW_PROFILE_LABELS = {
-    "minimal_sketch": "极简起稿",
-    "head_planes": "头部体块",
-    "eye_study": "眼部研究",
-    "landmarks_only": "五官定位",
-    "perspective_grid": "透视分析",
-    "full_structure": "完整结构",
+    "minimal_sketch": "Minimal sketch",
+    "head_planes": "Head planes",
+    "eye_study": "Eye study",
+    "landmarks_only": "Bony landmarks",
+    "perspective_grid": "Perspective grid",
+    "full_structure": "Full structure",
 }
 
 OCCLUSION_LABELS = {
-    "full": "完整透视",
-    "dim_occluded": "弱化遮挡",
-    "visible_only": "仅可见",
+    "full": "All lines",
+    "dim_occluded": "Dim hidden",
+    "visible_only": "Visible only",
 }
 
 BG_LABELS = {
-    "transparent": "透明",
-    "white": "白纸",
-    "gray": "灰底",
-    "checker": "棋盘",
+    "transparent": "Transparent",
+    "white": "White",
+    "gray": "Gray",
+    "checker": "Checker",
 }
 
 DRAG_FORMAT_LABELS = {
-    "svg_layered": "拖出 SVG",
-    "svg_split": "拖出 4-SVG",
-    "psd": "拖出 PSD",
-    "png": "拖出 PNG",
+    "svg_layered": "Drag SVG",
+    "svg_split": "Drag 3 SVGs",
+    "psd": "Drag PSD",
+    "png": "Drag PNG",
 }
 
 
@@ -146,8 +146,8 @@ class PrecisionSlider(QWidget):
 
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        self.label = _ResetLabel(label_text)
-        self.label.setToolTip("双击标题或右键滑杆复位 · Shift+拖动细调 (0.1×)")
+        self.label = caption(_ResetLabel(label_text))
+        tooltip(self.label, "Double-click the label or right-click the slider to reset. Shift-drag for fine control (0.1×)")
         self.label.doubleClicked.connect(self.reset_value)
 
         self.spin = QDoubleSpinBox()
@@ -156,7 +156,7 @@ class PrecisionSlider(QWidget):
         self.spin.setSingleStep(step)
         self.spin.setSuffix(suffix)
         self.spin.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
-        self.spin.setFixedWidth(64)
+        self.spin.setFixedWidth(86)
         self.spin.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.spin.valueChanged.connect(self._on_spin)
 
@@ -286,7 +286,7 @@ class DragOutHandle(QPushButton):
         self.setCursor(Qt.CursorShape.OpenHandCursor)
         self._drag_format = drag_format if drag_format in EXPORT_PRESETS else "svg_layered"
         self._press_pos = None
-        self.setToolTip("按住拖出导入 CSP / PS / Krita · 右键切换默认格式")
+        tooltip(self, "Drag into CSP, Photoshop or Krita. Right-click to choose a default format")
         self._update_label()
 
     @property
@@ -300,7 +300,7 @@ class DragOutHandle(QPushButton):
             self.formatChanged.emit(fmt)
 
     def _update_label(self) -> None:
-        self.setText("⤢ " + DRAG_FORMAT_LABELS[self._drag_format])
+        self.setText("⤢ " + tr(self, DRAG_FORMAT_LABELS[self._drag_format]))
 
     def prepare_drag_files(self) -> list[Path]:
         """Generate drag-out file(s) matching exact current window state and display filters."""
@@ -338,13 +338,13 @@ class DragOutHandle(QPushButton):
     def contextMenuEvent(self, event) -> None:
         menu = QMenu(self)
         labels = {
-            "svg_layered": "分层 SVG (guides.svg · AI/Affinity/Inkscape/Figma)",
-            "svg_split": "4 个拆分 SVG (layers/*.svg · CSP 推荐)",
-            "psd": "4 层 RGBA PSD (guides.psd · PS/Procreate/Krita)",
-            "png": "透明底 PNG (guides.png)",
+            "svg_layered": "Layered SVG (guides.svg · Illustrator, Affinity, Inkscape, Figma)",
+            "svg_split": "3 SVG files (layers/*.svg · Clip Studio Paint)",
+            "psd": "3-layer RGBA PSD (guides.psd · Photoshop, Procreate, Krita)",
+            "png": "Transparent PNG (guides.png)",
         }
         for fmt, text in labels.items():
-            act = QAction(text, menu)
+            act = QAction(tr(self, text), menu)
             act.setCheckable(True)
             act.setChecked(fmt == self._drag_format)
             act.triggered.connect(lambda _, f=fmt: self.set_drag_format(f))
@@ -371,23 +371,42 @@ class DragOutHandle(QPushButton):
         try:
             files = self.prepare_drag_files()
         except Exception as exc:
-            self.toastRequested.emit(f"拖出失败: {exc}")
+            self.toastRequested.emit(f"Drag failed. {exc}")
             return
         mime = QMimeData()
         mime.setUrls([QUrl.fromLocalFile(str(p)) for p in files])
         drag = QDrag(self)
         drag.setMimeData(mime)
-        self.toastRequested.emit(f"拖出 {len(files)} 个文件 ({self._drag_format})")
+        self.toastRequested.emit(f"Dragged {len(files)} files ({self._drag_format})")
         try:
             drag.exec(Qt.DropAction.CopyAction)
         finally:
             drag.deleteLater()
 
 
+def fitting_columns(items, preferred: int, width: int) -> int:
+    """Wrap when a font or translation is wider than the usual compact grid."""
+    for count in range(preferred, 1, -1):
+        widths = [max(min(w.maximumWidth(), w.sizeHint().width()) for w in items[i::count])
+                  for i in range(count)]
+        if sum(widths) + (count - 1) * 3 + 12 <= width:
+            return count
+    return 1
+
+
 class ExportBar(QFrame):
     """Compact Ctrl+E export bar synced to current window state."""
 
     toastRequested = Signal(str)
+    visibilityChanged = Signal()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.visibilityChanged.emit()
+
+    def hideEvent(self, event) -> None:
+        super().hideEvent(event)
+        self.visibilityChanged.emit()
 
     def __init__(self, workspace: Workspace, manager: StageManager, parent=None):
         super().__init__(parent)
@@ -401,10 +420,10 @@ class ExportBar(QFrame):
         self._compact: bool | None = None
 
         self.fmt_checks = {
-            "svg_layered": QCheckBox("分层SVG"),
-            "svg_split": QCheckBox("拆分SVG"),
-            "psd": QCheckBox("PSD"),
-            "png": QCheckBox("PNG"),
+            "svg_layered": caption(QCheckBox("Layered SVG")),
+            "svg_split": caption(QCheckBox("Split SVG")),
+            "psd": caption(QCheckBox("PSD")),
+            "png": caption(QCheckBox("PNG")),
         }
         for chk in self.fmt_checks.values():
             chk.setChecked(True)
@@ -413,13 +432,13 @@ class ExportBar(QFrame):
         self.scale_combo.addItem("1×", 1)
         self.scale_combo.addItem("2×", 2)
 
-        self.transparent_chk = QCheckBox("透明底")
+        self.transparent_chk = caption(QCheckBox("Transparent"))
         self.transparent_chk.setChecked(True)
 
-        self._copy_btn = QPushButton("复制")
+        self._copy_btn = caption(QPushButton("Copy"))
         self._copy_btn.clicked.connect(lambda: self._run_export(copy_only=True))
 
-        self._exp_btn = QPushButton("导出")
+        self._exp_btn = caption(QPushButton("Export"))
         self._exp_btn.setObjectName("PrimaryBtn")
         self._exp_btn.clicked.connect(lambda: self._run_export(copy_only=False))
 
@@ -439,18 +458,18 @@ class ExportBar(QFrame):
         self.hide()
 
     def set_compact(self, compact: bool) -> None:
-        compact = bool(compact)
-        if self._compact is compact:
+        columns = fitting_columns(self._items, 3, self.window().width() - 16) if compact else len(self._items)
+        if getattr(self, "_columns", 0) == columns:
             return
         self._compact = compact
+        self._columns = columns
         while self._grid.count():
             self._grid.takeAt(0)
         if compact:
-            # 3-row x 3-col layout fitting comfortably inside 300px minimum window width
             self._grid.setContentsMargins(5, 5, 5, 5)
             self._grid.setSpacing(3)
             for idx, w in enumerate(self._items):
-                self._grid.addWidget(w, idx // 3, idx % 3)
+                self._grid.addWidget(w, idx // columns, idx % columns)
         else:
             self._grid.setContentsMargins(8, 6, 8, 6)
             self._grid.setSpacing(4)
@@ -476,9 +495,9 @@ class ExportBar(QFrame):
             )
             if copy_only:
                 ok = res.get("clipboard", {}).get("copied", False)
-                self.toastRequested.emit("已复制到剪贴板" if ok else "导出成功（剪贴板不可用）")
+                self.toastRequested.emit("Copied to clipboard" if ok else "Exported. Clipboard unavailable")
             else:
-                self.toastRequested.emit(f"已导出到 projections/{res['name']}")
+                self.toastRequested.emit(f"Exported to projections/{res['name']}")
                 self.hide()
         except LoomCastError as exc:
             self.toastRequested.emit(exc.message)
@@ -507,11 +526,11 @@ class FloatingHUD(QFrame):
         outer.setSpacing(6)
 
         header = QHBoxLayout()
-        hdr_lbl = QLabel("LoomCast · 微调控制台")
+        hdr_lbl = caption(QLabel("LoomCast · Controls"))
         hdr_lbl.setStyleSheet("font-weight: 700; color: #FFFFFF;")
         self.rev_lbl = QLabel("r1")
         self.rev_lbl.setObjectName("MutedText")
-        hide_btn = QPushButton("收起")
+        hide_btn = caption(QPushButton("Close"))
         hide_btn.setFixedHeight(22)
         hide_btn.clicked.connect(self._on_close_clicked)
         header.addWidget(hdr_lbl)
@@ -523,15 +542,34 @@ class FloatingHUD(QFrame):
         self.tabs = QTabWidget()
         outer.addWidget(self.tabs, 1)
 
-        self.tabs.addTab(self._wrap_scroll(self._build_camera_tab()), "镜头")
-        self.tabs.addTab(self._wrap_scroll(self._build_layers_tab()), "图层")
-        self.tabs.addTab(self._wrap_scroll(self._build_pose_tab()), "姿态")
+        self.tabs.addTab(self._wrap_scroll(self._build_camera_tab()), "Camera")
+        self.tabs.addTab(self._wrap_scroll(self._build_layers_tab()), "Layers")
+        self.tabs.addTab(self._wrap_scroll(self._build_pose_tab()), "Pose")
         self.presets_panel = PresetsPanel(workspace, manager)
         self.presets_panel.toastRequested.connect(self.toastRequested.emit)
-        self.tabs.addTab(self.presets_panel, "预设")
+        self.tabs.addTab(self.presets_panel, "Presets")
 
         self.sync_from_state(manager.snapshot(workspace))
         self.hide()
+
+    def refresh_language(self) -> None:
+        for index, name in enumerate(("Camera", "Layers", "Pose", "Presets")):
+            self.tabs.setTabText(index, tr(self, name))
+        refresh_choices(self.model_combo, names=True)
+        refresh_choices(self.lens_combo, names=True)
+        for name in ("base_female", "base_male"):
+            index = self.dna_combo.findData(name)
+            if index >= 0:
+                self.dna_combo.setItemText(index, tr(self, name))
+        for i, (layer, button) in enumerate(self.layer_eye_btns.items(), 1):
+            title = tr(self, layer)
+            button.setText(f"{i} {title}")
+            button.setToolTip(notice(self, f"Click to toggle. Alt-click to isolate {title}"))
+        for name, button in self.pen_btns.items():
+            button.setText("● " + display(self, name))
+        caption = "▾ Hide 9 guide pens" if self.pen_toggle_btn.isChecked() else "▸ Show 9 guide pens"
+        self.pen_toggle_btn.setText(tr(self, caption))
+        self.presets_panel.refresh_language()
 
     def _wrap_scroll(self, widget: QWidget) -> QScrollArea:
         sc = QScrollArea()
@@ -553,37 +591,37 @@ class FloatingHUD(QFrame):
         g = QGridLayout(c1)
         g.setContentsMargins(8, 8, 8, 8)
         g.setSpacing(5)
-        g.addWidget(QLabel("角色"), 0, 0)
+        g.addWidget(caption(QLabel("Character")), 0, 0)
         self.dna_combo = QComboBox()
         self._refresh_dna_combo()
-        self.dna_combo.currentTextChanged.connect(self._on_dna_changed)
+        self.dna_combo.currentIndexChanged.connect(lambda _: self._on_dna_changed(self.dna_combo.currentData()))
         g.addWidget(self.dna_combo, 0, 1)
 
-        g.addWidget(QLabel("模型"), 1, 0)
+        g.addWidget(caption(QLabel("Model")), 1, 0)
         self.model_combo = QComboBox()
-        self.model_combo.addItems(list(MODEL_KINDS))
-        self.model_combo.currentTextChanged.connect(self._on_model_changed)
+        add_choices(self.model_combo, MODEL_KINDS)
+        self.model_combo.currentIndexChanged.connect(lambda _: self._on_model_changed(self.model_combo.currentData()))
         g.addWidget(self.model_combo, 1, 1)
 
-        g.addWidget(QLabel("镜头"), 2, 0)
+        g.addWidget(caption(QLabel("Camera")), 2, 0)
         self.lens_combo = QComboBox()
-        self.lens_combo.addItems(list(ANGLES.keys()))
-        self.lens_combo.textActivated.connect(self._on_lens_changed)
+        add_choices(self.lens_combo, ANGLES)
+        self.lens_combo.activated.connect(lambda _: self._on_lens_changed(self.lens_combo.currentData()))
         g.addWidget(self.lens_combo, 2, 1)
 
-        g.addWidget(QLabel("背景"), 3, 0)
-        bg_row = QHBoxLayout()
+        g.addWidget(caption(QLabel("Background")), 3, 0)
+        bg_row = QGridLayout()
         bg_row.setSpacing(3)
         self.bg_group = QButtonGroup(self)
         self.bg_btns: dict[str, QPushButton] = {}
-        for mode in BACKGROUND_MODES:
-            b = QPushButton(BG_LABELS[mode])
+        for index, mode in enumerate(BACKGROUND_MODES):
+            b = caption(QPushButton(BG_LABELS[mode]))
             b.setCheckable(True)
             b.setFixedHeight(22)
             b.clicked.connect(lambda _, m=mode: self._on_bg_changed(m))
             self.bg_group.addButton(b)
             self.bg_btns[mode] = b
-            bg_row.addWidget(b)
+            bg_row.addWidget(b, index // 2, index % 2)
         g.addLayout(bg_row, 3, 1)
         lay.addWidget(c1)
 
@@ -593,27 +631,27 @@ class FloatingHUD(QFrame):
         al = QVBoxLayout(c2)
         al.setContentsMargins(8, 8, 8, 8)
         al.setSpacing(6)
-        at = QLabel("角度与 35mm 焦距")
+        at = caption(QLabel("Camera angles and focal length"))
         at.setObjectName("SectionTitle")
         al.addWidget(at)
 
-        self.yaw_slider = PrecisionSlider("方位 Yaw", -180, 180, 32, step=0.5, decimals=1, suffix="°")
-        self.pitch_slider = PrecisionSlider("俯仰 Pitch", -90, 90, 0, step=0.5, decimals=1, suffix="°")
-        self.roll_slider = PrecisionSlider("滚转 Roll", -180, 180, 0, step=0.5, decimals=1, suffix="°")
+        self.yaw_slider = PrecisionSlider("Yaw", -180, 180, 32, step=0.5, decimals=1, suffix="°")
+        self.pitch_slider = PrecisionSlider("Pitch", -90, 90, 0, step=0.5, decimals=1, suffix="°")
+        self.roll_slider = PrecisionSlider("Roll", -180, 180, 0, step=0.5, decimals=1, suffix="°")
         self.yaw_slider.valueChanged.connect(lambda _: self._commit_camera_from_sliders("yaw"))
         self.pitch_slider.valueChanged.connect(lambda _: self._commit_camera_from_sliders("pitch"))
         self.roll_slider.valueChanged.connect(lambda _: self._commit_camera_from_sliders("roll"))
         for sl in (self.yaw_slider, self.pitch_slider, self.roll_slider):
             al.addWidget(sl)
 
-        self.lock_chk = QCheckBox("🔒 锁定主体大小（Dolly Zoom）")
+        self.lock_chk = caption(QCheckBox("Lock subject size (dolly zoom)"))
         self.lock_chk.setChecked(True)
         self.lock_chk.toggled.connect(self._on_lock_toggled)
         al.addWidget(self.lock_chk)
 
-        self.focal_slider = PrecisionSlider("等效焦距 (35mm)", 12, 200, 39, step=0.5, decimals=1, suffix="mm")
-        self.fov_slider = PrecisionSlider("垂直视角 FOV", 6, 178, 34, step=0.5, decimals=1, suffix="°")
-        self.extent_slider = PrecisionSlider("取景范围 Extent", 0.3, 16.0, 1.45, step=0.05, decimals=2)
+        self.focal_slider = PrecisionSlider("Focal length (35 mm)", 12, 200, 39, step=0.5, decimals=1, suffix="mm")
+        self.fov_slider = PrecisionSlider("Vertical FOV", 6, 178, 34, step=0.5, decimals=1, suffix="°")
+        self.extent_slider = PrecisionSlider("Extent", 0.3, 16.0, 1.45, step=0.05, decimals=2)
 
         self.focal_slider.valueChanged.connect(self._on_focal_changed)
         self.fov_slider.valueChanged.connect(self._on_fov_changed)
@@ -623,14 +661,14 @@ class FloatingHUD(QFrame):
         al.addWidget(self.fov_slider)
         al.addWidget(self.extent_slider)
 
-        self.focal_hint = QLabel("16mm 强烈透视 · 35mm 自然 · 85mm 肖像压缩")
+        self.focal_hint = caption(QLabel("16 mm dramatic · 35 mm natural · 85 mm portrait"))
         self.focal_hint.setObjectName("MutedText")
         al.addWidget(self.focal_hint)
         lay.addWidget(c2)
         lay.addStretch(1)
         return box
 
-    # ── Tab 2: 6 View Profiles, 4 Layers (Alt Solo), 12 Pens, Occlusion ───
+    # ── Tab 2: 6 View Profiles, 3 Layers (Alt Solo), 9 Pens, Occlusion ───
 
     def _build_layers_tab(self) -> QWidget:
         box = QWidget()
@@ -644,14 +682,14 @@ class FloatingHUD(QFrame):
         vpl = QVBoxLayout(vp_card)
         vpl.setContentsMargins(8, 8, 8, 8)
         vpl.setSpacing(5)
-        vt = QLabel("显示预设（6 套开箱即用）")
+        vt = caption(QLabel("View profiles"))
         vt.setObjectName("SectionTitle")
         vpl.addWidget(vt)
         grid = QGridLayout()
         grid.setSpacing(4)
         self.profile_btns: dict[str, QPushButton] = {}
         for idx, (pid, _) in enumerate(VIEW_PROFILES.items()):
-            btn = QPushButton(VIEW_PROFILE_LABELS.get(pid, pid))
+            btn = caption(QPushButton(VIEW_PROFILE_LABELS.get(pid, pid)))
             btn.setCheckable(True)
             btn.setFixedHeight(24)
             btn.clicked.connect(lambda _, p=pid: self._on_profile_clicked(p))
@@ -660,13 +698,13 @@ class FloatingHUD(QFrame):
         vpl.addLayout(grid)
         lay.addWidget(vp_card)
 
-        # 4 Layer visibility + Alt-Solo + Opacity
+        # 3 Layer visibility + Alt-Solo + Opacity
         l_card = QFrame()
         l_card.setObjectName("SectionCard")
         ll = QVBoxLayout(l_card)
         ll.setContentsMargins(8, 8, 8, 8)
         ll.setSpacing(5)
-        lt = QLabel("4 语义图层（Alt+点击独显）")
+        lt = caption(QLabel("3 layers · Alt-click to isolate"))
         lt.setObjectName("SectionTitle")
         ll.addWidget(lt)
         self.layer_eye_btns: dict[str, QPushButton] = {}
@@ -678,9 +716,9 @@ class FloatingHUD(QFrame):
             btn = QPushButton(f"{idx} {layer}")
             btn.setCheckable(True)
             btn.setChecked(True)
-            btn.setFixedWidth(74)
+            btn.setFixedWidth(97)
             btn.setFixedHeight(24)
-            btn.setToolTip(f"点击切换显示 · Alt+点击独显「{layer}」")
+            btn.setToolTip(f"Click to toggle. Alt-click to isolate {layer}")
             btn.clicked.connect(lambda checked, ly=layer: self._on_layer_btn_clicked(ly, checked))
             sl = QSlider(Qt.Orientation.Horizontal)
             sl.setRange(0, 100)
@@ -699,8 +737,8 @@ class FloatingHUD(QFrame):
             ll.addLayout(row)
         lay.addWidget(l_card)
 
-        # Collapsible 12 pens
-        self.pen_toggle_btn = QPushButton("▸ 展开 12 支辅助笔细控")
+        # Collapsible 9 pens
+        self.pen_toggle_btn = QPushButton("▸ Show 9 guide pens")
         self.pen_toggle_btn.setCheckable(True)
         self.pen_toggle_btn.toggled.connect(self._toggle_pens_drawer)
         lay.addWidget(self.pen_toggle_btn)
@@ -732,14 +770,14 @@ class FloatingHUD(QFrame):
         ol = QVBoxLayout(o_card)
         ol.setContentsMargins(8, 8, 8, 8)
         ol.setSpacing(6)
-        ot = QLabel("遮挡模式（静止精算态生效）")
+        ot = caption(QLabel("Occlusion · applied when still"))
         ot.setObjectName("SectionTitle")
         ol.addWidget(ot)
         orow = QHBoxLayout()
         orow.setSpacing(4)
         self.occ_btns: dict[str, QPushButton] = {}
         for mode, text in OCCLUSION_LABELS.items():
-            b = QPushButton(text)
+            b = caption(QPushButton(text))
             b.setCheckable(True)
             b.setFixedHeight(24)
             b.clicked.connect(lambda _, m=mode: self._on_occ_changed(m))
@@ -747,19 +785,19 @@ class FloatingHUD(QFrame):
             orow.addWidget(b)
         ol.addLayout(orow)
 
-        self.stroke_scale_slider = PrecisionSlider("描边粗细倍率", 0.5, 2.5, 1.0, step=0.05, decimals=2, suffix="×")
+        self.stroke_scale_slider = PrecisionSlider("Stroke width", 0.5, 2.5, 1.0, step=0.05, decimals=2, suffix="×")
         self.stroke_scale_slider.valueChanged.connect(self._on_stroke_scale_changed)
         ol.addWidget(self.stroke_scale_slider)
         lay.addWidget(o_card)
 
-        note = QLabel("提示：浮窗穿透叠图适合临时核形；正式起稿请拖出 4 层 SVG / PSD 导入绘画软件。")
+        note = caption(QLabel("Use click-through for a quick overlay. Drag out the three-layer SVG or PSD to draw in your art app."))
         note.setObjectName("MutedText")
         note.setWordWrap(True)
         lay.addWidget(note)
         lay.addStretch(1)
         return box
 
-    # ── Tab 3: Pose, Jaw, Eye Opening, Gaze Pad, Detail Marks ─────────────
+    # ── Tab 3: Pose, Jaw, Eye Opening, Gaze Pad ─────────────
 
     def _build_pose_tab(self) -> QWidget:
         box = QWidget()
@@ -773,21 +811,21 @@ class FloatingHUD(QFrame):
         hl = QVBoxLayout(h_card)
         hl.setContentsMargins(8, 8, 8, 8)
         hl.setSpacing(5)
-        ht = QLabel("头 / 颈 / 下颌")
+        ht = caption(QLabel("Head / Neck / Jaw"))
         ht.setObjectName("SectionTitle")
         hl.addWidget(ht)
 
         self.head_sliders = [
-            PrecisionSlider("头 X 俯仰", -45, 45, 0, step=0.5, suffix="°"),
-            PrecisionSlider("头 Y 偏转", -60, 60, 0, step=0.5, suffix="°"),
-            PrecisionSlider("头 Z 歪头", -45, 45, 0, step=0.5, suffix="°"),
+            PrecisionSlider("Head X · Pitch", -45, 45, 0, step=0.5, suffix="°"),
+            PrecisionSlider("Head Y · Yaw", -60, 60, 0, step=0.5, suffix="°"),
+            PrecisionSlider("Head Z · Roll", -45, 45, 0, step=0.5, suffix="°"),
         ]
         self.neck_sliders = [
-            PrecisionSlider("颈 X 俯仰", -35, 35, 0, step=0.5, suffix="°"),
-            PrecisionSlider("颈 Y 偏转", -45, 45, 0, step=0.5, suffix="°"),
-            PrecisionSlider("颈 Z 侧倾", -35, 35, 0, step=0.5, suffix="°"),
+            PrecisionSlider("Neck X · Pitch", -35, 35, 0, step=0.5, suffix="°"),
+            PrecisionSlider("Neck Y · Yaw", -45, 45, 0, step=0.5, suffix="°"),
+            PrecisionSlider("Neck Z · Roll", -35, 35, 0, step=0.5, suffix="°"),
         ]
-        self.jaw_slider = PrecisionSlider("下颌张开度", 0, 40, 0, step=0.5, suffix="°")
+        self.jaw_slider = PrecisionSlider("Jaw opening", 0, 40, 0, step=0.5, suffix="°")
         for sl in (*self.head_sliders, *self.neck_sliders, self.jaw_slider):
             sl.valueChanged.connect(lambda _: self._commit_pose())
             hl.addWidget(sl)
@@ -799,14 +837,14 @@ class FloatingHUD(QFrame):
         el = QVBoxLayout(e_card)
         el.setContentsMargins(8, 8, 8, 8)
         el.setSpacing(5)
-        et = QLabel("表情与视线")
+        et = caption(QLabel("Expression and gaze"))
         et.setObjectName("SectionTitle")
         el.addWidget(et)
-        self.link_eyes_chk = QCheckBox("双眼开度联动")
+        self.link_eyes_chk = caption(QCheckBox("Link eye openness"))
         self.link_eyes_chk.setChecked(True)
         el.addWidget(self.link_eyes_chk)
-        self.l_eye_slider = PrecisionSlider("左眼开度", 0, 100, 100, step=1, decimals=0, suffix="%")
-        self.r_eye_slider = PrecisionSlider("右眼开度", 0, 100, 100, step=1, decimals=0, suffix="%")
+        self.l_eye_slider = PrecisionSlider("Left eye opening", 0, 100, 100, step=1, decimals=0, suffix="%")
+        self.r_eye_slider = PrecisionSlider("Right eye opening", 0, 100, 100, step=1, decimals=0, suffix="%")
         self.l_eye_slider.valueChanged.connect(lambda v: self._on_eye_slider("left", v))
         self.r_eye_slider.valueChanged.connect(lambda v: self._on_eye_slider("right", v))
         el.addWidget(self.l_eye_slider)
@@ -814,8 +852,8 @@ class FloatingHUD(QFrame):
 
         grow = QHBoxLayout()
         self.gaze_btns: dict[str, QPushButton] = {}
-        for gm, lbl in (("straight", "正前"), ("camera", "朝镜头"), ("target", "手动靶盘")):
-            b = QPushButton(lbl)
+        for gm, lbl in (("straight", "Straight"), ("camera", "At camera"), ("target", "Target")):
+            b = caption(QPushButton(lbl))
             b.setCheckable(True)
             b.setFixedHeight(23)
             b.clicked.connect(lambda _, m=gm: self._on_gaze_mode(m))
@@ -827,53 +865,29 @@ class FloatingHUD(QFrame):
         self.gaze_pad = GazePad()
         self.gaze_pad.targetChanged.connect(self._on_gaze_pad)
         pad_row.addWidget(self.gaze_pad)
-        pad_hint = QLabel("拖动蓝点调整双眼共同注视方向")
+        pad_hint = caption(QLabel("Drag the blue dot to aim both eyes"))
         pad_hint.setObjectName("MutedText")
         pad_hint.setWordWrap(True)
         pad_row.addWidget(pad_hint, 1)
         el.addLayout(pad_row)
         lay.addWidget(e_card)
 
-        # Detail marks
-        d_card = QFrame()
-        d_card.setObjectName("SectionCard")
-        self.detail_layout = QGridLayout(d_card)
-        self.detail_layout.setContentsMargins(8, 8, 8, 8)
-        self.detail_layout.setSpacing(4)
-        self.detail_checks: dict[str, QCheckBox] = {}
-        lay.addWidget(d_card)
         lay.addStretch(1)
         return box
 
-    def _rebuild_detail_checks(self, model_name: str, active: list[str]) -> None:
-        while self.detail_layout.count():
-            item = self.detail_layout.takeAt(0)
-            w = item.widget()
-            if w is not None:
-                w.deleteLater()
-        self.detail_checks.clear()
-        dt = QLabel("细节定位组 (detail_marks)")
-        dt.setObjectName("SectionTitle")
-        self.detail_layout.addWidget(dt, 0, 0, 1, 2)
-        groups = available_details(model_name)
-        for idx, g in enumerate(groups):
-            chk = QCheckBox(g)
-            chk.setChecked(g in active)
-            chk.toggled.connect(lambda _, grp=g: self._commit_detail_marks())
-            self.detail_checks[g] = chk
-            self.detail_layout.addWidget(chk, 1 + idx // 2, idx % 2)
-
     def _refresh_dna_combo(self) -> None:
-        cur = self.dna_combo.currentText()
+        cur = self.dna_combo.currentData()
         self.dna_combo.blockSignals(True)
         self.dna_combo.clear()
         try:
             for item in dna_list(self.workspace):
-                self.dna_combo.addItem(item["name"])
+                name = item["name"]
+                self.dna_combo.addItem(tr(self, name) if name in ("base_female", "base_male") else name, name)
         except Exception:
-            self.dna_combo.addItems(["基础女", "基础男"])
+            for name in ("base_female", "base_male"):
+                self.dna_combo.addItem(tr(self, name), name)
         if cur:
-            self.dna_combo.setCurrentText(cur)
+            select(self.dna_combo, cur)
         self.dna_combo.blockSignals(False)
 
     # ── Sync from StageManager snapshot ───────────────────────────────────
@@ -884,13 +898,13 @@ class FloatingHUD(QFrame):
             self.rev_lbl.setText(f"r{state['revision']}")
             self._refresh_dna_combo()
             self.dna_combo.blockSignals(True)
-            self.dna_combo.setCurrentText(state["dna"])
+            select(self.dna_combo, state["dna"])
             self.dna_combo.blockSignals(False)
 
             scene = state["scene"]
             model = scene["model"]
             self.model_combo.blockSignals(True)
-            self.model_combo.setCurrentText(model)
+            select(self.model_combo, model)
             self.model_combo.blockSignals(False)
 
             cam = scene.get("camera", {})
@@ -898,15 +912,15 @@ class FloatingHUD(QFrame):
                 cam = normalize_orbit_camera(cam, lock_subject_size=state["lock_subject_size"])
                 lens = cam["lens"]
                 self.lens_combo.blockSignals(True)
-                self.lens_combo.setCurrentText(lens)
+                select(self.lens_combo, lens)
                 self.lens_combo.blockSignals(False)
                 self.yaw_slider.set_value(cam["yaw"])
                 self.pitch_slider.set_value(cam["pitch"])
                 self.roll_slider.set_value(cam["roll"])
                 self.extent_slider.set_value(cam["extent"])
 
-                is_ortho = lens in ("平行", "等距")
-                is_fisheye = lens == "鱼眼"
+                is_ortho = lens in ("orthographic", "isometric")
+                is_fisheye = lens == "fisheye"
                 self.focal_slider.setEnabled(not is_ortho and not is_fisheye)
                 self.fov_slider.setEnabled(not is_ortho)
                 self.lock_chk.setEnabled(not is_ortho)
@@ -959,34 +973,34 @@ class FloatingHUD(QFrame):
 
             # Pose & expression
             pose = scene.get("pose", {})
-            has_head = "头" in pose
-            has_neck = "颈" in pose
+            has_head = "Head" in pose
+            has_neck = "Neck" in pose
             for i, sl in enumerate(self.head_sliders):
                 sl.setEnabled(has_head)
                 if has_head:
-                    sl.set_value(pose["头"].get("rotation", [0, 0, 0])[i])
+                    sl.set_value(pose["Head"].get("rotation", [0, 0, 0])[i])
             for i, sl in enumerate(self.neck_sliders):
                 sl.setEnabled(has_neck)
                 if has_neck:
-                    sl.set_value(pose["颈"].get("rotation", [0, 0, 0])[i])
-            self.jaw_slider.setEnabled(model != "手部")
-            if model != "手部":
-                self.jaw_slider.set_value(pose.get("下颌", {}).get("rotation", [0, 0, 0])[0])
+                    sl.set_value(pose["Neck"].get("rotation", [0, 0, 0])[i])
+            self.jaw_slider.setEnabled(model != "hand")
+            if model != "hand":
+                self.jaw_slider.set_value(pose.get("Jaw", {}).get("rotation", [0, 0, 0])[0])
 
             expr = scene.get("expression", {})
-            self.l_eye_slider.setEnabled(model != "手部")
-            self.r_eye_slider.setEnabled(model != "手部")
-            self.l_eye_slider.set_value(float(expr.get("左眼开度", 1.0)) * 100.0)
-            self.r_eye_slider.set_value(float(expr.get("右眼开度", 1.0)) * 100.0)
+            self.l_eye_slider.setEnabled(model != "hand")
+            self.r_eye_slider.setEnabled(model != "hand")
+            self.l_eye_slider.set_value(float(expr.get("LeftEyeOpenness", 1.0)) * 100.0)
+            self.r_eye_slider.set_value(float(expr.get("RightEyeOpenness", 1.0)) * 100.0)
 
             gaze = scene.get("gaze")
             gm = "straight" if gaze is None else "camera" if gaze == {} else "target"
             for mode, btn in self.gaze_btns.items():
-                btn.setEnabled(model != "手部")
+                btn.setEnabled(model != "hand")
                 btn.blockSignals(True)
                 btn.setChecked(mode == gm)
                 btn.blockSignals(False)
-            self.gaze_pad.setEnabled(model != "手部" and gm == "target")
+            self.gaze_pad.setEnabled(model != "hand" and gm == "target")
             if gm == "target" and "target" in gaze and "target" in cam:
                 dx = gaze["target"][0] - cam["target"][0]
                 dy = gaze["target"][1] - cam["target"][1]
@@ -994,7 +1008,6 @@ class FloatingHUD(QFrame):
             else:
                 self.gaze_pad.set_xy(0.0, 0.0)
 
-            self._rebuild_detail_checks(model, list(scene.get("detail_marks", [])))
         finally:
             self._syncing = False
 
@@ -1008,14 +1021,14 @@ class FloatingHUD(QFrame):
             self._solo_layer = None
             self._pre_solo_visibility = None
             self.manager.set_state(self.workspace, layer_visibility=restore, source="ui", update_anchor=False)
-            self.toastRequested.emit("已恢复全部图层显隐状态")
+            self.toastRequested.emit("Restored layer visibility")
         else:
             if self._pre_solo_visibility is None:
                 self._pre_solo_visibility = dict(cur)
             self._solo_layer = layer
             solo = {ly: (ly == layer) for ly in GUIDE_LAYERS}
             self.manager.set_state(self.workspace, layer_visibility=solo, source="ui", update_anchor=False)
-            self.toastRequested.emit(f"独显图层：{layer}")
+            self.toastRequested.emit(f"Isolated {tr(self, layer)}")
 
     def _on_layer_btn_clicked(self, layer: str, checked: bool) -> None:
         if self._syncing:
@@ -1035,7 +1048,7 @@ class FloatingHUD(QFrame):
 
     def _toggle_pens_drawer(self, expanded: bool) -> None:
         self.pens_drawer.setVisible(expanded)
-        self.pen_toggle_btn.setText("▾ 收起 12 支辅助笔细控" if expanded else "▸ 展开 12 支辅助笔细控")
+        self.pen_toggle_btn.setText(tr(self, "▾ Hide 9 guide pens" if expanded else "▸ Show 9 guide pens"))
 
     def _on_pen_toggled(self, pen_name: str, checked: bool) -> None:
         if self._syncing:
@@ -1046,7 +1059,7 @@ class FloatingHUD(QFrame):
         if self._syncing:
             return
         self.manager.set_state(self.workspace, view_profile=profile_id, source="ui", update_anchor=False)
-        self.toastRequested.emit(f"显示预设：{VIEW_PROFILE_LABELS.get(profile_id, profile_id)}")
+        self.toastRequested.emit(f"Profile · {tr(self, VIEW_PROFILE_LABELS.get(profile_id, profile_id))}")
 
     def _on_occ_changed(self, mode: str) -> None:
         if self._syncing:
@@ -1124,7 +1137,7 @@ class FloatingHUD(QFrame):
             cam["roll"] = round(self.roll_slider.value(), 3)
         if changed_field is None or changed_field == "extent":
             cam["extent"] = round(self.extent_slider.value(), 4)
-        if (changed_field is None or changed_field == "fov") and cam["lens"] not in ("平行", "等距"):
+        if (changed_field is None or changed_field == "fov") and cam["lens"] not in ("orthographic", "isometric"):
             cam["fov"] = round(self.fov_slider.value(), 3) if fov_override is None else float(fov_override)
         scene["camera"] = cam
         self.manager.set_state(self.workspace, scene=scene, source="ui", update_anchor=False)
@@ -1135,14 +1148,14 @@ class FloatingHUD(QFrame):
         state = self.manager.snapshot(self.workspace)
         scene = deepcopy(state["scene"])
         pose = scene["pose"]
-        if "头" in pose:
-            pose["头"]["rotation"] = [round(sl.value(), 2) for sl in self.head_sliders]
-        if "颈" in pose:
-            pose["颈"]["rotation"] = [round(sl.value(), 2) for sl in self.neck_sliders]
-        if scene["model"] != "手部":
+        if "Head" in pose:
+            pose["Head"]["rotation"] = [round(sl.value(), 2) for sl in self.head_sliders]
+        if "Neck" in pose:
+            pose["Neck"]["rotation"] = [round(sl.value(), 2) for sl in self.neck_sliders]
+        if scene["model"] != "hand":
             jv = round(self.jaw_slider.value(), 2)
-            if jv > 0 or "下颌" in pose:
-                pose["下颌"] = {"rotation": [jv, 0.0, 0.0]}
+            if jv > 0 or "Jaw" in pose:
+                pose["Jaw"] = {"rotation": [jv, 0.0, 0.0]}
         self.manager.set_state(self.workspace, scene=scene, source="ui", update_anchor=False)
 
     def _on_eye_slider(self, side: str, val: float) -> None:
@@ -1176,9 +1189,3 @@ class FloatingHUD(QFrame):
         t = scene["camera"]["target"]
         scene["gaze"] = {"target": [round(t[0] + gx * 2.0, 4), round(t[1] + gy * 1.5, 4), round(t[2] + 2.5, 4)]}
         self.manager.set_state(self.workspace, scene=scene, source="ui", update_anchor=False)
-
-    def _commit_detail_marks(self) -> None:
-        if self._syncing:
-            return
-        marks = [g for g, chk in self.detail_checks.items() if chk.isChecked()]
-        self.manager.adjust(self.workspace, {"detail_marks": marks}, source="ui")

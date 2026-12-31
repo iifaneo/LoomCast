@@ -7,16 +7,16 @@
       ],
       "scene": {
         "version": 1,
-        "model": "头像",
+        "model": "portrait",
         "pose": {
-          "头": {
+          "Head": {
             "position": [
               0,
               0,
               0
             ]
           },
-          "颈": {
+          "Neck": {
             "rotation": [
               0,
               0,
@@ -25,7 +25,7 @@
           }
         },
         "camera": {
-          "lens": "平行",
+          "lens": "orthographic",
           "yaw": 0,
           "target": [
             0,
@@ -37,7 +37,7 @@
         "gaze": {}
       },
       "observed": {
-        "右下颌角": [
+        "RightJawAngle": [
           678.4233,
           783.0103,
           0.2
@@ -51,16 +51,16 @@
       ],
       "scene": {
         "version": 1,
-        "model": "头像",
+        "model": "portrait",
         "pose": {
-          "头": {
+          "Head": {
             "position": [
               0,
               0,
               0
             ]
           },
-          "颈": {
+          "Neck": {
             "rotation": [
               0,
               0,
@@ -69,7 +69,7 @@
           }
         },
         "camera": {
-          "lens": "平行",
+          "lens": "orthographic",
           "yaw": 90,
           "target": [
             0,
@@ -81,12 +81,12 @@
         "gaze": {}
       },
       "observed": {
-        "右下颌角": [
+        "RightJawAngle": [
           502.0999,
           783.0103,
           0.2
         ],
-        "鼻尖": [
+        "NoseTip": [
           61.1301,
           662.56,
           0.2
@@ -100,16 +100,16 @@
       ],
       "scene": {
         "version": 1,
-        "model": "头像",
+        "model": "portrait",
         "pose": {
-          "头": {
+          "Head": {
             "position": [
               0,
               0,
               0
             ]
           },
-          "颈": {
+          "Neck": {
             "rotation": [
               0,
               0,
@@ -118,7 +118,7 @@
           }
         },
         "camera": {
-          "lens": "平行",
+          "lens": "orthographic",
           "yaw": 40,
           "target": [
             0,
@@ -130,11 +130,11 @@
         "gaze": {}
       },
       "check": {
-        "右下颌角": [
+        "RightJawAngle": [
           646.2066,
           783.0103
         ],
-        "鼻尖": [
+        "NoseTip": [
           210.7556,
           662.56
         ]
@@ -142,9 +142,9 @@
     }
   ],
   "adjust": {
-    "头.下颌角[0]": 8.0,
-    "头.下颌角[1]": 0.04,
-    "头.下颌角[2]": 0.02,
-    "头.鼻尖[2]": 0.06
+    "Head.JawAngle[0]": 8.0,
+    "Head.JawAngle[1]": 0.04,
+    "Head.JawAngle[2]": 0.02,
+    "Head.NoseTip[2]": 0.06
   }
 }

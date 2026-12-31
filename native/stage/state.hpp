@@ -1,5 +1,6 @@
 #pragma once
 #include "toolbar.hpp"
+#include "identifiers.hpp"
 
 namespace lc {
 struct Options {
@@ -8,7 +9,7 @@ struct Options {
     bool enabled=true, smoke=false, inspect=false, bench=false, editor=false, offscreen=false;
     int inspectPanel=-1;
     bool inspectScene=false, inspectControls=false, inspectExport=false,inspectCalibration=false,inspectTrial=false;
-    string dna="基础女",model="头像",lens="两点";
+    string dna="base_female",model="portrait",lens="two_point";
     void parse(int argc,wchar_t **argv) {
         if (workspace.empty()) {
             auto base=environment(L"LOCALAPPDATA");
@@ -18,13 +19,13 @@ struct Options {
         for (int i=1;i<argc;++i) {
             string arg=utf8(argv[i]);
             auto take=[&]() {
-                require(i+1<argc,"缺少命令行参数");
+                require(i+1<argc,"Missing command-line argument");
                 return wstring(argv[++i]);
             };
             if (arg=="--workspace") workspace=take();
-            else if (arg=="--dna") dna=utf8(take());
-            else if (arg=="--model") model=utf8(take());
-            else if (arg=="--lens") lens=utf8(take());
+            else if (arg=="--dna") dna=identifiers::character(utf8(take()));
+            else if (arg=="--model") model=identifiers::identifier(utf8(take()));
+            else if (arg=="--lens") lens=identifiers::identifier(utf8(take()));
             else if (arg=="--port") port=std::stoi(take());
             else if (arg=="--no-ipc") enabled=false;
             else if (arg=="--smoke-test-exit") smoke=true;
@@ -58,7 +59,7 @@ inline double monitorScale(POINT point) {
 struct Settings {
     int x=160,y=120,width=620,height=760,background=2,format=0;
     double opacity=.96;
-    bool pinned=true, hud=false;
+    bool pinned=true, hud=false, chinese=language::chinese;
     void read(const Json &v) {
         if (!v.is_object()) return;
         if (v.contains("geometry")) {
@@ -71,6 +72,8 @@ struct Settings {
         auto flag=[&](const char *key,bool &dest) {
             if (v.contains(key) && v.at(key).is_boolean()) dest=v.at(key).get<bool>();
         };
+        if (v.contains("language") && (v.at("language")=="zh" || v.at("language")=="en"))
+            chinese=v.at("language")=="zh";
         flag("always_on_top",pinned); flag("hud_visible",hud);
         if (v.contains("window_opacity") && v.at("window_opacity").is_number())
             opacity=clamp(v.at("window_opacity").get<double>(),.2,1.);
@@ -104,7 +107,7 @@ struct Settings {
     }
     Json json() const {
         return {{"geometry",{x,y,width,height}},{"always_on_top",pinned},{"window_opacity",opacity},
-                {"background_mode",backgrounds[background]},{"drag_format",formats[format]},{"hud_visible",hud}};
+                {"background_mode",backgrounds[background]},{"drag_format",formats[format]},{"hud_visible",hud},{"language",chinese?"zh":"en"}};
     }
     void save(const Options &opt) const {
         if (opt.smoke || opt.inspect || opt.bench) return;
@@ -139,7 +142,7 @@ struct Stage {
             summary[key]=cam.contains(key) ? cam.at(key) : Json(nullptr);
         summary["lock_subject_size"]=state.at("lock_subject_size");
         Json focal=nullptr;
-        if (cam.contains("fov") && cam.at("lens")!="鱼眼")
+        if (cam.contains("fov") && cam.at("lens")!="fisheye")
             focal=rounded(12/std::tan(cam.at("fov").get<double>()*rad*.5),100);
         summary["focal_mm"]=focal;
         result["focal_mm"]=focal;
@@ -186,7 +189,7 @@ struct Stage {
     bool matches(const Json &candidate) {
         auto &scene=candidate.at("scene");
         if (scene.contains("detail_marks")) {
-            if (!model.details.load(model.guides,model.motion,model.pens)) return false;
+            if (!model.details.load()) return false;
             for (auto &name:scene.at("detail_marks"))
                 if (!model.details.groups.count(name.get_ref<const string&>())) return false;
         }
@@ -219,7 +222,7 @@ struct Stage {
         }
         if (!model.motion.empty()) {
             for (auto &eye:model.motion) {
-                auto name=eye.side+"眼开度";
+                auto name=eye.side+"EyeOpenness";
                 if (!eye.supports(a.contains("expression")?a.at("expression").value(name,1.):1.))
                     return false;
             }
@@ -228,8 +231,8 @@ struct Stage {
                 scene->erase("expression");
                 if (!model.jaw.blocks.empty()) {
                     auto &pose=scene->at("pose");
-                    pose.erase("下颌");
-                    for (auto joint:{"头","颈"})
+                    pose.erase("Jaw");
+                    for (auto joint:{"Head","Neck"})
                         if (pose.contains(joint)) pose.at(joint).erase("rotation");
                 }
             }

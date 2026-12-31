@@ -5,10 +5,12 @@ from math import radians, tan
 import threading
 from typing import Any, Callable
 
+from ..core import identifiers
 from ..core.details import available as available_details, validate_details
 from ..core.dna import builtin_catalog
 from ..core.guide_styles import (
     GUIDE_LAYERS,
+    current_display_settings,
     VIEW_PROFILES,
     resolve_display_filters,
 )
@@ -25,7 +27,7 @@ from .clipboard import copy_png_bytes
 
 BACKGROUND_MODES = ("transparent", "white", "gray", "checker")
 EXPORT_PRESETS = ("svg_layered", "svg_split", "psd", "png")
-DEFAULT_FOV = {"鱼眼": 118.0, "广角": 78.0, "长焦": 16.0}
+DEFAULT_FOV = {"fisheye": 118.0, "wide": 78.0, "telephoto": 16.0}
 ALLOWED_DELTA_KEYS = frozenset((
     "dna", "model", "lock_subject_size", "lens",
     "yaw", "pitch", "roll", "fov", "focal_mm", "extent", "extent_scale", "distance", "target_delta",
@@ -50,11 +52,11 @@ def _clamp(val: float, lo: float, hi: float) -> float:
 
 
 def _is_ortho_lens(lens: str | None) -> bool:
-    return lens in ("平行", "等距")
+    return lens in ("orthographic", "isometric")
 
 
 def _is_fisheye_lens(lens: str | None) -> bool:
-    return lens == "鱼眼"
+    return lens == "fisheye"
 
 
 def _default_fov(lens: str) -> float:
@@ -76,7 +78,7 @@ def normalize_orbit_camera(camera: dict, *, lock_subject_size: bool = True) -> d
         return cam
     lens = cam["lens"]
     if lens not in ANGLES:
-        raise LoomCastError(VALIDATION_ERROR, f"未知镜头预设: {lens!r}")
+        raise LoomCastError(VALIDATION_ERROR, f"Unknown lens preset {lens!r}")
     yaw0, pitch0 = ANGLES[lens]
     cam["yaw"] = float(cam.get("yaw", yaw0))
     cam["pitch"] = float(cam.get("pitch", pitch0))
@@ -121,18 +123,18 @@ def set_focal_mm(camera: dict, focal_mm: float, *, lock_subject_size: bool = Tru
     cam = deepcopy(camera)
     if "lens" not in cam:
         if cam.get("type") != "perspective":
-            raise LoomCastError(VALIDATION_ERROR, "正交或鱼眼相机不支持 35mm 等效焦距调节")
+            raise LoomCastError(VALIDATION_ERROR, "Orthographic and fisheye cameras do not support 35 mm equivalent focal length")
         cam["fov_y"] = float(_clamp(focal_mm_to_fov(val), 2.0, 178.0))
         return cam
     lens = cam["lens"]
     if _is_ortho_lens(lens):
         raise LoomCastError(
             VALIDATION_ERROR,
-            "正交镜头（平行/等距）没有透视焦距，请先切换到透视镜头",
-            hint="例如使用 stage_adjust(delta={'lens': '两点', 'focal_mm': 50})",
+            "Switch to a perspective lens to set focal length. Orthographic and isometric views have no focal length",
+            hint="Try stage_adjust(delta={'lens': 'two_point', 'focal_mm': 50})",
         )
     if _is_fisheye_lens(lens):
-        raise LoomCastError(VALIDATION_ERROR, "鱼眼镜头请直接调节 fov（20°–180°）")
+        raise LoomCastError(VALIDATION_ERROR, "Set fisheye fov directly between 20° and 180°")
     fov = float(_clamp(focal_mm_to_fov(val), 2.0, 178.0))
     if not lock_subject_size and "distance" not in cam:
         cam["distance"] = _compute_dolly_distance(lens, float(cam["extent"]), float(cam.get("fov", _default_fov(lens))))
@@ -148,9 +150,9 @@ class StageManager:
     def __init__(
         self,
         *,
-        dna: str = "基础女",
-        model: str = "头像",
-        lens: str = "两点",
+        dna: str = "base_female",
+        model: str = "portrait",
+        lens: str = "two_point",
         size: tuple[int, int] | list[int] = (960, 1200),
         view_profile: str = "full_structure",
         background_mode: str = "transparent",
@@ -166,7 +168,7 @@ class StageManager:
 
         self._revision = 1
         self._source = "init"
-        self._dna = dna
+        self._dna = identifiers.character(dna)
         self._scene = scene
         self._size = [w, h]
         self._lock_subject_size = True
@@ -185,6 +187,8 @@ class StageManager:
     def resume(cls, workspace: Workspace, state: dict, anchor: dict) -> "StageManager":
         """Restore the exact last committed revision and its independent reset point."""
         manager = cls()
+        state = current_display_settings(state)
+        anchor = current_display_settings(anchor)
         keys = manager._capture_core_locked().keys()
         manager.set_state(workspace, **{key: state[key] for key in keys},
                           source=state["source"], update_anchor=False)
@@ -268,8 +272,8 @@ class StageManager:
         if expected_revision is not None and int(expected_revision) != self._revision:
             raise LoomCastError(
                 CONFLICT_OR_EXISTS,
-                f"窗口状态版本冲突：期望 revision={expected_revision}，当前为 {self._revision}",
-                hint="画师可能刚在窗口中微调了镜头，请先调用 stage_get 读取最新状态后再更新。",
+                f"Stage revision conflict. Expected {expected_revision}, current revision {self._revision}",
+                hint="The artist may have moved the camera. Call stage_get before updating the stage.",
                 details={
                     "expected_revision": int(expected_revision),
                     "current_revision": self._revision,
@@ -282,7 +286,7 @@ class StageManager:
             state = self._build_state_locked()
         if include_landmarks:
             if workspace is None:
-                raise LoomCastError(VALIDATION_ERROR, "读取锚点需要指定 workspace")
+                raise LoomCastError(VALIDATION_ERROR, "Supply a workspace to read anchors")
             dna_data, _ = resolve_dna(workspace, state["dna"])
             _, snap = compile_projection(
                 state["size"][0],
@@ -327,8 +331,8 @@ class StageManager:
             builder = Builder(dna_data, colored_guides=True)
             model, resolved = builder.build(
                 scene["model"],
-                portrait_neck="颈" in scene["pose"],
-                head_marks=scene.get("head_marks", scene["model"] == "头像"),
+                portrait_neck="Neck" in scene["pose"],
+                head_marks=scene.get("head_marks", scene["model"] == "portrait"),
             )
             Projector(
                 cam,
@@ -344,7 +348,7 @@ class StageManager:
         except LoomCastError:
             raise
         except (ValueError, KeyError, TypeError) as exc:
-            raise LoomCastError(VALIDATION_ERROR, f"场景参数无效: {exc}") from exc
+            raise LoomCastError(VALIDATION_ERROR, f"Invalid scene parameters. {exc}") from exc
 
     def _set_state_locked(
         self,
@@ -368,7 +372,14 @@ class StageManager:
     ) -> dict:
         self._check_revision_locked(expected_revision)
 
-        new_dna = self._dna if dna is None else str(dna)
+        try:
+            scene = identifiers.settings(scene)
+            layer_visibility = identifiers.keyed(layer_visibility)
+            layer_opacity = identifiers.keyed(layer_opacity)
+            pen_visibility = identifiers.keyed(pen_visibility)
+        except ValueError as exc:
+            raise LoomCastError(VALIDATION_ERROR, str(exc)) from exc
+        new_dna = self._dna if dna is None else identifiers.character(str(dna))
 
         new_size = list(self._size) if size is None else list(_validate_size(size))
         new_lock = self._lock_subject_size if lock_subject_size is None else bool(lock_subject_size)
@@ -441,10 +452,10 @@ class StageManager:
 
         new_bg = self._background_mode if background_mode is None else str(background_mode)
         if new_bg not in BACKGROUND_MODES:
-            raise LoomCastError(VALIDATION_ERROR, f"background_mode 须为 {BACKGROUND_MODES} 之一")
+            raise LoomCastError(VALIDATION_ERROR, f"Choose a background_mode from {BACKGROUND_MODES}")
         new_exp = self._export_preset if export_preset is None else str(export_preset)
         if new_exp not in EXPORT_PRESETS:
-            raise LoomCastError(VALIDATION_ERROR, f"export_preset 须为 {EXPORT_PRESETS} 之一")
+            raise LoomCastError(VALIDATION_ERROR, f"Choose an export_preset from {EXPORT_PRESETS}")
 
         self._dna = new_dna
         self._scene = new_scene
@@ -517,8 +528,8 @@ class StageManager:
         if unknown:
             raise LoomCastError(
                 VALIDATION_ERROR,
-                f"未知 adjust 字段: {', '.join(sorted(unknown))}",
-                hint="请检查字段拼写，参见 stage_adjust 工具说明。",
+                f"Unknown adjustment fields {', '.join(sorted(unknown))}",
+                hint="Check field names in the stage_adjust tool description.",
                 details={"unknown_keys": sorted(unknown)},
             )
 
@@ -536,7 +547,7 @@ class StageManager:
         if "model" in delta and delta["model"] is not None:
             model_name = str(delta["model"])
             if model_name != scene["model"]:
-                cur_lens = cam.get("lens", "两点")
+                cur_lens = cam.get("lens", "two_point")
                 fresh = make_scene(model_name, cur_lens, self._size[0], self._size[1])
                 if "lens" in cam:
                     fresh["camera"] = normalize_orbit_camera(fresh["camera"], lock_subject_size=new_lock)
@@ -554,7 +565,7 @@ class StageManager:
         if "lens" in delta and delta["lens"] is not None:
             new_lens = str(delta["lens"])
             if new_lens not in ANGLES:
-                raise LoomCastError(VALIDATION_ERROR, f"未知镜头预设: {new_lens!r}")
+                raise LoomCastError(VALIDATION_ERROR, f"Unknown lens preset {new_lens!r}")
             if "lens" not in cam:
                 fresh_cam = make_scene(scene["model"], new_lens, self._size[0], self._size[1])["camera"]
                 cam = normalize_orbit_camera(fresh_cam, lock_subject_size=new_lock)
@@ -580,7 +591,7 @@ class StageManager:
             if delta.get("fov") is not None:
                 lens = cam["lens"]
                 if _is_ortho_lens(lens):
-                    raise LoomCastError(VALIDATION_ERROR, "正交镜头没有 fov，请先切换到透视镜头")
+                    raise LoomCastError(VALIDATION_ERROR, "Switch to a perspective lens to set fov")
                 hi = 180.0 if _is_fisheye_lens(lens) else 178.0
                 lo = 20.0 if _is_fisheye_lens(lens) else 2.0
                 cam["fov"] = round(_clamp(float(cam.get("fov", _default_fov(lens))) + float(delta["fov"]), lo, hi), 4)
@@ -594,7 +605,7 @@ class StageManager:
             if delta.get("distance") is not None:
                 lens = cam["lens"]
                 if _is_ortho_lens(lens):
-                    raise LoomCastError(VALIDATION_ERROR, "正交镜头不支持 distance 调节")
+                    raise LoomCastError(VALIDATION_ERROR, "Orthographic lenses have no distance control")
                 if "distance" not in cam:
                     cam["distance"] = _compute_dolly_distance(lens, float(cam["extent"]), float(cam["fov"]))
                 cam["distance"] = round(max(0.1, float(cam["distance"]) + float(delta["distance"])), 4)
@@ -602,49 +613,49 @@ class StageManager:
             if delta.get("target_delta") is not None:
                 td = delta["target_delta"]
                 if not isinstance(td, (list, tuple)) or len(td) != 3:
-                    raise LoomCastError(VALIDATION_ERROR, "target_delta 须为 [dx, dy, dz]")
+                    raise LoomCastError(VALIDATION_ERROR, "Supply target_delta as [dx, dy, dz]")
                 cam["target"] = [round(float(cam["target"][i]) + float(td[i]), 5) for i in range(3)]
         elif any(k in delta for k in ("yaw", "pitch", "roll", "fov", "extent", "distance")):
-            raise LoomCastError(VALIDATION_ERROR, "当前为自定义相机，不支持相对轨道增量")
+            raise LoomCastError(VALIDATION_ERROR, "Relative orbit adjustments are unavailable for a custom camera")
 
         scene["camera"] = cam
 
         # Pose & expression deltas
         pose = scene["pose"]
         if delta.get("jaw_angle") is not None:
-            if scene["model"] == "手部":
-                raise LoomCastError(VALIDATION_ERROR, "手部模型没有下颌")
-            jaw = pose.setdefault("下颌", {"rotation": [0.0, 0.0, 0.0]})
+            if scene["model"] == "hand":
+                raise LoomCastError(VALIDATION_ERROR, "The hand model has no jaw")
+            jaw = pose.setdefault("Jaw", {"rotation": [0.0, 0.0, 0.0]})
             rot = list(jaw.get("rotation", [0.0, 0.0, 0.0]))
             rot[0] = round(_clamp(float(rot[0]) + float(delta["jaw_angle"]), 0.0, 45.0), 3)
             jaw["rotation"] = rot
 
         if delta.get("head_rot") is not None:
             hr = delta["head_rot"]
-            if not isinstance(hr, (list, tuple)) or len(hr) != 3 or "头" not in pose:
-                raise LoomCastError(VALIDATION_ERROR, "head_rot 须为 [dx, dy, dz] 且场景须包含头")
-            rot = list(pose["头"].get("rotation", [0.0, 0.0, 0.0]))
-            pose["头"]["rotation"] = [round(float(rot[i]) + float(hr[i]), 3) for i in range(3)]
+            if not isinstance(hr, (list, tuple)) or len(hr) != 3 or "Head" not in pose:
+                raise LoomCastError(VALIDATION_ERROR, "head_rot requires [dx, dy, dz] and a head in the scene")
+            rot = list(pose["Head"].get("rotation", [0.0, 0.0, 0.0]))
+            pose["Head"]["rotation"] = [round(float(rot[i]) + float(hr[i]), 3) for i in range(3)]
 
         if delta.get("neck_rot") is not None:
             nr = delta["neck_rot"]
-            if not isinstance(nr, (list, tuple)) or len(nr) != 3 or "颈" not in pose:
-                raise LoomCastError(VALIDATION_ERROR, "neck_rot 须为 [dx, dy, dz] 且场景须包含颈")
-            rot = list(pose["颈"].get("rotation", [0.0, 0.0, 0.0]))
-            pose["颈"]["rotation"] = [round(float(rot[i]) + float(nr[i]), 3) for i in range(3)]
+            if not isinstance(nr, (list, tuple)) or len(nr) != 3 or "Neck" not in pose:
+                raise LoomCastError(VALIDATION_ERROR, "neck_rot requires [dx, dy, dz] and a neck in the scene")
+            rot = list(pose["Neck"].get("rotation", [0.0, 0.0, 0.0]))
+            pose["Neck"]["rotation"] = [round(float(rot[i]) + float(nr[i]), 3) for i in range(3)]
 
         if delta.get("left_eye_open") is not None or delta.get("right_eye_open") is not None:
-            if scene["model"] == "手部":
-                raise LoomCastError(VALIDATION_ERROR, "手部模型不支持眼开度")
+            if scene["model"] == "hand":
+                raise LoomCastError(VALIDATION_ERROR, "The hand model has no eye openness control")
             expr = scene.setdefault("expression", {})
             if delta.get("left_eye_open") is not None:
-                expr["左眼开度"] = round(_clamp(float(delta["left_eye_open"]), 0.0, 1.0), 4)
+                expr["LeftEyeOpenness"] = round(_clamp(float(delta["left_eye_open"]), 0.0, 1.0), 4)
             if delta.get("right_eye_open") is not None:
-                expr["右眼开度"] = round(_clamp(float(delta["right_eye_open"]), 0.0, 1.0), 4)
+                expr["RightEyeOpenness"] = round(_clamp(float(delta["right_eye_open"]), 0.0, 1.0), 4)
 
         if delta.get("gaze_mode") is not None:
-            if scene["model"] == "手部":
-                raise LoomCastError(VALIDATION_ERROR, "手部模型没有眼球")
+            if scene["model"] == "hand":
+                raise LoomCastError(VALIDATION_ERROR, "The hand model has no eyes")
             gm = str(delta["gaze_mode"])
             if gm == "straight":
                 scene.pop("gaze", None)
@@ -656,14 +667,14 @@ class StageManager:
                     t = cam["target"]
                     scene["gaze"] = {"target": [float(t[0]), float(t[1]), float(t[2]) + 2.5]}
             else:
-                raise LoomCastError(VALIDATION_ERROR, f"未知 gaze_mode: {gm!r}，可选 straight/camera/target")
+                raise LoomCastError(VALIDATION_ERROR, f"Unknown gaze_mode {gm!r}. Choose straight, camera or target")
 
         if delta.get("gaze_offset") is not None:
-            if scene["model"] == "手部":
-                raise LoomCastError(VALIDATION_ERROR, "手部模型没有眼球")
+            if scene["model"] == "hand":
+                raise LoomCastError(VALIDATION_ERROR, "The hand model has no eyes")
             go = delta["gaze_offset"]
             if not isinstance(go, (list, tuple)) or len(go) != 3:
-                raise LoomCastError(VALIDATION_ERROR, "gaze_offset 须为 [dx, dy, dz]")
+                raise LoomCastError(VALIDATION_ERROR, "Supply gaze_offset as [dx, dy, dz]")
             existing = scene.get("gaze")
             if isinstance(existing, dict) and "target" in existing:
                 base = existing["target"]
@@ -688,12 +699,12 @@ class StageManager:
         if delta.get("show_layers"):
             for layer in delta["show_layers"]:
                 if layer not in GUIDE_LAYERS:
-                    raise LoomCastError(VALIDATION_ERROR, f"未知图层: {layer!r}")
+                    raise LoomCastError(VALIDATION_ERROR, f"Unknown layer {layer!r}")
                 layer_vis[layer] = True
         if delta.get("hide_layers"):
             for layer in delta["hide_layers"]:
                 if layer not in GUIDE_LAYERS:
-                    raise LoomCastError(VALIDATION_ERROR, f"未知图层: {layer!r}")
+                    raise LoomCastError(VALIDATION_ERROR, f"Unknown layer {layer!r}")
                 layer_vis[layer] = False
 
         return dict(
@@ -718,9 +729,13 @@ class StageManager:
         source: str = "mcp",
     ) -> dict:
         if not isinstance(delta, dict):
-            raise LoomCastError(VALIDATION_ERROR, "delta 须为 JSON 对象")
+            raise LoomCastError(VALIDATION_ERROR, "delta must be a JSON object")
         with self._lock:
             self._check_revision_locked(expected_revision)
+            try:
+                delta = identifiers.settings(delta)
+            except ValueError as exc:
+                raise LoomCastError(VALIDATION_ERROR, str(exc)) from exc
             kwargs = self._apply_delta_to_scene_locked(workspace, delta)
             state = self._set_state_locked(
                 workspace,
@@ -759,7 +774,7 @@ class StageManager:
                     "stroke_scale": self._stroke_scale,
                     "occlusion_mode": self._occlusion_mode,
                 }
-            raise LoomCastError(VALIDATION_ERROR, f"未知预设粒度: {scope!r}")
+            raise LoomCastError(VALIDATION_ERROR, f"Unknown preset scope {scope!r}")
 
     def apply_preset(
         self,
@@ -770,7 +785,10 @@ class StageManager:
         source: str = "preset",
     ) -> dict:
         scope = preset_record.get("scope")
-        data = preset_record.get("data", {})
+        try:
+            data = identifiers.settings(preset_record.get("data", {}))
+        except ValueError as exc:
+            raise LoomCastError(VALIDATION_ERROR, str(exc)) from exc
         with self._lock:
             self._check_revision_locked(expected_revision)
             cur_scene = deepcopy(self._scene)
@@ -778,7 +796,7 @@ class StageManager:
             if scope == "camera_only":
                 cam = data.get("camera")
                 if not isinstance(cam, dict):
-                    raise LoomCastError(VALIDATION_ERROR, "camera_only 预设缺少 camera 字段")
+                    raise LoomCastError(VALIDATION_ERROR, "Missing camera in camera_only preset")
                 cur_scene["camera"] = deepcopy(cam)
                 state = self._set_state_locked(
                     workspace,
@@ -806,8 +824,9 @@ class StageManager:
                     update_anchor=True,
                 )
             elif scope == "full":
+                data = current_display_settings(data)
                 if not isinstance(data.get("scene"), dict):
-                    raise LoomCastError(VALIDATION_ERROR, "full 预设缺少 scene 字段")
+                    raise LoomCastError(VALIDATION_ERROR, "Missing scene in full preset")
                 state = self._set_state_locked(
                     workspace,
                     dna=data.get("dna"),
@@ -825,7 +844,7 @@ class StageManager:
                     update_anchor=True,
                 )
             else:
-                raise LoomCastError(VALIDATION_ERROR, f"未知预设粒度: {scope!r}")
+                raise LoomCastError(VALIDATION_ERROR, f"Unknown preset scope {scope!r}")
         self._notify(state)
         return state
 

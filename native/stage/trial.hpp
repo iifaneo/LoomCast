@@ -13,13 +13,13 @@ struct Trial {
         if (!adjust.is_object() || views.empty() || views.size()>16 || visibilityMode(state)) return false;
         for (auto &v:views) if (v.at("fit_gaze")!=false ||
                                (v.contains("crown") && !v.at("crown").is_null())) return false;
-        bool jaw=adjust.contains("头.下颌角[0]") || adjust.contains("头.下颌角[1]") || adjust.contains("头.下颌角[2]");
+        bool jaw=adjust.contains("Head.JawAngle[0]") || adjust.contains("Head.JawAngle[1]") || adjust.contains("Head.JawAngle[2]");
         Capture before(jaw);
         Triple span{};
         std::array<int,3> fields{};
         if (!adjust.empty()) {
-            vector<string> keys=jaw?vector<string>{"头.下颌角[0]","头.下颌角[1]","头.下颌角[2]"}:
-                                    vector<string>{"头.鼻尖[2]","头.眉心[1]"};
+            vector<string> keys=jaw?vector<string>{"Head.JawAngle[0]","Head.JawAngle[1]","Head.JawAngle[2]"}:
+                                    vector<string>{"Head.NoseTip[2]","Head.Glabella[1]"};
             if (adjust.size()>keys.size()) return false;
             const Triple preset=jaw?Triple{8.,.04,.02}:Triple{.08,.04,0.};
             size_t i=0;
@@ -80,7 +80,7 @@ struct Trial {
         try {adjust=readAdjust(draft);}
         catch (const std::exception &e) {
             cal.invalidate();
-            draft["summary"]=string("试算失败：")+e.what();
+            draft["summary"]=string("Trial failed. ")+e.what();
             return true;
         }
         if (!solve(root,stage.state,cal.views(),adjust)) return false;

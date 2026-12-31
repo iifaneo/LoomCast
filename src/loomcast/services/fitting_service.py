@@ -8,9 +8,10 @@ from pathlib import Path
 import re
 from typing import Any
 
+from ..core import identifiers
 from ..core.construction import Construction
 from ..core.dna import ANGULAR_FIELDS, LEGACY_EYES, validate_dna
-from ..core.eyes import SOLID_ANGLE
+from ..core.eyes import SOLID_ANGLE, eye_side
 from ..core.lids import LID_ANGLES, LID_CONTROLS, LID_PINS, PEAKS, lid_controls, neutral_angles
 from ..core.models import Builder
 from ..core.projection import Projector, compile_projection
@@ -28,10 +29,10 @@ from ..errors import (
 from ..workspace import Workspace
 from .dna_service import resolve_dna
 
-SECTION = re.compile(r"([头颈])截面\[(0|[1-9][0-9]*)\]([左右前后])端")
-LONGITUDE = {"左": -90, "右": 90, "前": 0, "后": 180}
+SECTION = re.compile(r"(Head|Neck)Section\[(0|[1-9][0-9]*)\](Left|Right|Front|Back)End")
+LONGITUDE = {"Left": -90, "Right": 90, "Front": 0, "Back": 180}
 
-GLOBE, INSET, IRIS = "眼.球半径比", "眼.球心后退比", SOLID_ANGLE
+GLOBE, INSET, IRIS = "Eye.RadiusRatio", "Eye.RecessionRatio", SOLID_ANGLE
 EYE_PASSES = ((GLOBE, INSET), (IRIS,))
 EYE_FIELDS = (GLOBE, INSET, IRIS)
 
@@ -58,13 +59,13 @@ def _normalize_fit_gaze(fg_raw: Any, view_index: int) -> dict | None:
         if d is not None:
             d = scalar(d)
             if d <= 0:
-                raise ValueError(f"视图 {view_index} 的 fit_gaze.distance 须为正数")
+                raise ValueError(f"View {view_index} needs a positive fit_gaze.distance")
         if "vergence" in fg_raw and type(fg_raw["vergence"]) is not bool:
-            raise ValueError(f"视图 {view_index} 的 fit_gaze.vergence 须为布尔值")
+            raise ValueError(f"View {view_index} needs a boolean fit_gaze.vergence")
         if d is not None and fg_raw.get("vergence") is True:
-            raise ValueError("指定固定 distance 时不能同时开启 vergence")
+            raise ValueError("A fixed distance cannot be combined with vergence")
         return {"distance": d, "vergence": fg_raw.get("vergence", d is None)}
-    raise ValueError("fit_gaze 应为布尔值或含 distance / vergence 的对象")
+    raise ValueError("Use a boolean or an object with distance or vergence for fit_gaze")
 
 
 def prepare_views(
@@ -76,10 +77,11 @@ def prepare_views(
 ) -> list[dict]:
     """Validate and normalize raw view specs, enforcing workspace/allowlist sandbox on file paths."""
     if not isinstance(raw_views, list) or not raw_views:
-        raise LoomCastError(VALIDATION_ERROR, "views 至少需要一个视图")
+        raise LoomCastError(VALIDATION_ERROR, "Supply at least one view")
     prepared: list[dict] = []
     for i, row in enumerate(raw_views, 1):
         try:
+            row = identifiers.settings(row)
             keys(row, {"scene", "size", "image", "observed", "check", "register", "crown", "fit_gaze"})
             scene_raw = row.get("scene", default_scene)
             if isinstance(scene_raw, str):
@@ -87,18 +89,19 @@ def prepare_views(
                 scene = read_json(scene_path)
             else:
                 scene = deepcopy(scene_raw)
-            if not isinstance(scene, dict) or scene.get("model") != "头像":
-                raise ValueError(f"视图 {i} 需要头像 scene，不能拟合其他模型")
+            scene = identifiers.settings(scene)
+            if not isinstance(scene, dict) or scene.get("model") != "portrait":
+                raise ValueError(f"View {i} requires a portrait scene for fitting")
 
             if "size" not in row:
-                raise ValueError(f"视图 {i} 须提供正整数 size [宽,高]")
+                raise ValueError(f"View {i} requires a positive integer size [width, height]")
             size = row["size"]
             if (
                 not isinstance(size, (list, tuple))
                 or len(size) != 2
                 or any(type(d) is not int or d <= 0 for d in size)
             ):
-                raise ValueError("size 必须是正整数 [宽,高]")
+                raise ValueError("Use positive integers for size [width, height]")
             config = {"width": size[0], "height": size[1]}
 
             image_path = None
@@ -109,22 +112,22 @@ def prepare_views(
             for group in ("observed", "register", "check"):
                 pins = row.get(group, {})
                 if not isinstance(pins, dict) or (pins.keys() & targets.keys()):
-                    raise ValueError("observed、register 和 check 应按用途分列，同一点勿重复")
+                    raise ValueError("Assign each point to exactly one of observed, register and check")
                 for name, xy in pins.items():
                     if group == "observed":
                         x, y, sigma = vector(xy)
                         if sigma <= 0:
-                            raise ValueError(f"{name} 的读数误差须为正数")
+                            raise ValueError(f"Measurement uncertainty for {name} must be positive")
                     else:
                         x, y = vector(xy, 2)
                         sigma = None
                     if not (0 <= x < config["width"] and 0 <= y < config["height"]):
-                        raise ValueError(f"视图 {i} 参考点 {name} 在画面外，请检查尺寸和裁切")
+                        raise ValueError(f"View {i} has {name} outside the frame. Check size and crop")
                     targets[name] = ((x, y), sigma, group)
 
             crown = deepcopy(row.get("crown"))
             if not targets and crown is None:
-                raise ValueError("需要 observed、register、check 或 crown 中至少一类量取依据")
+                raise ValueError("Provide at least one measurement in observed, register, check or crown")
             if crown is not None:
                 keys(crown, {"outer", "inward", "range_px", "basis", "sigma_px"})
                 x, y = vector(crown["outer"], 2)
@@ -136,13 +139,13 @@ def prepare_views(
                     or hypot(dx, dy) < 1e-10
                     or not 0 <= lo <= hi
                 ):
-                    raise ValueError(f"视图 {i} 的发厚区间、内收方向或外发点不合法")
+                    raise ValueError(f"View {i} has an invalid hair thickness interval, inward direction or outer hair point")
                 if "sigma_px" in crown and (
                     scalar(crown["sigma_px"]) <= 0
                     or not isinstance(crown.get("basis"), str)
                     or not crown["basis"].strip()
                 ):
-                    raise ValueError("试算头高时请给出正的 sigma_px 和独立的发厚依据 basis")
+                    raise ValueError("Head height fitting requires positive sigma_px and an independent hair thickness estimate in basis")
 
             fg = _normalize_fit_gaze(row.get("fit_gaze"), i)
             prepared.append(
@@ -170,29 +173,29 @@ def effective_controls(nodes: dict) -> dict[str, float]:
 def controls(nodes: dict, adjust: dict):
     """A positive span is the largest allowed change in native units."""
     if not isinstance(adjust, dict):
-        raise ValueError("adjust 应为 字段分量 → 最大改变量")
+        raise ValueError("Map each component in adjust to its maximum change")
     for label, span in adjust.items():
-        match = re.fullmatch(r"([头颈眼鼻唇耳发]\.[^\[\]]+)((?:\[(?:0|[1-9][0-9]*)\])*)", label)
+        match = re.fullmatch(r"((?:Head|Neck|Eye|Nose|Lip|Ear|Hair)\.[^\[\]]+)((?:\[(?:0|[1-9][0-9]*)\])*)", label)
         if not match:
-            raise ValueError(f"{label} 不是当前模板可调的头颈节点")
+            raise ValueError(f"{label} is not an adjustable head or neck control in this template")
         key = match[1]
         if key in LEGACY_EYES:
-            raise ValueError("旧档眼睑三元组只读，请使用三项切面角")
+            raise ValueError("Legacy lid triplets are read-only. Use the three plane angles")
         if key in ANGULAR_FIELDS and key not in nodes:
-            raise ValueError(f"旧档没有 {key}，请另用完整新版模板拟合，不要混写两代眼部字段")
+            raise ValueError(f"This archive lacks {key}. Fit a complete current template to avoid mixing eye model versions")
         idx = [int(v) for v in re.findall(r"\[(\d+)\]", match[2])]
         if key in nodes:
             val = nodes[key]
         elif key in LID_CONTROLS and LID_ANGLES[0] in nodes:
             val = effective_controls(nodes)[key]
         else:
-            raise ValueError(f"{label} 不是当前模板可调的头颈节点")
+            raise ValueError(f"{label} is not an adjustable head or neck control in this template")
         for n in idx:
             if not isinstance(val, list) or n >= len(val):
-                raise ValueError(f"{label} 下标越界")
+                raise ValueError(f"Component index out of range for {label}")
             val = val[n]
         if isinstance(val, list) or scalar(span) <= 0:
-            raise ValueError(f"{label} 请指定标量或具体分量，并给出正的改动上限")
+            raise ValueError(f"Select a scalar or one component of {label} and give it a positive change limit")
         yield key, idx, scalar(val), span
 
 
@@ -214,7 +217,7 @@ def locate_sections(dna: dict, snap: dict, view: dict, *, tree=None) -> None:
         return
     cfg, pose, p = snap["config"], snap["scene"]["pose"], snap["projection"]
     if tree is None:
-        model, nodes = Builder(dna).build("头像", portrait_neck="颈" in pose)
+        model, nodes = Builder(dna).build("portrait", portrait_neck="Neck" in pose)
         tree = Construction(model["forms"], pose, nodes)
     jaw = Jaw.from_tree(tree)
     w, h = cfg["width"], cfg["height"]
@@ -225,20 +228,20 @@ def locate_sections(dna: dict, snap: dict, view: dict, *, tree=None) -> None:
         return cam.screen(point) if cam.near <= point[2] <= cam.far else None
 
     if view["crown"] is not None:
-        y, u, z, *_ = dna["nodes"]["头.截面"][-1]
-        p["cap_center"] = screen(tree.forms["头"].world((u, y, z)))
+        y, u, z, *_ = dna["nodes"]["Head.Section"][-1]
+        p["cap_center"] = screen(tree.forms["Head"].world((u, y, z)))
     for match in samples:
         name, part, row, side = match[0], match[1], int(match[2]), match[3]
-        profile = dna["nodes"][part + ".截面"]
+        profile = dna["nodes"][part + ".Section"]
         if part not in tree.forms or not 0 < row < len(profile) - 1:
-            raise ValueError(f"{name} 需要场景中实际存在的头或颈，且只能用内部截面行")
-        if part == "头" and jaw:
-            raise ValueError(f"{name} 需中性下颌，张口时改用有明确对应的面部点")
+            raise ValueError(f"{name} requires a head or neck in this scene and an interior section row")
+        if part == "Head" and jaw:
+            raise ValueError(f"{name} requires a neutral jaw. Use corresponding facial points for an open mouth")
         form = tree.forms[part]
-        axis = 2 if side in "左右" else 0
+        axis = 2 if side in ("Left", "Right") else 0
         direction = np.asarray(form.frame.rows)[:, axis]
         if cam.perspective or abs(np.dot(direction, cam.axes[2])) < 1 - 1e-9:
-            raise ValueError(f"{name} 要求相对{part}体正交平视，正背面量左右端，正侧面量前后端")
+            raise ValueError(f"Measure {name} in a level orthographic view of {part}. Use left and right ends in front or rear views and front and back ends in profile")
         world = form.world((LONGITUDE[side], profile[row][0], 0), "surface")
         xy = screen(world)
         inside = bool(xy and 0 <= xy[0] < w and 0 <= xy[1] < h)
@@ -248,12 +251,12 @@ def locate_sections(dna: dict, snap: dict, view: dict, *, tree=None) -> None:
             for key, other in tree.forms.items():
                 if key == part:
                     continue
-                test = jaw.occluded if key == "头" and jaw else occluded
+                test = jaw.occluded if key == "Head" and jaw else occluded
                 if test(other, starts, ends)[0]:
                     blocked.append(key)
         p["anchors"][name] = dict(
             form=part,
-            detail="截面取样",
+            detail="SectionSample",
             screen=xy,
             in_frame=inside,
             blocked_by=blocked,
@@ -284,9 +287,9 @@ def _trial_views(dna, views):
     models = {}
     for view in views:
         cfg, scene = view["config"], view["scene"]
-        neck = "颈" in scene["pose"]
+        neck = "Neck" in scene["pose"]
         if neck not in models:
-            models[neck] = Builder(dna).build("头像", portrait_neck=neck)
+            models[neck] = Builder(dna).build("portrait", portrait_neck=neck)
         model, nodes = models[neck]
         camera = camera_settings(scene, cfg)
         projector = Projector(camera, cfg, model, scene["pose"], nodes, guide_styles=styles,
@@ -301,26 +304,27 @@ def _trial_views(dna, views):
 
 def reason(name: str, pin: dict, projection: dict, hair: bool | None, view: dict) -> str | None:
     if not pin["in_frame"]:
-        return "投影出框"
+        return "Outside frame"
     if pin["blocked_by"]:
-        return "遮挡 " + "、".join(pin["blocked_by"])
-    if pin.get("detail") == "头面读数":
-        return "投影极值只复查外形"
+        return "Occluded by " + ", ".join(pin["blocked_by"])
+    if pin.get("detail") == "HeadMetrics":
+        return "Use projected extrema only to review the silhouette"
     if pin.get("estimated"):
-        return "投影估计点"
+        return "Estimated projection"
     if hair is False and name in projection["cranium"]["hair"]:
-        return "外发不参与头颈拟合"
+        return "Outer hair is excluded from head and neck fitting"
     if hair is True and name not in projection["cranium"]["hair"]:
-        return "发量阶段固定头颈"
-    opening = view["scene"].get("expression", {}).get(name[0] + "眼开度", 1)
-    if (name.endswith("闭合点") and opening) or (name.endswith(("上睑峰", "下睑低点")) and not opening):
-        return "眼睑状态不符"
+        return "The hair pass holds the head and neck fixed"
+    if name.endswith(("ClosedPoint", "UpperLidPeak", "LowerLidLow")):
+        opening = view["scene"].get("expression", {}).get(eye_side(name) + "EyeOpenness", 1)
+        if name.endswith("ClosedPoint") == bool(opening):
+            return "Incompatible eyelid state"
     if (
-        name.endswith(("基点", "眼球心", "颌枢", "眼窝", "耳根"))
-        or name in {"颅顶", "颅心", "颅底", "头根", "颈根", "枕后点", "枕底点", "顶后点"}
-        or name.endswith(("顶侧点", "耳后颅面"))
+        name.endswith(("ScalpRoot", "EyeballCenter", "JawPivot", "EyeSocket", "EarRoot"))
+        or name in {"Crown", "CranialCenter", "SkullBase", "HeadRoot", "NeckRoot", "Occiput", "OcciputBase", "RearCrown"}
+        or name.endswith(("CrownSide", "SkullBehindEar"))
     ):
-        return "内部点需由相关表面实测约束"
+        return "Constrain internal points with measurements on the corresponding surface"
     return None
 
 
@@ -329,7 +333,9 @@ def active_points(views: list[dict], projections: list[dict], hair: bool | None)
     for i, (view, p) in enumerate(zip(views, projections, strict=True)):
         for name, (xy, sigma, group) in view["targets"].items():
             if name not in p["anchors"]:
-                raise ValueError(f"视图 {i+1} 无定位点 {name}，请核对同版 anchors")
+                if name == "MouthCorner":
+                    raise ValueError(f"View {i+1} has an ambiguous mouth corner. Import the measurements in Calibration and choose LeftMouthCorner or RightMouthCorner")
+                raise ValueError(f"Unknown landmark {name} in view {i+1}. Check anchors for this version")
             pin = p["anchors"][name]
             if group == "observed" and not reason(name, pin, p, hair, view):
                 active.append((i, name, xy, sigma))
@@ -338,12 +344,12 @@ def active_points(views: list[dict], projections: list[dict], hair: bool | None)
 
 def lid_evidence(key: str, views: list[dict], projections: list[dict]) -> list[tuple]:
     depth, upper, lower = LID_CONTROLS
-    name = {depth: "外眦", upper: PEAKS[0], lower: PEAKS[1], **dict(zip(LID_ANGLES, LID_PINS))}[key]
-    rows = [r for r in active_points(views, projections, False) if r[1] in ("左" + name, "右" + name)]
+    name = {depth: "OuterCanthus", upper: PEAKS[0], lower: PEAKS[1], **dict(zip(LID_ANGLES, LID_PINS))}[key]
+    rows = [r for r in active_points(views, projections, False) if r[1] in ("Left" + name, "Right" + name)]
     if key in LID_ANGLES[:2]:
         neutral = []
         for row in rows:
-            eye = projections[row[0]]["face"]["openings"][row[1][0]]
+            eye = projections[row[0]]["face"]["openings"][eye_side(row[1])]
             if eye["openness"] == 1 and abs(eye["pitch_deg"]) < 1e-5:
                 neutral.append(row)
         return neutral or rows
@@ -351,7 +357,7 @@ def lid_evidence(key: str, views: list[dict], projections: list[dict]) -> list[t
         return rows
     groups: dict[tuple, list] = {}
     for row in rows:
-        i, side = row[0], row[1][0]
+        i, side = row[0], eye_side(row[1])
         if views[i]["scene"].get("gaze") is None:
             continue
         eye = projections[i]["face"]["openings"][side]
@@ -377,8 +383,8 @@ def crown_check(spec: dict, projection: dict) -> dict:
         sigma_px=spec.get("sigma_px"),
         inferred_segment=[[x + t * dx, y + t * dy] for t in (lo, hi)],
     )
-    pair = projection["cranium"]["hair"]["发顶"]
-    root, hair = (projection["anchors"][name]["screen"] for name in (pair["root"], "发顶"))
+    pair = projection["cranium"]["hair"]["HairTop"]
+    root, hair = (projection["anchors"][name]["screen"] for name in (pair["root"], "HairTop"))
     cap = projection["cap_center"]
     result.update(projected_root=root, projected_cap=cap, projected_hair=hair, distance_world=pair["distance"])
 
@@ -423,19 +429,19 @@ def bounded_fit(count: int, error, *, eye_depth: bool = False, lid: str | None =
                 step *= -1
                 probe = trial(x + step) if abs(x[i] + step[i]) <= 1 else None
             if probe is None:
-                raise _IllConditionedError("局部试探越界或受遮挡，请减少变量或核实镜头")
+                raise _IllConditionedError("A local probe went out of bounds or became occluded. Reduce variables or check the camera")
             columns.append((probe - residual) / step[i])
         jac = np.column_stack(columns)
         singular = np.linalg.svd(jac, compute_uv=False)
         if lid and (len(singular) < count or singular[-1] < 1.0):
-            needed = "斜侧外眦" if lid == LID_CONTROLS[0] else "定高弧与垂直中线的交点"
-            raise _IllConditionedError(f"本轮允许的投影变化小于读数误差，请补充{needed}实测")
+            needed = "outer canthus in an oblique view" if lid == LID_CONTROLS[0] else "intersection of the height arc and vertical meridian"
+            raise _IllConditionedError(f"The allowed change projects to less than the measurement uncertainty. Measure the {needed}")
         if eye_depth and (len(singular) < count or singular[-1] < 1.0):
             raise _IllConditionedError(
-                "在本轮步幅内，球半径或后退量的独立投影变化小于读数误差。请核实视线、固定弱项或增加有效视角"
+                "The independent effects of eye radius and recession fall below measurement uncertainty. Check gaze, freeze the weaker variable or add a view"
             )
         if len(singular) < count or singular[-1] < 1e-6 * max(1.0, singular[0]):
-            raise _IllConditionedError("这些视图不能独立确定选定分量，请冻结弱项或增加另一角度的实测点")
+            raise _IllConditionedError("These views cannot distinguish the selected components. Freeze a weak variable or measure from another angle")
         direction = np.linalg.solve(jac.T @ jac + np.eye(len(x)), -jac.T @ residual - x)
         for scale_step in (1.0, 0.5, 0.25, 0.125, 0.0625):
             y = np.clip(x + scale_step * direction, -1.0, 1.0)
@@ -453,7 +459,7 @@ def bounded_fit(count: int, error, *, eye_depth: bool = False, lid: str | None =
 def solve(base: dict, views: list[dict], params: list, active: list, hair, scalp: list, *, lid: str | None = None):
     import numpy as np
     if not active:
-        raise ValueError("需要可见实测点。推定的头皮区间不能独自决定头高")
+        raise ValueError("Provide visible measurements. A scalp interval alone cannot determine head height")
 
     def error(x):
         predictions = _trial_views(candidate(base, params, x), views)
@@ -462,13 +468,13 @@ def solve(base: dict, views: list[dict], params: list, active: list, hair, scalp
             p = predictions[i]
             pin = p["anchors"][name]
             if reason(name, pin, p, hair, views[i]):
-                raise ValueError(f"改动使 {name} 失去对应，请缩小步幅")
+                raise ValueError(f"The change breaks the correspondence for {name}. Reduce the step")
             result.extend((np.array(pin["screen"]) - target) / sigma)
         for i in scalp:
             spec = views[i]["crown"]
             check = crown_check(spec, predictions[i])
             if not check["projected_root"]:
-                raise ValueError("颅顶在相机深度范围之外")
+                raise ValueError("The crown lies outside the camera depth range")
             lo, hi = spec["range_px"]
             along = check["inward_px"]
             result.extend((
@@ -487,7 +493,7 @@ def calibrate_lid(key: str, dna: dict, views: list[dict], projections: list[dict
     evidence = []
     for i, name, target, sigma in rows:
         pin = projections[i]["anchors"][name]
-        eye = projections[i]["face"]["openings"][name[0]]
+        eye = projections[i]["face"]["openings"][eye_side(name)]
         evidence.append(dict(
             view=i + 1,
             point=name,
@@ -504,7 +510,7 @@ def calibrate_lid(key: str, dna: dict, views: list[dict], projections: list[dict
         before=current,
         after=current,
         stored=key in nodes,
-        status="本轮未选调，沿用输入值" if key in nodes else "本轮未选调，按读取器默认值计算",
+        status="Unselected in this pass. Kept the input value" if key in nodes else "Unselected in this pass. Used the default",
     )
     if key not in adjust:
         return dna, projections
@@ -512,15 +518,15 @@ def calibrate_lid(key: str, dna: dict, views: list[dict], projections: list[dict
     try:
         if not rows:
             if key == LID_CONTROLS[0]:
-                raise ValueError("需要可见外眦实测，不能用眶缘或睫毛代替")
+                raise ValueError("Measure a visible outer canthus directly. Avoid the orbital rim and eyelashes")
             if key in LID_ANGLES:
-                raise ValueError(f"需要同版可见的{LID_PINS[LID_ANGLES.index(key)]}与垂直中线交点的实测")
+                raise ValueError(f"Measure the visible intersection of {LID_PINS[LID_ANGLES.index(key)]} with the vertical meridian in the same model version")
             peak = PEAKS[LID_CONTROLS.index(key) - 1]
-            raise ValueError(f"需要同眼同开度、已知不同视线俯仰的{peak}实测")
+            raise ValueError(f"Measure {peak} on the same eye at the same opening and different known gaze pitches")
         if key == LID_CONTROLS[0]:
-            if all(abs(projections[i]["face"]["openings"][name[0]]["head_front_cosine"]) > 1 - 1e-7
+            if all(abs(projections[i]["face"]["openings"][eye_side(name)]["head_front_cosine"]) > 1 - 1e-7
                    for i, name, _, _ in rows):
-                raise ValueError("单靠正面眦距无法区分退深和横向读数误差，请补充斜侧外眦")
+                raise ValueError("Frontal canthus spacing cannot distinguish recession from lateral measurement error. Add an oblique outer canthus measurement")
         subset = sorted({row[0] for row in rows})
         indices = {i: j for j, i in enumerate(subset)}
         terms = [(indices[i], *data) for i, *data in rows]
@@ -528,19 +534,19 @@ def calibrate_lid(key: str, dna: dict, views: list[dict], projections: list[dict
         fitted = candidate(dna, params, step) if step[0] else dna
         updated = project_views(fitted, views)
     except ValueError as exc:
-        record.update(status="沿用输入值", reason=str(exc))
-        report["warnings"].append(f"{key} 未校准，{exc}")
+        record.update(status="Kept the input value", reason=str(exc))
+        report["warnings"].append(f"{key} remains uncalibrated. {exc}")
         return dna, projections
-    record.update(fitted=True, status="已独立试算，待复核", after=fitted["nodes"].get(key, current))
+    record.update(fitted=True, status="Fitted independently. Review required", after=fitted["nodes"].get(key, current))
     if key in LID_ANGLES[:2] and not any(
         e["openness"] == 1 and abs(e["pitch_deg"]) < 1e-5 for e in evidence
     ):
-        report["warnings"].append(f"{key} 缺少正视全开观测，试算依赖给定的开度、闭合角和随动比")
+        report["warnings"].append(f"{key} lacks a fully open frontal observation. The estimate depends on the supplied openness, closed angle and follow ratio")
     for item, (i, name, target, _) in zip(evidence, rows, strict=True):
         item["after_px"] = dist(updated[i]["anchors"][name]["screen"], target)
         used.add((i, name))
     if any(item["after_px"] > item["sigma_px"] for item in evidence):
-        report["warnings"].append(f"{key} 仍有偏差超过读数误差，请复核眦点、开度与视线")
+        report["warnings"].append(f"Residual error for {key} exceeds uncertainty. Check canthi, openness and gaze")
     if abs(step[0]) > 0.99999:
         report["limits_reached"].append(key)
     return fitted, updated
@@ -596,35 +602,35 @@ def calibrate_gaze(dna: dict, views: list[dict], projections: list[dict], report
             fitted=False,
             before=before_gaze,
             after=deepcopy(before_gaze),
-            status="证据不足，沿用输入视线",
+            status="Insufficient evidence. Kept the input gaze",
             evidence=[],
         )
         records.append(record)
         obs_eyes = []
         expression = view["scene"].get("expression", {})
-        for side in ("左", "右"):
-            name = side + "虹膜心"
+        for side in ("Left", "Right"):
+            name = side + "IrisCenter"
             entry = view["targets"].get(name)
-            if entry is not None and entry[2] == "observed" and expression.get(side + "眼开度", 1) > 0:
+            if entry is not None and entry[2] == "observed" and expression.get(side + "EyeOpenness", 1) > 0:
                 xy, sigma, _ = entry
                 obs_eyes.append((side, name, xy, sigma))
         if not obs_eyes:
-            record["reason"] = "需要未闭眼的左虹膜心或右虹膜心实测"
-            report["warnings"].append(f"视图 {i+1} 视线方向未校准，{record['reason']}")
+            record["reason"] = "Measure LeftIrisCenter or RightIrisCenter on an open eye"
+            report["warnings"].append(f"View {i+1} gaze remains uncalibrated. {record['reason']}")
             continue
 
         cfg = view["config"]
         w, h = cfg["width"], cfg["height"]
-        model, nodes = Builder(dna).build("头像", portrait_neck="颈" in view["scene"]["pose"])
+        model, nodes = Builder(dna).build("portrait", portrait_neck="Neck" in view["scene"]["pose"])
         tree = Construction(model["forms"], view["scene"]["pose"], nodes)
-        rows = tree.forms["头"].frame.rows
+        rows = tree.forms["Head"].frame.rows
         head_right = rotate(rows, (1, 0, 0))
         head_up = rotate(rows, (0, 1, 0))
         head_fwd = rotate(rows, (0, 0, 1))
         cam = Camera.create(camera_settings(view["scene"], cfg), w, h)
         spheres = updated[i]["eyes"]["spheres"]
-        c_left, r_left = spheres["左"]["center"], spheres["左"]["radius"]
-        c_right, r_right = spheres["右"]["center"], spheres["右"]["radius"]
+        c_left, r_left = spheres["Left"]["center"], spheres["Left"]["radius"]
+        c_right, r_right = spheres["Right"]["center"], spheres["Right"]["radius"]
         mid = mix(c_left, c_right, 0.5)
         ipd = dist(c_left, c_right)
 
@@ -644,16 +650,16 @@ def calibrate_gaze(dna: dict, views: list[dict], projections: list[dict], report
                 cam_pt = cam.camera(near_pt)
                 px_miss = dist(cam.screen(cam_pt), xy) if cam.near <= cam_pt[2] <= cam.far else float("inf")
                 if px_miss > max(3.0 * sigma, 3.0) or dot(n_hit, head_fwd) <= 0.02:
-                    invalid_reason = f"{name} 落在当前眼球轮廓外或背向，请先复核配准、眼窝位置或眼球半径"
+                    invalid_reason = f"{name} lies outside the eye outline or faces away. Check registration, eye socket or radius"
                     break
             elif dot(n_hit, head_fwd) <= 0.02:
-                invalid_reason = f"{name} 落在当前眼球轮廓外或背向，请先复核配准、眼窝位置或眼球半径"
+                invalid_reason = f"{name} lies outside the eye outline or faces away. Check registration, eye socket or radius"
                 break
             normals.append((side, n_hit))
 
         if invalid_reason:
             record["reason"] = invalid_reason
-            report["warnings"].append(f"视图 {i+1} 视线方向未校准，{invalid_reason}")
+            report["warnings"].append(f"View {i+1} gaze remains uncalibrated. {invalid_reason}")
             continue
 
         mean_dir = (
@@ -680,7 +686,7 @@ def calibrate_gaze(dna: dict, views: list[dict], projections: list[dict], report
         inv_lo, inv_hi = 1.0 / max_dist, 1.0 / min_dist
         if use_vergence:
             n_map = dict(normals)
-            nl, nr = n_map["左"], n_map["右"]
+            nl, nr = n_map["Left"], n_map["Right"]
             w0 = sub(c_left, c_right)
             b_val = dot(nl, nr)
             denom = 1.0 - b_val * b_val
@@ -724,7 +730,7 @@ def calibrate_gaze(dna: dict, views: list[dict], projections: list[dict], report
             for side, sphere in spheres.items():
                 delta = sub(target_pt, sphere["center"])
                 if dot(delta, head_fwd) <= 0 or dist(target_pt, sphere["center"]) <= sphere["radius"]:
-                    raise ValueError("共同注视点应在头部前方且位于眼球外")
+                    raise ValueError("The fixation point must lie in front of the head and outside the eyes")
                 point = add(sphere["center"], scale(unit(delta), sphere["radius"]))
                 local = cam.camera(point)
                 projected[side] = cam.screen(local) if cam.near <= local[2] <= cam.far else None
@@ -732,7 +738,7 @@ def calibrate_gaze(dna: dict, views: list[dict], projections: list[dict], report
             for side, name, xy, sigma in obs_eyes:
                 scr = projected[side]
                 if scr is None:
-                    raise ValueError(f"{name} 投影不可用")
+                    raise ValueError(f"No usable projection for {name}")
                 res.extend(((scr[0] - xy[0]) / sigma, (scr[1] - xy[1]) / sigma))
             if use_vergence:
                 res.append(1e-3 * (float(params[2]) - 1.0 / 25.0))
@@ -747,7 +753,7 @@ def calibrate_gaze(dna: dict, views: list[dict], projections: list[dict], report
                     probe = x.copy()
                     probe[k] += h_step
                     if not (lo[k] <= probe[k] <= hi[k]):
-                        raise ValueError("视线试探越界")
+                        raise ValueError("Gaze probe out of range")
                     r_probe, _ = eval_params(probe)
                     cols.append((r_probe - residual) / h_step)
                 jac = np.column_stack(cols)
@@ -773,30 +779,30 @@ def calibrate_gaze(dna: dict, views: list[dict], projections: list[dict], report
             trial_scene = {**view["scene"], "gaze": {"target": list(best_target)}}
             new_proj, _ = _project_one(dna, {**view, "scene": trial_scene})
         except (ValueError, np.linalg.LinAlgError) as exc:
-            record["reason"] = f"视线方向求解失败，{exc}"
-            report["warnings"].append(f"视图 {i+1} {record['reason']}")
+            record["reason"] = f"Unable to solve gaze direction. {exc}"
+            report["warnings"].append(f"View {i+1} · {record['reason']}")
             continue
 
-        hard_blockers = {"头", "鼻楔", "眼球背面", "眼窝遮挡", "闭眼"}
+        hard_blockers = {"Head", "NoseWedge", "EyeballBack", "SocketOcclusion", "ClosedEye"}
         blocked_reason = None
         lid_blocked = []
         for _, name, _, _ in obs_eyes:
             pin = new_proj["anchors"][name]
             if not pin["in_frame"]:
-                blocked_reason = f"拟合视线后 {name} 投影出框"
+                blocked_reason = f"{name} left the frame after gaze fitting"
                 break
             bad = [b for b in pin["blocked_by"] if b in hard_blockers]
             if bad:
-                blocked_reason = f"拟合视线后 {name} 被{'、'.join(bad)}遮挡"
+                blocked_reason = f"{name} is occluded by {', '.join(bad)} after gaze fitting"
                 break
-            if "眼睑" in pin["blocked_by"]:
+            if "Eyelids" in pin["blocked_by"]:
                 lid_blocked.append(name)
         if blocked_reason:
             record["reason"] = blocked_reason
-            report["warnings"].append(f"视图 {i+1} 视线方向未采纳，{blocked_reason}")
+            report["warnings"].append(f"View {i+1} rejected the fitted gaze. {blocked_reason}")
             continue
         for name in lid_blocked:
-            report["warnings"].append(f"视图 {i+1} 拟合视线后的 {name} 被当前眼睑遮挡，请复核上下睑切面角或开度")
+            report["warnings"].append(f"View {i+1} has {name} behind the eyelid after fitting gaze. Check lid plane angles and openness")
 
         solved_gaze = {"target": [float(v) for v in best_target]}
         working[i]["scene"]["gaze"] = solved_gaze
@@ -809,18 +815,18 @@ def calibrate_gaze(dna: dict, views: list[dict], projections: list[dict], report
         inv_d = float(x[2]) if use_vergence else fixed_inv
         record.update(
             fitted=True,
-            status="已独立试算，待复核",
+            status="Fitted independently. Review required",
             after=solved_gaze,
             head_angles_deg={"yaw": degrees(float(x[0])), "pitch": degrees(float(x[1]))},
             distance=1.0 / inv_d,
             vergence_fitted=use_vergence,
-            normals={s: list(new_proj["eyes"]["spheres"][s]["iris"]["normal"]) for s in ("左", "右")},
+            normals={s: list(new_proj["eyes"]["spheres"][s]["iris"]["normal"]) for s in ("Left", "Right")},
             fixation=new_proj["face"]["fixation"],
             evidence=evidence,
         )
         if any(item["after_px"] > item["sigma_px"] for item in evidence):
             report["warnings"].append(
-                f"视图 {i+1} 视线方向拟合后虹膜心偏差仍超过读数误差，请复核配准、眼窝位置、眼球半径或双眼共同注视假设"
+                f"View {i+1} still has an iris center residual above uncertainty. Check registration, eye socket, radius and shared fixation"
             )
     return working, updated
 
@@ -837,14 +843,14 @@ def eye_pairs(views: list[dict], projections: list[dict], key: str):
 
         if key in (GLOBE, INSET) and view.get("fit_gaze"):
             continue
-        for side in ("左", "右"):
-            pole = side + "虹膜心" if visible(side + "虹膜心") else None
+        for side in ("Left", "Right"):
+            pole = side + "IrisCenter" if visible(side + "IrisCenter") else None
             if key in (GLOBE, INSET):
                 if pole:
                     yield i, (pole,)
                 continue
-            prefix = side + "虹膜"
-            for axis in ("左右", "上下"):
+            prefix = side + "Iris"
+            for axis in (("Left", "Right"), ("Top", "Bottom")):
                 edges = tuple(prefix + d for d in axis if visible(prefix + d))
                 if len(edges) == 2:
                     yield i, edges
@@ -860,7 +866,7 @@ def eye_residual(views: list[dict], projections: list[dict], term: tuple):
     for name in names:
         pin = p["anchors"][name]
         if reason(name, pin, p, False, view):
-            raise ValueError(f"{name} 在复投后不可用，请核对遮挡和视线")
+            raise ValueError(f"{name} is unavailable after reprojection. Check occlusion and gaze")
         xy, sigma, _ = view["targets"][name]
         points.append(np.asarray(pin["screen"]) - xy)
         errors.append(sigma)
@@ -872,13 +878,13 @@ def eye_snapshot(dna: dict, projections: list[dict]) -> dict:
     nodes = dna["nodes"]
     ratios = {key: nodes[key] for key in (GLOBE, INSET)}
     pins = projections[0]["anchors"]
-    widths = {s: dist(pins[s + "内眦"]["world"], pins[s + "外眦"]["world"]) for s in "左右"}
+    widths = {s: dist(pins[s + "InnerCanthus"]["world"], pins[s + "OuterCanthus"]["world"]) for s in ("Left", "Right")}
     spheres = projections[0]["eyes"]["spheres"]
     lengths = {
         s: {
-            "球半径": eye["radius"],
-            "球心后退": widths[s] * ratios[INSET],
-            "虹膜半径": eye["iris_radius"],
+            "Eye radius": eye["radius"],
+            "Eye recession": widths[s] * ratios[INSET],
+            "Iris radius": eye["iris_radius"],
         }
         for s, eye in spheres.items()
     }
@@ -892,7 +898,7 @@ def eye_snapshot(dna: dict, projections: list[dict]) -> dict:
         defaulted=[k for k in LID_CONTROLS if k not in nodes],
         solid_angle_sr=nodes[IRIS],
         lengths=lengths,
-        iris_to_globe=lengths["右"]["虹膜半径"] / lengths["右"]["球半径"],
+        iris_to_globe=lengths["Right"]["Iris radius"] / lengths["Right"]["Eye radius"],
     )
 
 
@@ -908,7 +914,7 @@ def calibrate_eyes(dna: dict, views: list[dict], projections: list[dict], adjust
             delta, sigma = eye_residual(views, projections, term)
             evidence.append(dict(view=term[0] + 1, points=list(term[1]), sigma_px=sigma, before_px=hypot(*delta)))
         for k in group:
-            records[k] = dict(status="本轮未选调，沿用输入值", fitted=False, evidence=evidence)
+            records[k] = dict(status="Unselected in this pass. Kept the input value", fitted=False, evidence=evidence)
         if not selected:
             continue
         params = list(controls(dna["nodes"], selected))
@@ -920,29 +926,29 @@ def calibrate_eyes(dna: dict, views: list[dict], projections: list[dict], adjust
         try:
             if not terms:
                 raise ValueError(
-                    "缺少可见虹膜心" if key == GLOBE else "需同图同眼的可见对端，或一个可见边缘和实测中心"
+                    "No visible iris center" if key == GLOBE else "Use visible opposite edges or one visible edge and a measured center on the same eye in the same image"
                 )
             if len(selected) == 2 and len({i for i, _ in terms}) < 2:
-                raise ValueError("同时定球半径和后退量需独立视角或视线，单图请固定有依据的一项")
+                raise ValueError("Fitting both radius and recession requires independent views or gaze directions. With one image, fix a parameter supported by evidence")
             x = bounded_fit(len(params), error, eye_depth=key == GLOBE)
             next_dna = candidate(dna, params, x)
             updated = project_views(next_dna, views)
         except ValueError as exc:
             for k in selected:
-                records[k]["status"] = "证据不足或投影无效，沿用输入值"
+                records[k]["status"] = "Insufficient evidence or invalid projection. Kept the input value"
                 records[k]["reason"] = str(exc)
-            report["warnings"].append("、".join(selected) + " 未校准，" + str(exc))
+            report["warnings"].append(", ".join(selected) + " remains uncalibrated. " + str(exc))
             continue
         for row, term in zip(evidence, terms, strict=True):
             row["after_px"] = hypot(*eye_residual(views, updated, term)[0])
             used.update((term[0], name) for name in term[1])
         if any(item["after_px"] > item["sigma_px"] for item in evidence):
-            report["warnings"].append("、".join(selected) + " 仍有偏差超过读数误差，请复核边界、视线与几何约束")
-            axes = {names[0][-1] in "左右" for _, names in terms}
+            report["warnings"].append(", ".join(selected) + " still exceeds measurement uncertainty. Check edges, gaze and geometric constraints")
+            axes = {names[0].endswith(("Left", "Right")) for _, names in terms}
             if key == IRIS and len(axes) == 2:
-                report["warnings"].append("虹膜横纵读数不一致，请核对法向和遮挡")
+                report["warnings"].append("Horizontal and vertical iris measurements disagree. Check surface normals and occlusion")
         for k, value in zip(selected, x, strict=True):
-            records[k].update(status="已独立试算，待复核", fitted=True)
+            records[k].update(status="Fitted independently. Review required", fitted=True)
             if abs(value) > 0.99999:
                 report["limits_reached"].append(k)
         dna, projections = next_dna, updated
@@ -952,16 +958,16 @@ def calibrate_eyes(dna: dict, views: list[dict], projections: list[dict], adjust
 def report_view(view: dict, before: dict, after: dict, hair, use_crown: bool, used_names: set, after_view: dict | None = None) -> dict:
     after_view = view if after_view is None else after_view
     points = {}
-    roles = {"register": "配准复查", "check": "留出复核"}
+    roles = {"register": "Registration check", "check": "Holdout check"}
     for i, (name, (target, sigma, group)) in enumerate(view["targets"].items(), 1):
         pin = after["anchors"][name]
         prev = before["anchors"][name]
         skip = reason(name, prev, before, hair, view)
         role = (
             roles.get(group)
-            or ("参与拟合" if name in used_names else None)
+            or ("Fitted" if name in used_names else None)
             or skip
-            or ("实测对照" if hair is None else "未用于本轮独立校准")
+            or ("Measurement check" if hair is None else "Excluded from this independent calibration pass")
         )
         xy, old = pin["screen"], prev["screen"]
         previous_reason = reason(name, prev, before, None, view)
@@ -1001,15 +1007,15 @@ def report_view(view: dict, before: dict, after: dict, hair, use_crown: bool, us
     for key, projection in (("canthi_before", before), ("canthi", after)):
         result[key] = {
             side: {
-                k: projection["anchors"][side + "外眦"][k]
+                k: projection["anchors"][side + "OuterCanthus"][k]
                 for k in ("surface_world", "reference_world", "world")
             }
-            for side in ("左", "右")
+            for side in ("Left", "Right")
         }
     if view["crown"] is not None:
         result["crown_before"] = crown_check(view["crown"], before)
         result["crown"] = crown_check(view["crown"], after)
-        result["crown"]["role"] = "推定区间试算" if use_crown else "只复查"
+        result["crown"]["role"] = "Estimated interval fit" if use_crown else "Review only"
     return result
 
 
@@ -1044,75 +1050,77 @@ def fit_core(base_dna: dict, views: list[dict], adjust: dict) -> dict:
     """
     import numpy as np
     try:
+        base_dna = identifiers.archive(base_dna)
+        adjust = identifiers.keyed(adjust)
         source_dna = validate_dna(deepcopy(base_dna), base_dna["character"])
         params = list(controls(source_dna["nodes"], adjust))
     except ValueError as exc:
         raise LoomCastError(VALIDATION_ERROR, str(exc)) from exc
 
-    # Red line 1: Bare head and hair (发.*) cannot be fitted in the same round.
-    phases = {key.startswith("发.") for key, *_ in params}
+    # Red line 1: Bare head and hair (Hair.*) cannot be fitted in the same round.
+    phases = {key.startswith("Hair.") for key, *_ in params}
     if len(phases) > 1:
         raise LoomCastError(
             COUPLING_VIOLATION,
-            "头颈与外发须分两次拟合。先定裸头，再单独调发量",
-            hint="请将发.* 字段拆分到独立的一轮 fit_solve。",
+            "Fit the head and neck first, then fit hair volume separately",
+            hint="Move Hair.* fields to a separate fit_solve pass.",
         )
     hair = next(iter(phases), None)
 
-    # Red line 2: Crown interval head-height fit cannot move 头.颅顶 simultaneously.
+    # Red line 2: Crown interval head-height fit cannot move Head.Crown simultaneously.
     scalp = [
         i for i, v in enumerate(views)
-        if "sigma_px" in (v["crown"] or {}) and "头.半轴[1]" in adjust
+        if "sigma_px" in (v["crown"] or {}) and "Head.SemiAxes[1]" in adjust
     ]
-    if scalp and any(key.startswith("头.颅顶") for key in adjust):
+    if scalp and any(key.startswith("Head.Crown") for key in adjust):
         raise LoomCastError(
             COUPLING_VIOLATION,
-            "按头皮推定区间试算头高时保持颅顶锚点不动，勿同时改颅顶和顶盖高度",
-            hint="请移除头.颅顶* 或移除头.半轴[1]。",
+            "Hold the crown anchor fixed when estimating head height from a scalp interval. Avoid fitting both crown position and skull height",
+            hint="Remove Head.Crown components or Head.SemiAxes[1].",
         )
 
     independent = (*EYE_FIELDS, *LID_CONTROLS, *LID_ANGLES)
     geometry = [p for p in params if p[0] not in independent]
     depth, upper, lower = LID_CONTROLS
 
-    # Red line 6: 眼.睑褶 cannot be solved with 眼.上睑切面角 or 眼.上睑随动比.
-    if any(p[0] == "眼.睑褶" for p in geometry) and (LID_ANGLES[0] in adjust or upper in adjust):
+    # Red line 6: Eye.LidCrease cannot be solved with Eye.UpperLidPlaneAngle or Eye.UpperLidFollowRatio.
+    if any(p[0] == "Eye.LidCrease" for p in geometry) and (LID_ANGLES[0] in adjust or upper in adjust):
         raise LoomCastError(
             COUPLING_VIOLATION,
-            "先独立校准上睑切面角与随动比，再固定上睑校准眼.睑褶",
-            hint="请将眼.睑褶移到独立轮次。",
+            "Calibrate the upper lid plane angle and follow ratio independently. Freeze the lid before fitting Eye.LidCrease",
+            hint="Move Eye.LidCrease to a separate pass.",
         )
 
     # Red lines 4 & 5: Neutral anchors vs moving/depth controls.
-    for control, anchor in ((depth, "头.外眦"), (upper, LID_ANGLES[0]), (lower, LID_ANGLES[1])):
+    for control, anchor in ((depth, "Head.OuterCanthus"), (upper, LID_ANGLES[0]), (lower, LID_ANGLES[1])):
         if control in adjust and any(p[0] == anchor for p in params):
             raise LoomCastError(
                 COUPLING_VIOLATION,
-                f"先独立校准 {anchor}，再固定该点核对 {control}",
-                hint="请拆分中性锚点与退深/随动比到独立轮次。",
+                f"Calibrate {anchor} first. Hold it fixed while checking {control}",
+                hint="Separate the neutral anchor pass from depth and follow ratio fitting.",
             )
 
-    # Red line 4 (continued): 外眦退深比 vs 球体 / 内眦 / 眼窝.
+    # Rule 4 also separates outer canthus depth from the globe, inner canthus and socket.
     if depth in adjust and (GLOBE in adjust or INSET in adjust):
         raise LoomCastError(
             COUPLING_VIOLATION,
-            "球面外眦与球心和半径耦合，请先独立校准球体，再固定球体求退深",
-            hint="请先求解眼.球半径比/眼.球心后退比，再独立求解眼.外眦退深比。",
+            "The outer canthus depends on the eye center and radius. Fit the globe first and hold it fixed for the depth pass",
+            hint="Solve Eye.RadiusRatio and Eye.RecessionRatio before fitting Eye.OuterCanthusDepthRatio separately.",
         )
-    if depth in adjust and any(p[0] in ("头.内眦", "头.眼窝") for p in geometry):
+    if depth in adjust and any(p[0] in ("Head.InnerCanthus", "Head.EyeSocket") for p in geometry):
         raise LoomCastError(
             COUPLING_VIOLATION,
-            "先独立校准内眦和眼窝，再固定两者核对外眦退深",
-            hint="请将眼.外眦退深比移到独立轮次。",
+            "Calibrate the inner canthus and eye socket first. Hold both fixed for outer canthus depth",
+            hint="Move Eye.OuterCanthusDepthRatio to a separate pass.",
         )
 
-    # Red line 3: 头.眼窝 vs 眼.球半径比 / 眼.球心后退比.
-    socket = any(p[0] == "头.眼窝" for p in geometry)
+    # Red line 3: Head.EyeSocket vs Eye.RadiusRatio / Eye.RecessionRatio.
+    socket = any(p[0] == "Head.EyeSocket" for p in geometry)
     if socket and (GLOBE in adjust or INSET in adjust):
         raise LoomCastError(
             COUPLING_VIOLATION,
-            "请先单独核定眼窝位置，再用冻结的眼窝校准球半径和后退量",
-            hint="请先独立求解头.眼窝，再独立求解眼.球半径比/眼.球心后退比。",
+            "Determine the eye socket independently and hold it fixed while fitting radius and recession",
+            hint="Solve Head.EyeSocket before fitting Eye.RadiusRatio and Eye.RecessionRatio separately.",
         )
 
     try:
@@ -1132,7 +1140,7 @@ def fit_core(base_dna: dict, views: list[dict], adjust: dict) -> dict:
         warnings=[],
     )
     if LID_ANGLES[0] not in source_dna["nodes"]:
-        report["warnings"].append("旧版眼睑按原三元组复投，推算的睑角不写回")
+        report["warnings"].append("Reprojected legacy lid triplets without writing the inferred angles back")
     report["lid_calibration"] = {}
     report["gaze_calibration"] = []
 
@@ -1143,39 +1151,39 @@ def fit_core(base_dna: dict, views: list[dict], adjust: dict) -> dict:
             (i, name, xy, sigma)
             for i, name, xy, sigma in active
             if not before[i]["anchors"][name].get("eye")
-            or (socket and name[1:] == "虹膜心" and not views[i].get("fit_gaze"))
+            or (socket and name in ("LeftIrisCenter", "RightIrisCenter") and not views[i].get("fit_gaze"))
         ]
-        # Red line 7 (socket): fit_gaze views cannot solve 头.眼窝.
+        # Red line 7 (socket): fit_gaze views cannot solve Head.EyeSocket.
         if socket and not active:
             if has_gaze:
                 raise LoomCastError(
                     COUPLING_VIOLATION,
-                    "拟合眼窝位置需要视线已知的视图，不能仅靠开启 fit_gaze 的视图",
-                    hint="请补充未开启 fit_gaze 且虹膜心可见的视图。",
+                    "Socket fitting requires a known gaze direction. Views using fit_gaze alone are insufficient",
+                    hint="Add a view with a visible iris center and fit_gaze disabled.",
                 )
             raise LoomCastError(
                 ILL_CONDITIONED_FIT,
-                "拟合眼窝位置需要视线已知的视图，当前无可用虹膜心观测",
-                hint="请补充视线已知的正面或斜视虹膜心实测。",
+                "Socket fitting requires known gaze. No usable iris center measurements are available",
+                hint="Measure the iris center in a frontal or oblique view with known gaze.",
             )
-        reserved = {name for k, name in zip(LID_CONTROLS, ("外眦", *PEAKS)) if k in adjust}
+        reserved = {name for k, name in zip(LID_CONTROLS, ("OuterCanthus", *PEAKS)) if k in adjust}
         reserved.update(name for k, name in zip(LID_ANGLES, LID_PINS) if k in adjust)
         if upper in adjust:
-            reserved.add("睑褶")
-        active = [row for row in active if row[1][1:] not in reserved]
+            reserved.add("LidCrease")
+        active = [row for row in active if row[1].removeprefix("Left").removeprefix("Right") not in reserved]
 
     used = {(i, name) for i, name, *_ in active} if geometry else set()
     if scalp and active and not any(
-        before[i]["anchors"][name]["form"] == "头"
-        and before[i]["anchors"][name].get("detail") != "截面取样"
+        before[i]["anchors"][name]["form"] == "Head"
+        and before[i]["anchors"][name].get("detail") != "SectionSample"
         for i, name, *_ in active
     ):
         raise LoomCastError(
             VALIDATION_ERROR,
-            "按发厚试算头高需要另有可见面部实测，不能只靠截面或颈部点",
+            "Head height estimation from hair thickness also needs visible facial measurements. Sections and neck points alone are insufficient",
         )
     if len(scalp) == 1:
-        report["warnings"].append("只有一个视图提供头皮区间，建议仅可作推定。请另核裸头顶盖与侧面深度")
+        report["warnings"].append("Only one view provides a scalp interval. Treat the result as an estimate and check skull height and profile depth independently")
 
     working_views = views
     # Stage 1: geometry
@@ -1188,14 +1196,14 @@ def fit_core(base_dna: dict, views: list[dict], adjust: dict) -> dict:
             raise LoomCastError(
                 ILL_CONDITIONED_FIT,
                 str(exc),
-                hint="请补充独立角度的实测点、冻结弱项或缩小 adjust 步幅。",
+                hint="Add an independent view, freeze weak variables or reduce the limits in adjust.",
             ) from exc
         except (ValueError, np.linalg.LinAlgError) as exc:
             raise LoomCastError(VALIDATION_ERROR, str(exc)) from exc
         labels = [k for k in adjust if k not in independent]
         report["limits_reached"] = [k for k, val in zip(labels, x, strict=True) if abs(val) > 0.99999]
 
-    # Stage 2: 眼.外眦退深比
+    # Stage 2: Eye.OuterCanthusDepthRatio
     result, after = calibrate_lid(depth, result, working_views, after, adjust, report, used)
 
     # Red line 7 (globe/inset): fit_gaze views cannot be the sole source for globe radius/inset.
@@ -1203,25 +1211,25 @@ def fit_core(base_dna: dict, views: list[dict], adjust: dict) -> dict:
         gaze_has_iris = any(
             v.get("fit_gaze")
             and any(
-                (side + "虹膜心") in v["targets"] and v["targets"][side + "虹膜心"][2] == "observed"
-                for side in ("左", "右")
+                (side + "IrisCenter") in v["targets"] and v["targets"][side + "IrisCenter"][2] == "observed"
+                for side in ("Left", "Right")
             )
             for v in working_views
         )
         if gaze_has_iris:
             raise LoomCastError(
                 COUPLING_VIOLATION,
-                "开启 fit_gaze 的视图不能参与眼球半径比或球心后退比求解，请补充视线已知的视图",
-                hint="请提供未开启 fit_gaze 的已知视线视图，或先固定眼.球半径比与眼.球心后退比。",
+                "Views with fit_gaze enabled cannot determine eye radius or recession. Add a view with known gaze",
+                hint="Provide a known-gaze view with fit_gaze disabled or hold Eye.RadiusRatio and Eye.RecessionRatio fixed.",
             )
 
-    # Stage 3: 眼.球半径比 / 眼.球心后退比 (non-fit_gaze views only)
+    # Stage 3: Eye.RadiusRatio / Eye.RecessionRatio (non-fit_gaze views only)
     result, after, globe_fields = calibrate_eyes(
         result, working_views, after, adjust, report, used, groups=((GLOBE, INSET),)
     )
     # Stage 4: per-view gaze calibration
     working_views, after = calibrate_gaze(result, working_views, after, report, used)
-    # Stage 5: 眼.虹膜立体角
+    # Stage 5: Eye.IrisSolidAngle
     result, after, iris_fields = calibrate_eyes(
         result, working_views, after, adjust, report, used, groups=((IRIS,),)
     )
@@ -1234,13 +1242,13 @@ def fit_core(base_dna: dict, views: list[dict], adjust: dict) -> dict:
     changed = any(abs(start["width"][s] - end["width"][s]) > 1e-9 for s in start["width"])
     report["eye_calibration"] = dict(before=start, after=end, width_changed=changed, fields=fields)
     if changed and not all(k in fields and fields[k]["fitted"] for k in EYE_FIELDS):
-        report["warnings"].append("球面附着后的三维眦距 W 已改变，请复核球半径、球心后退和虹膜。未选调的参数沿用输入值")
+        report["warnings"].append("Spherical attachment changed the 3D canthus distance W. Check radius, recession and iris size. Unselected values stayed fixed")
     if hair is not True and IRIS not in adjust and fields[IRIS]["evidence"]:
-        report["warnings"].append("虹膜边缘本轮仅对照，校准时将眼.虹膜立体角列入 adjust")
+        report["warnings"].append("Iris edges were used for review only. Include Eye.IrisSolidAngle in adjust to calibrate them")
     report["active_points"] = len(used) if (params or has_gaze) else len(active)
     if params:
         if report["limits_reached"]:
-            report["warnings"].append("达到本轮改量上限，先复核配准与证据　" + "、".join(report["limits_reached"]))
+            report["warnings"].append("Change limit reached. Check registration and evidence for " + ", ".join(report["limits_reached"]))
         for key, *_ in params:
             original = source_dna["nodes"].get(key)
             if result["nodes"].get(key) != original:
@@ -1251,12 +1259,12 @@ def fit_core(base_dna: dict, views: list[dict], adjust: dict) -> dict:
         row = report_view(view, a, b, hair, i in scalp, {n for j, n in used if j == i}, after_view=work_view)
         report["views"].append(row)
         if "crown" in row:
-            for metric, label in (("distance_to_segment_px", "颅顶"), ("cap_distance_to_segment_px", "顶截面中心")):
+            for metric, label in (("distance_to_segment_px", "Crown"), ("cap_distance_to_segment_px", "Top section center")):
                 old, new = row["crown_before"].get(metric), row["crown"].get(metric)
                 if new is None:
-                    report["warnings"].append(f"视图 {i+1} {label} 在相机深度范围之外")
+                    report["warnings"].append(f"View {i+1} has {label} outside the camera depth range")
                 elif old is not None and new > old + 1e-5:
-                    report["warnings"].append(f"视图 {i+1} {label}离推定区间更远，请复核头高与配准")
+                    report["warnings"].append(f"View {i+1} moved {label} farther from the estimated interval. Check head height and registration")
         for name, item in row["points"].items():
             if (
                 item["used"]
@@ -1264,14 +1272,14 @@ def fit_core(base_dna: dict, views: list[dict], adjust: dict) -> dict:
                 and item["after_px"] is not None
                 and item["after_px"] > item["sigma"]
             ):
-                report["warnings"].append(f"视图 {i+1} {name} 的位置偏差超过读数误差，请另查眼窝、视线和中心")
+                report["warnings"].append(f"View {i+1} residual for {name} exceeds uncertainty. Check socket, gaze and center")
             if item["visibility_changed"]:
-                report["warnings"].append(f"视图 {i+1} {name} 的遮挡或出框状态变化")
+                report["warnings"].append(f"View {i+1} visibility or frame status changed for {name}")
             if item["group"] in ("register", "check") and (item["excluded_before"] or item["excluded_after"]):
                 why = item["excluded_after"] or item["excluded_before"]
-                report["warnings"].append(f"视图 {i+1} {name} 无法作有效的{item['role']}，{why}")
+                report["warnings"].append(f"View {i+1} cannot use {name} for {item['role']}. {why}")
             elif item["group"] == "check" and item["after_px"] > item["before_px"] + 1e-5:
-                report["warnings"].append(f"视图 {i+1} 留出点 {name} 的误差增大，请核对读数精度")
+                report["warnings"].append(f"View {i+1} holdout error increased for {name}. Check measurement precision")
     report["errors_px"] = error_summary(report["views"])
     return report
 
@@ -1408,13 +1416,13 @@ def fit_gaze(
         try:
             distance = scalar(distance)
         except ValueError as exc:
-            raise LoomCastError(VALIDATION_ERROR, f"distance 须为正数: {exc}") from exc
+            raise LoomCastError(VALIDATION_ERROR, f"distance must be positive. {exc}") from exc
         if distance <= 0:
-            raise LoomCastError(VALIDATION_ERROR, "distance 须为正数")
+            raise LoomCastError(VALIDATION_ERROR, "distance must be positive")
     if vergence is not None and type(vergence) is not bool:
-        raise LoomCastError(VALIDATION_ERROR, "vergence 须为布尔值")
+        raise LoomCastError(VALIDATION_ERROR, "vergence must be a boolean")
     if distance is not None and vergence is True:
-        raise LoomCastError(VALIDATION_ERROR, "指定固定 distance 时不能同时开启 vergence")
+        raise LoomCastError(VALIDATION_ERROR, "A fixed distance cannot be combined with vergence")
 
     fg_setting: bool | dict = True
     if distance is not None:

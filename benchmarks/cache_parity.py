@@ -25,13 +25,13 @@ def main():
     w, h = 960, 1200
     count = 0
     vertex_count = 0
-    dna = core.load_builtin_dna("基础女")
-    for model in ("头像", "全身", "半身", "手部"):
-        for dynamic in ((False, True) if model != "手部" else (False,)):
-            scene = core.make_scene(model, "两点", w, h)
+    dna = core.load_builtin_dna("base_female")
+    for model in ("portrait", "full_body", "half_body", "hand"):
+        for dynamic in ((False, True) if model != "hand" else (False,)):
+            scene = core.make_scene(model, "two_point", w, h)
             if dynamic:
-                scene.update(gaze={}, expression={"左眼开度": .53, "右眼开度": 0.})
-                scene["pose"]["下颌"] = {"rotation": [12, 0, 0]}
+                scene.update(gaze={}, expression={"LeftEyeOpenness": .53, "RightEyeOpenness": 0.})
+                scene["pose"]["Jaw"] = {"rotation": [12, 0, 0]}
             ref = OldCache.build(w, h, scene, dna)
             current = WorldGuideCache.build(w, h, scene, dna)
             for i, lens in enumerate(core.ANGLES):
@@ -52,7 +52,7 @@ def main():
                     vertex_count += len(x)
                 count += 1
             if dynamic:
-                scene["detail_marks"] = ["眼睑", "口唇", "鼻耳"]
+                scene["detail_marks"] = ["Eyelids", "Lips", "NoseAndEar"]
                 cache = WorldGuideCache.build(w, h, scene, dna)
                 for lens in core.ANGLES:
                     cam = Camera.create(camera_settings({**scene, "camera": {**scene["camera"], "lens": lens}},
@@ -62,8 +62,7 @@ def main():
                     cache._eye_motion = ()
                     y = cache._refresh_camera_dependent_eyes(cam)
                     cache._eye_motion = motion
-                    for u, v in zip(x, y):
-                        np.testing.assert_allclose(u, v, rtol=0, atol=1e-10)
+                    np.testing.assert_allclose(x, y, rtol=0, atol=1e-10)
             print("checked", count, vertex_count, flush=True)
 
 

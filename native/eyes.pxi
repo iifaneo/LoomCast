@@ -9,7 +9,7 @@ cdef inline Vec times(Vec v, double k) noexcept nogil:
 cdef inline Vec normalized(Vec v) except *:
     cdef double n = sqrt(inner(v,v))
     if n <= EPS:
-        raise ValueError("轴线长度为零，或相机向上方向与视线平行")
+        raise ValueError("The axis has zero length or the camera up vector is parallel to the viewing direction")
     return times(v, 1./n)
 
 
@@ -105,7 +105,7 @@ cdef class EyeMotion:
                 return start
             return -1
 
-        self.ring = offset("眼球截圈",65)
+        self.ring = offset("EyeballRing",65)
         if not self.dynamic:
             return
         self.cap = sphere["iris_radius"]
@@ -114,21 +114,21 @@ cdef class EyeMotion:
         self.openness = opening.openness
         self.crease = vec(folds)
         self.closed = angles[2]
-        self.iris, self.axis = offset("虹膜截圈",97), offset("视轴",2)
-        self.equator = offset("眼球赤道",129)
+        self.iris, self.axis = offset("IrisRing",97), offset("VisualAxis",2)
+        self.equator = offset("EyeballEquator",129)
         self.meridian = -1
         for k in range(129,132):
-            pos = offset("眼球垂直中线",k)
+            pos = offset("EyeMeridian",k)
             if pos >= 0:
                 self.meridian, self.count = pos, k
         for k in range(2):
             self.angle[k], self.gain[k] = angles[k], controls[k+1]
-            key = ("上睑","下睑")[k] if self.openness else "闭眼"
-            self.trace[k] = offset(key+"定高弧",25)
-            self.chord[k] = offset(key+"内直线",2)
-            self.arc[k] = offset(key+"外球弧",33)
-        for k, name in enumerate(("眼球心","虹膜心","虹膜左","虹膜右","虹膜上","虹膜下",
-                                  "上睑峰","下睑低点","闭合点","睑褶")):
+            key = ("UpperLid","LowerLid")[k] if self.openness else "ClosedEye"
+            self.trace[k] = offset(key+"HeightArc",25)
+            self.chord[k] = offset(key+"InnerLine",2)
+            self.arc[k] = offset(key+"OuterArc",33)
+        for k, name in enumerate(("EyeballCenter","IrisCenter","IrisLeft","IrisRight","IrisTop","IrisBottom",
+                                  "UpperLidPeak","LowerLidLow","ClosedPoint","LidCrease")):
             pos = marks.get(side+name,-1)
             self.marks[k] = pos if 0 <= pos < self.m else -1
 

@@ -39,22 +39,27 @@ struct Raster {
     // Own screen coordinates. A trial can disappear between two WM_PAINTs,
     // and a band must never read points from a discarded model.
     vector<Point> points;
-    int sourceWidth=0,sourceHeight=0;
+    int sourceWidth=0,sourceHeight=0,rightEdge=0;
     Point device(Point p) const { return {ox+scale*p.x,oy+scale*p.y}; }
 
-    void plan(const Drawing &drawing, const Model &model, const Json &state, int width, int height, double dpi) {
+    void plan(const Drawing &drawing, const Model &model, const Json &state, int width, int height, double dpi,
+              int leftMargin=0, int rightMargin=0) {
         sourceWidth=drawing.w; sourceHeight=drawing.h;
         points.resize(drawing.points.size());
         w=width; h=height;
-        scale=std::min(double(w)/drawing.w,double(h)/drawing.h);
-        ox=(w-drawing.w*scale)*.5; oy=(h-drawing.h*scale)*.5;
+        // Guides, the underlay and inverse pin picking share this transform.
+        const int left=std::min(leftMargin,w-1),right=std::max(left+1,w-rightMargin);
+        scale=std::min(double(right-left)/drawing.w,double(h)/drawing.h);
+        const double pad=(right-left-drawing.w*scale)*.5;
+        ox=left+pad; oy=(h-drawing.h*scale)*.5;
+        rightEdge=right-integer(pad);
         pixels.resize(w*bandHeight);
         mask.assign(w*bandHeight,0);
         inks.clear();
         inks.reserve(drawing.lines.size());
         const auto &visibility=state.at("pen_visibility");
         const double weight=state.at("stroke_scale");
-        for (int i=0;i<4;++i) {
+        for (int i=0;i<layerCount;++i) {
             const string &name=model.layers[i];
             if (!state.at("layer_visibility").at(name).get<bool>()) continue;
             const double opacity=state.at("layer_opacity").at(name);
@@ -77,7 +82,7 @@ struct Raster {
     }
     void prepareStrip(const Raster &source) {
         w=source.w; h=source.h;
-        scale=source.scale; ox=source.ox; oy=source.oy;
+        scale=source.scale; ox=source.ox; oy=source.oy; rightEdge=source.rightEdge;
         pixels.resize(w*bandHeight);
         mask.resize(w*bandHeight,0);
     }
@@ -123,7 +128,7 @@ struct Raster {
     template<class Underlay>
     void render(const Raster &source, int y, int bg, bool pass, double dpi,Underlay drawUnderlay) {
         top=y; bottom=std::min(y+bandHeight,h);
-        const int l=integer(ox), r=w-l, t=integer(oy), b=h-t;
+        const int l=integer(ox), r=rightEdge, t=integer(oy), b=h-t;
         const int cell=integer(16*dpi);
         for (int row=y;row<bottom;++row) {
             auto line=pixels.data()+(row-y)*w;
@@ -189,7 +194,7 @@ struct Surface {
     }
     void prepare(HWND hwnd, int width, int height, bool alpha) {
         require(width>0 && height>0 && width<=32768 && height<=32768 &&
-                uint64_t(width)*height<=100000000, "画布尺寸无效");
+                uint64_t(width)*height<=100000000, "Invalid canvas size");
         if (compositionChanged || alpha!=(glass || buffered)) {
             compositionChanged=false;
             bool composed=false;
@@ -226,9 +231,9 @@ struct Surface {
         dc=CreateCompatibleDC(screen);
         bitmap=CreateCompatibleBitmap(screen,width,height);
         ReleaseDC(nullptr,screen);
-        require(bitmap && dc,"无法创建显示画布");
+        require(bitmap && dc,"Cannot create the display canvas");
         original=SelectObject(dc,bitmap);
-        require(original && original!=HGDI_ERROR, "无法选择显示画布");
+        require(original && original!=HGDI_ERROR, "Cannot select the display canvas");
         w=width; h=height;
     }
     void upload(const Raster &r,HDC target) const {
@@ -244,14 +249,14 @@ struct Surface {
             POINT origin{};
             BLENDFUNCTION blend{AC_SRC_OVER,0,static_cast<BYTE>(integer(255*opacity)),AC_SRC_ALPHA};
             require(UpdateLayeredWindow(hwnd,nullptr,nullptr,&size,dc,&origin,0,&blend,ULW_ALPHA)!=FALSE,
-                    "无法刷新透明画布");
+                    "Cannot refresh the transparent canvas");
         } else {
             int alpha=bg==2 ? 242 : bg==3 ? 235 : 255;
             if (lastAlpha!=integer(opacity*alpha)) {
                 lastAlpha=integer(opacity*alpha);
                 // A colour key would allocate an additional full-frame surface.
                 require(SetLayeredWindowAttributes(hwnd,0,BYTE(lastAlpha),LWA_ALPHA)!=FALSE,
-                        "无法设置窗口透明度");
+                        "Cannot set window opacity");
             }
             RedrawWindow(hwnd,nullptr,nullptr,RDW_INVALIDATE|RDW_UPDATENOW|RDW_NOERASE);
         }

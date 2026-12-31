@@ -1,38 +1,73 @@
-"""Build the Windows resident canvas assets from the application and system UI font."""
+"""Build Windows canvas assets and bake bilingual toolbar labels from system fonts."""
 import argparse
+import json
 import os
+import re
 from pathlib import Path
 import struct
 
 from PIL import Image, ImageDraw, ImageFont
 
+from loomcast.localization import CATALOG_DIR
 from loomcast.stage.portable import build_catalog
 
 LABELS = (
-    "↗  拖出 SVG", "↗  拖出 4-SVG", "↗  拖出 PSD", "↗  拖出 PNG",
-    "控制台", "校准", "置顶", "穿透", "底色", "×",
-    "穿透叠图中  ·  Ctrl+Shift+O 恢复交互",
-    "热键被占用，已停用鼠标穿透",
-    "正在打开编辑器…", "已重置视角", "编辑器启动失败，画布已恢复",
-    "拖出文件至绘画软件  ·  右键切换格式", "微调控制台  ·  Tab",
-    "参考图校准  ·  Ctrl+Shift+C", "窗口置顶  ·  Ctrl+Shift+T",
-    "临时穿透叠图  ·  Ctrl+Shift+O", "透明 / 白纸 / 灰底 / 棋盘", "关闭窗口",
-    "正在更新画布…", "置顶热键被占用，请使用工具栏",
-    "注视点须在头部前方且位于眼球外",
+    "↗  Drag SVG", "↗  Drag 3 SVGs", "↗  Drag PSD", "↗  Drag PNG",
+    "Controls", "Calibrate", "Pin", "Overlay", "BG", "×",
+    "Click-through on · Ctrl+Shift+O to exit",
+    "Shortcut busy. Click-through disabled",
+    "Opening editor…", "View reset", "Editor unavailable. Canvas restored",
+    "Drag to your art app · Right-click for formats", "Controls  ·  Tab",
+    "Calibrate  ·  Ctrl+Shift+C", "Always on top  ·  Ctrl+Shift+T",
+    "Click-through overlay  ·  Ctrl+Shift+O", "Transparent / White / Gray / Checker", "Close window",
+    "Updating canvas…", "Pin shortcut busy. Use the toolbar",
+    "Aim in front of the head, outside the eyes",
+    "Chinese", "Switch to Chinese  ·  Ctrl+Shift+L",
 )
+DPIS = (96, 120, 144, 168, 192, 240, 288)
+
+
+def build_languages(out):
+    def read(name):
+        return json.loads((CATALOG_DIR / f"{name}.json").read_text(encoding="utf-8"))
+
+    native = read("zh_native")
+    names = read("zh_names")
+    ui = {**names, **read("zh_ui"), **native}
+    aliases = {value: key for key, value in names.items()}
+    if len(aliases) != len(names):
+        raise ValueError("Duplicate legacy identifier")
+    # Split once at build time. Most specific templates match first.
+    messages = []
+    for source, translation in read("zh_messages").items():
+        if source == "View {0}":
+            continue
+        parts = re.split(r"\{([0-9]+)\}", source)
+        messages.append([parts[::2], [int(n) for n in parts[1::2]], translation])
+    messages.sort(key=lambda row: sum(map(len, row[0])), reverse=True)
+    data = {"en": read("en_names"), "zh": ui, "aliases": aliases, "messages": messages}
+    (out / "language.json").write_text(
+        json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+    return native
 
 
 def render_labels(out, font_path):
-    # Store only the finished toolbar artwork, never package a font file.
-    for dpi in (96, 120, 144, 168, 192, 240, 288):
-        font = ImageFont.truetype(str(font_path), round(12*dpi/96))
-        with (out / f"toolbar-{dpi}.bin").open("wb") as stream:
-            for label in LABELS:
-                x, y, r, b = font.getbbox(label)
-                with Image.new("L", (r-x, b-y)) as image:
-                    ImageDraw.Draw(image).text((-x, -y), label, font=font, fill=255)
-                    stream.write(struct.pack("<HH", *image.size))
-                    stream.write(image.tobytes())
+    # Store only finished toolbar artwork. Keep font files on the build host.
+    native = build_languages(out)
+    for language in ("en", "zh"):
+        labels = (*LABELS[:-2], native["Chinese"], LABELS[-1]) if language == "en" else (
+            *(native[text] for text in LABELS[:-2]), "EN", native[LABELS[-1]]
+        )
+        for dpi in DPIS:
+            font = ImageFont.truetype(str(font_path), round(12*dpi/96))
+            with (out / f"toolbar-{language}-{dpi}.bin").open("wb") as stream:
+                for text in labels:
+                    x, y, r, b = font.getbbox(text)
+                    with Image.new("L", (r-x, b-y)) as image:
+                        ImageDraw.Draw(image).text((-x, -y), text, font=font, fill=255)
+                        stream.write(struct.pack("<HH", *image.size))
+                        stream.write(image.tobytes())
 
 
 def main():

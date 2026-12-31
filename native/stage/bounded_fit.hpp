@@ -9,7 +9,7 @@ struct BoundedFit {
     using Step=std::array<double,3>;
     using Residual=vector<double>;
     int count;
-    explicit BoundedFit(int n):count(n) {require(n>0 && n<=3,"不支持的试算维数");}
+    explicit BoundedFit(int n):count(n) {require(n>0 && n<=3,"Unsupported fit dimensions");}
 
     static double dot(const Residual &a,const Residual &b) {
         double sum=0;

@@ -10,16 +10,16 @@
       },
       "scene": {
         "version": 1,
-        "model": "头像",
+        "model": "portrait",
         "pose": {
-          "头": {
+          "Head": {
             "position": [
               0,
               0,
               0
             ]
           },
-          "颈": {
+          "Neck": {
             "rotation": [
               0,
               0,
@@ -28,7 +28,7 @@
           }
         },
         "camera": {
-          "lens": "平行",
+          "lens": "orthographic",
           "yaw": 18,
           "target": [
             0,
@@ -40,24 +40,24 @@
         "gaze": {}
       },
       "observed": {
-        "右虹膜心": [
+        "RightIrisCenter": [
           498.1971,
           550.8355,
           0.2
         ],
-        "右虹膜左": [
+        "RightIrisLeft": [
           470.4433,
           550.9561,
           0.2
         ],
-        "右虹膜右": [
+        "RightIrisRight": [
           527.9299,
           550.9561,
           0.2
         ]
       },
       "check": {
-        "右虹膜上": [
+        "RightIrisTop": [
           499.2992,
           521.7538
         ]
@@ -65,6 +65,6 @@
     }
   ],
   "adjust": {
-    "眼.虹膜立体角": 0.15
+    "Eye.IrisSolidAngle": 0.15
   }
 }

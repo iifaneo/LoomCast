@@ -5,7 +5,7 @@ namespace lc {
 constexpr const char *modes[]={"full","dim_occluded","visible_only"};
 inline int visibilityMode(const Json &state) {
     for (int i=0;i<3;++i) if (state.at("occlusion_mode")==modes[i]) return i;
-    throw std::runtime_error("未知的遮挡模式");
+    throw std::runtime_error("Unknown occlusion mode");
 }
 // Same ray test and sample locations as native/sight.pxi. A thin analytic
 // surface description is shared by every camera, without allocating a depth
@@ -26,32 +26,32 @@ struct Solid {
     explicit Solid(const Json &body) {
         name=body.at("name").get<string>();
         auto &shape=body.at("kind");
-        head=name=="头";
-        skull=head || name=="左耳" || name=="右耳";
-        neck=name=="颈";
+        head=name=="Head";
+        skull=head || name=="LeftEar" || name=="RightEar";
+        neck=name=="Neck";
         center=triple(body.at("origin"));
         radii=triple(body.at("radii"));
-        require(radii.x>eps && radii.y>eps && radii.z>eps,"无效的遮挡半径");
+        require(radii.x>eps && radii.y>eps && radii.z>eps,"Invalid occlusion radius");
         auto &m=body.at("rows");
         basis={triple(m.at(0)),triple(m.at(1)),triple(m.at(2))};
         if (shape=="box") kind=Box;
         else if (shape=="cylinder") kind=Cylinder;
         else if (shape=="ellipsoid") kind=Ellipsoid;
         else {
-            require(shape=="loft","未知的遮挡体块");
+            require(shape=="loft","Unknown occlusion solid");
             kind=Loft;
             half=triple(body.at("half"));
             rear=body.at("rear");base=body.at("base");
             span=body.at("center").get<double>()-base;
             auto &ys=body.at("heights"),&data=body.at("values"),&slopes=body.at("slopes");
             require(span>0 && ys.size()>=2 && ys.size()<=512 && data.size()==ys.size() &&
-                    slopes.size()==ys.size(),"无效的遮挡轮廓");
+                    slopes.size()==ys.size(),"Invalid occlusion outline");
             curves.reserve(ys.size()-1);
             for (size_t i=0;i+1<ys.size();++i) {
                 auto &seg=curves.emplace_back();
                 seg.start=ys.at(i);
                 seg.length=ys.at(i+1).get<double>()-seg.start;
-                require(seg.length>0,"无效的遮挡截面");
+                require(seg.length>0,"Invalid occlusion section");
                 for (int k=0;k<4;++k) {
                     double a=data.at(i).at(k),b=data.at(i+1).at(k);
                     double m=slopes.at(i).at(k).get<double>()*seg.length;
@@ -169,7 +169,7 @@ struct Visibility {
     void load(const wstring &path) {decode(readJson(path));}
     void decode(const Json &spec) {
         const auto &objects=spec.at("bodies");
-        require(objects.is_array() && !objects.empty() && objects.size()<256,"无效的遮挡体块");
+        require(objects.is_array() && !objects.empty() && objects.size()<256,"Invalid occlusion solid");
         vector<Solid> result;
         for (auto &body:objects) result.emplace_back(body);
         auto &hinge=spec.at("jaw");
@@ -178,7 +178,7 @@ struct Visibility {
         bodies.swap(result);
     }
     void adjust(const HeadMotion &motion,const Json &pose,const Neck &n,double opening) {
-        auto column=Axes::joint(pose,"颈");
+        auto column=Axes::joint(pose,"Neck");
         for (auto &body:bodies) {
             body.update(motion,column,n);
             body.posed=body.head && jaw && opening!=0.;
@@ -207,7 +207,7 @@ struct Visibility {
     template<typename Emit>
     void runs(const Camera &cam,const V *path,int count,const string &pen,const HeadMotion *motion,
               bool visibleOnly,Emit emit) const {
-        bool eye=pen=="眼球经纬" || pen=="球冠" || pen=="眼裂";
+        bool eye=pen=="EyeGrid" || pen=="IrisCap" || pen=="EyeOpening";
         auto test=[&](int k) {return hidden(cam,motion?motion->world(path[k]):path[k],eye);};
         int start=0;
         bool dim=test(0);

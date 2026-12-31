@@ -19,7 +19,7 @@ struct Source {
     explicit Source(const wstring &path) {
         file.open(path);
         LARGE_INTEGER size{};
-        require(GetFileSizeEx(file.h,&size) && size.QuadPart>=12,"参考图文件不完整");
+        require(GetFileSizeEx(file.h,&size) && size.QuadPart>=12,"Incomplete reference file");
         length=size.QuadPart;
     }
     static unsigned u16(const Byte *p,bool be=true) {
@@ -31,7 +31,7 @@ struct Source {
     void read(uint64_t at,void *target,unsigned size) {
         LARGE_INTEGER pos{};pos.QuadPart=at;
         require(at<=length && size<=length-at && SetFilePointerEx(file.h,pos,nullptr,FILE_BEGIN),
-                "参考图头部已截断");
+                "Truncated reference header");
         file.read(target,size);
     }
     bool exif(const Byte *p,size_t n) {
@@ -147,7 +147,7 @@ struct Reference {
             if (n && !source.exif(data,n)) return false;
         }
         require(source.w && source.h && source.w<=16384 && source.h<=16384 && uint64_t(source.w)*source.h<=40000000,
-                "参考图上限为 4000 万像素，单边不超过 16384");
+                "Reference limit is 40 megapixels and 16,384 pixels per side");
         boundW=limitW;boundH=limitH;
         orientation=source.orientation;
         bool transpose=orientation>=5;
@@ -182,8 +182,11 @@ inline wstring chooseImage(HWND owner) {
     wstring path(32768,L'\0');
     OPENFILENAMEW dlg{sizeof dlg};
     dlg.hwndOwner=owner;
-    dlg.lpstrFilter=L"参考图 (*.jpg, *.jpeg, *.png, *.bmp, *.webp)\0*.jpg;*.jpeg;*.png;*.bmp;*.webp\0";
-    dlg.lpstrTitle=L"选择参考图";
+    constexpr char pattern[]="Reference images (*.jpg, *.jpeg, *.png, *.bmp, *.webp)\0*.jpg;*.jpeg;*.png;*.bmp;*.webp\0";
+    const auto filter=wide(language::tr(string(pattern,sizeof(pattern)-1)));
+    dlg.lpstrFilter=filter.c_str();
+    const auto title=language::translated(L"Choose reference image");
+    dlg.lpstrTitle=title.c_str();
     dlg.lpstrFile=path.data();
     dlg.nMaxFile=DWORD(path.size());
     dlg.Flags=OFN_FILEMUSTEXIST|OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_EXPLORER;

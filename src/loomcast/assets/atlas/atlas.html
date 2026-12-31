@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>头颈 DNA 定位图谱</title>
+<title>Head and neck DNA atlas</title>
 <style>
 :root{--paper:#f7f6f1;--sheet:#fffefb;--ink:#1a3436;--line:#d8ded7;--teal:#086960;--orange:#c7511a;--muted:#566c6c}
 *{box-sizing:border-box}
-body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.6 "Microsoft YaHei","PingFang SC",sans-serif}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.6 "Segoe UI",system-ui,sans-serif}
 button,input,select{color:inherit;font:inherit;min-width:0;border:1px solid var(--line);border-radius:7px;background:var(--sheet);padding:6px 11px}
 button,select{cursor:pointer}
 button:hover{background:#eaf2ef}
@@ -15,20 +15,20 @@ button[aria-pressed=true]{color:#fff;background:var(--teal);border-color:var(--t
 :focus-visible{outline:3px solid #e99d49;outline-offset:2px}
 h1,h2,p{margin:0}
 h1{font-size:22px;letter-spacing:.06em}
-h2{font-size:23px;letter-spacing:.04em}
+h2{overflow-wrap:anywhere;font-size:23px;letter-spacing:.04em}
 small,.note,label{font-size:13px;color:var(--muted)}
 header,.row,.bar,.tabs,.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 header,.bar{justify-content:space-between}
 header{padding:16px 28px;background:var(--sheet);border-bottom:1px solid var(--line)}
 header b{font-weight:500;font-size:12px;letter-spacing:.14em;color:var(--teal);border-left:1px solid var(--line);padding-left:14px}
 header select{min-width:100px;max-width:250px}
-main{display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1510px;margin:auto}
+main{display:grid;grid-template-columns:285px minmax(0,1fr);max-width:1510px;margin:auto}
 aside{height:calc(100dvh - 76px);min-height:510px;position:sticky;top:0;display:flex;flex-direction:column;gap:10px;padding:22px 15px 16px 20px;border-right:1px solid var(--line)}
 aside .bar{padding:0 3px}
 .search{width:100%}
 #fields{overflow-y:auto;flex:1;padding:0 7px 5px 0}
 #fields strong{display:block;padding:13px 9px 6px;color:var(--muted);font-size:12px;font-weight:500}
-#fields button{display:block;text-align:left;width:100%;background:transparent;border-color:transparent;padding:5px 9px;font-size:14px}
+#fields button{overflow-wrap:anywhere;display:block;text-align:left;width:100%;background:transparent;border-color:transparent;padding:5px 9px;font-size:14px}
 #fields button:hover{background:#e9efeb}
 #fields [aria-pressed=true]{color:var(--teal);background:#dcedea;border-color:#c6dfd9;font-weight:700}
 #mobile{display:none}
@@ -36,7 +36,7 @@ article{padding:20px 28px 26px;min-width:0}
 #definition{background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:15px 20px;margin-bottom:16px}
 #tag{background:#e3eeea;color:#185f55;font-size:13px;padding:3px 8px;border-radius:5px}
 code{font:14px/1.5 Consolas,monospace;overflow-wrap:anywhere;background:#f3f3ee;padding:4px 8px;border-radius:6px}
-#description{margin:7px 0 3px;font-size:16px}
+#description{overflow-wrap:anywhere;margin:7px 0 3px;font-size:16px}
 #unit{color:var(--muted);font-size:13px}
 #levels{margin-top:9px}
 #pin{font-size:13px;padding:3px 9px;max-width:100%}
@@ -48,7 +48,7 @@ code{font:14px/1.5 Consolas,monospace;overflow-wrap:anywhere;background:#f3f3ee;
 #crownHint button{color:var(--teal);background:none;border:0;text-decoration:underline;text-underline-offset:3px;padding:0 3px}
 #level{max-width:100%}
 .toolbar{margin:0 0 10px;font-size:14px}
-.tabs{gap:4px;flex-wrap:nowrap}
+.tabs{gap:4px;flex-wrap:wrap}
 .tabs button{padding:4px 12px;font-size:14px}
 .panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 figure{margin:0;background:var(--sheet);border-radius:12px;overflow:hidden;border:1px solid var(--line);min-width:0}
@@ -59,11 +59,11 @@ canvas{display:block;width:100%;height:clamp(310px,calc(100dvh - 457px),660px);m
 .legend b{font-size:16px}
 .active{color:var(--teal)}
 .paired{color:var(--orange)}
-#pins{padding-top:10px;border-top:1px solid var(--line);font-size:14px;line-height:1.9}
+#pins{overflow-wrap:anywhere;padding-top:10px;border-top:1px solid var(--line);font-size:14px;line-height:1.9}
 #pins span{color:var(--muted);margin-right:10px}
-#hover{min-height:1.6em}
+#hover{overflow-wrap:anywhere;min-height:1.6em}
 @media(max-width:960px){
-main{grid-template-columns:190px minmax(0,1fr)}article{padding:15px}aside{padding:16px 10px}header{padding:12px 16px}#definition{padding:12px 15px}
+main{grid-template-columns:235px minmax(0,1fr)}article{padding:15px}aside{padding:16px 10px}header{padding:12px 16px}#definition{padding:12px 15px}
 .tabs button{padding:4px 9px}canvas{min-height:33vw}
 }
 @media(max-width:760px){
@@ -75,40 +75,41 @@ article{padding:12px 14px}#description{font-size:15px}#definition{margin-bottom:
 canvas{height:58vw;min-height:0}.legend{gap:4px 12px}
 }
 @media(max-width:450px){header label,header small{display:none}header select{min-width:75px;max-width:110px}button,input,select{padding:5px 7px;font-size:14px}#tag{font-size:12px}}
+@media(max-width:560px){.panels{grid-template-columns:1fr}canvas{height:100vw}.row{gap:6px}}
 </style>
 <header>
-  <div class="row"><h1>头颈 DNA 定位图谱</h1><b id="modelStatus"></b></div>
-  <div class="row"><label for="person">人物模板</label><select id="person" aria-label="人物模板"></select></div>
+  <div class="row"><h1>Head and neck DNA atlas</h1><b id="modelStatus"></b></div>
+  <div class="row"><label for="person">Character</label><select id="person" aria-label="Character"></select></div>
 </header>
 <main>
   <aside>
-    <div class="bar"><strong>节点索引</strong><small id="total"></small></div>
-    <input id="query" class="search" type="search" aria-label="搜索字段或点名" placeholder="搜索字段、点名或部位">
-    <select id="group" aria-label="按部位筛选"></select>
-    <select id="mobile" aria-label="选择字段"></select>
+    <div class="bar"><strong>Field index</strong><small id="total"></small></div>
+    <input id="query" class="search" type="search" aria-label="Search fields or landmarks" placeholder="Search fields and points">
+    <select id="group" aria-label="Filter by region"></select>
+    <select id="mobile" aria-label="Select a field"></select>
     <div id="fields"></div>
   </aside>
   <article>
     <section id="definition" aria-live="polite">
       <div class="bar">
-        <div class="row"><h2 id="title"></h2><span id="tag"></span><select id="pin" aria-label="单独查看定位点" hidden></select></div>
+        <div class="row"><h2 id="title"></h2><span id="tag"></span><select id="pin" aria-label="Isolate a landmark" hidden></select></div>
         <code id="value"></code>
       </div>
       <p id="description"></p><p id="unit"></p>
       <p id="pinNote" hidden></p>
       <div id="eyeHint" hidden></div>
-      <p id="crownHint" hidden>先扣除主发团的局部厚度，再核对<button id="cap">裸头顶截面</button>与<button id="pole">颅顶</button>。最后调<button id="topHair">发顶</button>，不计发髻和散丝。</p>
-      <div id="levels" hidden><select id="level" aria-label="截面取样高度"></select></div>
+  <p id="crownHint" hidden>Subtract local hair thickness. Compare the <button id="cap">top section</button> with <button id="pole">Crown</button>. Adjust <button id="topHair">HairTop</button> last, excluding buns and loose strands.</p>
+      <div id="levels" hidden><select id="level" aria-label="Section height"></select></div>
     </section>
     <div class="bar toolbar">
-      <div class="tabs" id="angles" aria-label="第二视图"></div>
-      <div class="row"><button id="zoom" aria-pressed="false">放大局部</button><button id="grid" aria-pressed="true">构造辅助</button></div>
+      <div class="tabs" id="angles" aria-label="Second view"></div>
+      <div class="row"><button id="zoom" aria-pressed="false">Zoom in</button><button id="grid" aria-pressed="true">Guides</button></div>
     </div>
     <div class="panels">
-      <figure><figcaption>正面 <small>纸面左右</small></figcaption><canvas id="first" aria-label="正面定位图"></canvas></figure>
-      <figure><figcaption id="other"></figcaption><canvas id="second" aria-label="另一角度定位图"></canvas></figure>
+  <figure><figcaption>Front <small>Left and right on paper</small></figcaption><canvas id="first" aria-label="Frontal landmarks"></canvas></figure>
+      <figure><figcaption id="other"></figcaption><canvas id="second" aria-label="Alternate view of landmarks"></canvas></figure>
     </div>
-    <div class="legend"><span><b class="active">●</b> 所选或关联点</span><span><b class="paired">◆</b> 发量配对点</span><span>辅助线按原笔色显示</span><span>· 其他定位点</span></div>
+  <div class="legend"><span><b class="active">●</b> Selected or related point</span><span><b class="paired">◆</b> Paired hair point</span><span>Guides use their original pen colors</span><span>· Other landmarks</span></div>
     <p id="pins"></p><p id="hover" class="note"></p>
   </article>
 </main>
@@ -117,25 +118,25 @@ canvas{height:58vw;min-height:0}.legend{gap:4px 12px}
 "use strict";
 const $=id=>document.getElementById(id), {fields,people,notes}=JSON.parse($("model").textContent);
 const primary="#00695e", accent="#c9521b", canvases=[$("first"),$("second")];
-let selected=fields.find(f=>f.key==="头.颅顶"), person=Object.values(people)[0], angle="侧面", zoom=false, grid=true, row=0, single="";
+let selected=fields.find(f=>f.key==="Head.Crown"), person=Object.values(people)[0], angle="Profile", zoom=false, grid=true, row=0, single="";
 const index=new Map();
 for(const field of [...fields].sort((a,b)=>a.related-b.related)){
   for(const pin of field.pins) if(!index.has(pin))index.set(pin,field);
 }
 for(const [hair,root] of Object.entries(person.roots)) if(!index.has(root))index.set(root,index.get(hair));
-const help="点选定位点切换字段。纸面左右以中性正面为准，转头后名称不变。";
+const help="Click a landmark to see its field. Left and right refer to the neutral front view, even when the head turns.";
 function option(parent,text,value){parent.add(new Option(text,value))}
 function button(parent,text,active,action){
   const el=document.createElement("button");el.textContent=text;el.setAttribute("aria-pressed",String(active));
   el.onclick=action;parent.append(el);return el;
 }
 for(const name of Object.keys(people))option($("person"),name,name);
-option($("group"),"全部部位","");
+option($("group"),"All regions","");
 for(const name of new Set(fields.map(f=>f.group)))option($("group"),name,name);
 function visible(){
-  const term=$("query").value.trim().toLowerCase();
+  const term=$("query").value.trim().toLowerCase().replace(/[\s._-]/g,"");
   return fields.filter(f=>(!$("group").value||f.group===$("group").value)
-    &&[f.key,f.name,f.body,...f.pins,...f.pins.map(k=>person.roots[k]||"")].join(" ").toLowerCase().includes(term));
+    &&[f.key,f.name,f.body,...f.pins,...f.pins.map(k=>person.roots[k]||"")].join(" ").toLowerCase().replace(/[\s._-]/g,"").includes(term));
 }
 function list(){
   const shown=visible(), panel=$("fields"), mobile=$("mobile");
@@ -148,7 +149,7 @@ function list(){
     button(panel,field.key,field===selected,()=>choose(field));
     option(mobile,field.key,field.key);
   }
-  if(!shown.length){panel.textContent="未找到匹配字段";option(mobile,"未找到匹配字段","")}
+  if(!shown.length){panel.textContent="No matching fields";option(mobile,"No matching fields","")}
   mobile.disabled=!shown.length;
   if(shown.length)mobile.value=selected.key;
 }
@@ -161,95 +162,102 @@ function choose(field,reveal=false,point=""){
   if(reveal)$("fields").querySelector('[aria-pressed="true"]')?.scrollIntoView({block:"nearest"});
 }
 function filter(){
-  const shown=visible(), point=$("query").value.trim(), exact=index.get(point);
+  const shown=visible(), term=$("query").value.trim().toLowerCase().replace(/[\s._-]/g,""),
+    point=[...index.keys()].find(name=>name.toLowerCase()===term), exact=index.get(point);
+  const match=shown.find(f=>f.key.toLowerCase().replace(/[._]/g,"")===term)||
+    shown.find(f=>f.key.split(".").pop().toLowerCase()===term);
   if(exact&&shown.includes(exact))choose(exact,false,point);
+  else if(match)choose(match);
   else if(shown.length&&!shown.includes(selected))choose(shown[0]);
   else{if(single){single="";details()}list()}
   $("fields").scrollTop=0;
 }
-function profile(){return selected.key.endsWith(".截面")}
-function isClosed(){return ["眼.闭合切面角","眼.闭合点"].includes(selected.key)}
+function profile(){return selected.key.endsWith(".Section")}
+function isClosed(){return ["Eye.ClosedPlaneAngle","Eye.ClosedPoint"].includes(selected.key)}
 function currentViews(){return isClosed()?person.closed:person.views}
 function chosenPaths(){
   if(!single)return selected.paths;
-  return selected.paths.filter(name=>name[0]===single[0]&&"左右".includes(single[0]));
+  const side=["Left","Right"].find(prefix=>single.startsWith(prefix));
+  return selected.paths.filter(name=>side&&name.startsWith(side));
 }
 function controlValue(key){
   const stored=person.values[key], amount=stored??person.defaults[key];
-  if(amount===undefined)return "未设";
-  const suffix=key.endsWith("立体角")?" sr":key.endsWith("切面角")?"°":
-    key.endsWith("半径比")||key.endsWith("后退比")?" W":"";
+  if(amount===undefined)return "Unset";
+  const suffix=key.endsWith("SolidAngle")?" sr":key.endsWith("PlaneAngle")?"°":
+    key.endsWith("RadiusRatio")||key.endsWith("RecessionRatio")?" W":"";
   const text=Array.isArray(amount)?JSON.stringify(amount):String(stored===null?+amount.toFixed(6):amount);
-  return (stored===null?"默认 ":"")+text+suffix;
+  return (stored===null?"Default ":"")+text+suffix;
 }
 function chosenPins(){return single?[single]:selected.pins}
 function paired(){
-  if(selected.key==="头.颅顶")return ["发顶"];
+  if(selected.key==="Head.Crown")return ["HairTop"];
   return chosenPins().map(k=>person.roots[k]).filter(Boolean);
 }
 function details(){
   const {key,kind,body,unit,pins,related}=selected, value=person.values[key], isRow=profile();
-  $("modelStatus").textContent=[person.legacy?"旧档兼容投影":"球面眼裂",person.calibration,isClosed()?"闭眼正交投影":"中性正交投影"].join(" · ");
-  $("title").textContent=key;$("tag").textContent=kind.split(" · ").map(k=>({"构":"构造参数","推":"推定","取":"可见时量取","锁":"共享只读","正中":"正中前突","盒":"盒坐标","曲":"曲面","偏":"局部偏移","弦":"弦上偏移","睑":"眼睑参数","比":"比例"}[k]||k)).join(" · ");$("description").textContent=body;
-  $("value").textContent=value===null?"未写入 · "+controlValue(key):JSON.stringify(isRow?value[row]:value).replaceAll(",",", ");
-  $("unit").textContent=isRow?"[ 高度, 横向中心, 前后中心, 半宽, 半深 ]　四点取截面的左、右、前、后端，重合时只见一点。":unit;
-  if(/\bW\b/.test(body+unit)||key.startsWith("眼.")||["头.内眦","头.外眦","头.眼窝"].includes(key))$("unit").textContent+="　W 为同侧内眦和绑定后的球面外眦的三维直线距离。";
-  if(/\bR\b/.test(body+unit))$("unit").textContent+="　R 为颅顶相对颅心的局部高度差。";
-  $("crownHint").hidden=!(key==="头.颅顶"||key==="发.顶量"||key==="头.截面"&&row===value.length-1);
+  $("modelStatus").textContent=[person.legacy?"Legacy eye model":"Spherical eye model",person.calibration,isClosed()?"Closed eyes":"Neutral pose","Orthographic"].join(" · ");
+  $("title").textContent=key;
+  $("tag").textContent=kind.split(" · ").map(k=>({Construct:"Construction",Infer:"Inferred",Measure:"Measure when visible",Lock:"Shared, read-only"}[k]||k)).join(" · ");
+  $("description").textContent=body;
+  $("value").textContent=value===null?"Omitted · "+controlValue(key):JSON.stringify(isRow?value[row]:value).replaceAll(",",", ");
+  $("unit").textContent=isRow?"[height, lateral center, depth center, half-width, half-depth]. Left, right, front and back endpoints may coincide on screen.":unit;
+  if(/\bW\b/.test(body+unit)||key.startsWith("Eye.")||["Head.InnerCanthus","Head.OuterCanthus","Head.EyeSocket"].includes(key))$("unit").textContent+=" W is the 3D distance from the inner canthus to the attached outer canthus of one eye.";
+  if(/\bR\b/.test(body+unit))$("unit").textContent+=" R is the local height from CranialCenter to Crown.";
+  $("crownHint").hidden=!(key==="Head.Crown"||key==="Hair.CrownVolume"||key==="Head.Section"&&row===value.length-1);
   const selector=$("pin");selector.hidden=pins.length<2;
-  selector.replaceChildren();option(selector,"全部定位点","");
+  selector.replaceChildren();option(selector,"All landmarks","");
   for(const name of pins)option(selector,name,name);
   selector.value=single;
   const point=single||(pins.length===1?pins[0]:"");
   const detail=notes[point]||notes[person.roots[point]]||"";
   $("pinNote").hidden=!detail;
-  $("pinNote").textContent=detail?((notes[point]?point:person.roots[point])+"　"+detail):"";
+  $("pinNote").textContent=detail?((notes[point]?point:person.roots[point])+" · "+detail):"";
   const eyeHint=$("eyeHint");
   eyeHint.replaceChildren();
-  eyeHint.hidden=!(key.startsWith("眼.")||["头.内眦","头.外眦","头.眼窝"].includes(key));
+  eyeHint.hidden=!(key.startsWith("Eye.")||["Head.InnerCanthus","Head.OuterCanthus","Head.EyeSocket"].includes(key));
   if(!eyeHint.hidden){
-    const labels={"眼.球半径比":"球半径","眼.球心后退比":"球心后退","眼.虹膜立体角":"虹膜立体角",
-      "眼.上睑切面角":"上睑","眼.下睑切面角":"下睑","眼.闭合切面角":"闭眼",
-      "眼.上睑峰":"上睑峰","眼.下睑低点":"下睑低点","眼.闭合点":"闭合点",
-      "眼.外眦退深比":"外眦退深","眼.上睑随动比":"上睑随动","眼.下睑随动比":"下睑随动"};
+    const labels={"Eye.RadiusRatio":"Radius","Eye.RecessionRatio":"Recession","Eye.IrisSolidAngle":"Iris solid angle",
+      "Eye.UpperLidPlaneAngle":"Upper lid","Eye.LowerLidPlaneAngle":"Lower lid","Eye.ClosedPlaneAngle":"Closed",
+      "Eye.UpperLidPeak":"Upper peak","Eye.LowerLidLow":"Lower low point","Eye.ClosedPoint":"Closed point",
+      "Eye.OuterCanthusDepthRatio":"Outer canthus depth","Eye.UpperLidFollowRatio":"Upper follow","Eye.LowerLidFollowRatio":"Lower follow"};
     for(const [k,name] of Object.entries(labels)){
       if(!(k in person.values))continue;
       const caption=name+" "+controlValue(k);
       button(eyeHint,caption,k===key,()=>choose(fields.find(f=>f.key===k),true));
     }
-    const eyes=currentViews()["正面"].eyes;
+    const eyes=currentViews()["Front"].eyes;
     const fmt=n=>(n>0?"+":"")+(100*n).toFixed(2)+"%";
     const readings=document.createElement("span");
-    readings.textContent=["左","右"].map(side=>{
+    readings.textContent=["Left","Right"].map(side=>{
       const {width,equator_heights:h}=eyes[side];
-      return side+"眼 W "+width.toFixed(5)+"　内眦 "+fmt(h.内眦)+"　外眦 "+fmt(h.外眦);
-    }).join("　/　")+"（相对赤道，以眼球半径为单位）";
+      return side+" eye W "+width.toFixed(5)+" · Inner "+fmt(h.InnerCanthus)+" · Outer "+fmt(h.OuterCanthus);
+    }).join(" / ")+" (heights relative to the equator, as a percentage of eye radius)";
     eyeHint.append(readings);
     const note=document.createElement("span");
-    note.textContent=isClosed()?"闭眼投影中两睑重合，随动归零。只看闭合点和同侧的一条内直线、一条外球弧。":
-      key==="眼.虹膜立体角"?["左","右"].map(side=>side+"眼法向 ("+eyes[side].iris.normal.map(x=>x.toFixed(4)).join(", ")+")").join("　/　"):
-      key.endsWith("随动比")?"此处视线俯仰为零。量随动需同眼、相同开度和不同视线俯仰的实测。":
-      "定高弧在球面上与垂直中线正交。内侧连直线，外侧接球弧。修改眼窝、球体或退深后重核眦距。";
+    note.textContent=isClosed()?"At closure the lids coincide and follow is zero. Check the closed point, one inner line and one outer arc on each eye.":
+      key==="Eye.IrisSolidAngle"?["Left","Right"].map(side=>side+" normal ("+eyes[side].iris.normal.map(x=>x.toFixed(4)).join(", ")+")").join(" / "):
+      key.endsWith("FollowRatio")?"Gaze pitch here is zero. Measure one eye at equal openness and different gaze pitches to fit follow.":
+      "The height arc meets the vertical meridian at right angles. The medial edge is straight and the lateral edge follows the globe. Recheck the canthus distance after changing the socket, globe or depth.";
     eyeHint.append(note);
   }
   $("levels").hidden=!isRow;
   if(isRow){
     const el=$("level");el.replaceChildren();
-    value.forEach(([y],i)=>option(el,"["+i+"]　y = "+y+"　"+person.rows[key[0]][i],i));el.value=row;
+    value.forEach(([y],i)=>option(el,"["+i+"] · y = "+y+" · "+person.rows[key.split(".")[0]][i],i));el.value=row;
   }
   const summary=$("pins");summary.replaceChildren();
-  const heading=document.createElement("span");heading.textContent=related?"关联参考":isRow?"本行截面":"投影定位";
-  summary.append(heading,[...chosenPins(),...chosenPaths()].join("、")||(isRow?person.rows[key[0]][row]:""));
-  if(isRow&&row>0&&row<value.length-1)summary.append("　"+key[0]+"截面["+row+"]左端、右端、前端、后端");
-  if(paired().length)summary.append("　配对　"+paired().join("、"));
+  const heading=document.createElement("span");heading.textContent=related?"Related points":isRow?"Section":"Landmarks";
+  summary.append(heading,[...chosenPins(),...chosenPaths()].join(", ")||(isRow?person.rows[key.split(".")[0]][row]:""));
+  if(isRow&&row>0&&row<value.length-1)summary.append(" · "+["Left","Right","Front","Back"].map(end=>key.split(".")[0]+"Section["+row+"]"+end+"End").join(", "));
+  if(paired().length)summary.append(" · Paired with "+paired().join(", "));
   $("hover").textContent=help;
   draw();
 }
 $("cap").onclick=()=>{
-  choose(fields.find(f=>f.key==="头.截面"),true);row=person.values[selected.key].length-1;details();
+  choose(fields.find(f=>f.key==="Head.Section"),true);row=person.values[selected.key].length-1;details();
 };
-$("pole").onclick=()=>choose(fields.find(f=>f.key==="头.颅顶"),true);
-$("topHair").onclick=()=>choose(fields.find(f=>f.key==="发.顶量"),true);
+$("pole").onclick=()=>choose(fields.find(f=>f.key==="Head.Crown"),true);
+$("topHair").onclick=()=>choose(fields.find(f=>f.key==="Hair.CrownVolume"),true);
 $("person").onchange=e=>{person=people[e.target.value];row=0;details()};
 $("query").oninput=filter;$("group").onchange=filter;
 $("mobile").onchange=e=>choose(fields.find(f=>f.key===e.target.value));
@@ -262,14 +270,14 @@ function draw(){
   for(const b of $("angles").children)b.setAttribute("aria-pressed",String(b.textContent===angle));
   $("other").textContent=angle;
   const views=currentViews();
-  plot(canvases[0],views["正面"]);plot(canvases[1],views[angle]);
+  plot(canvases[0],views["Front"]);plot(canvases[1],views[angle]);
 }
 function plot(canvas,view){
   const w=canvas.clientWidth,h=canvas.clientHeight,dpr=window.devicePixelRatio||1;
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);
   const focus=[...chosenPins(),...paired()].map(name=>({name,pt:view.pins[name],pair:!selected.pins.includes(name)}));
-  if(profile())view.profiles[selected.key[0]][row].forEach((pt,i)=>focus.push({pt,name:["左端","右端","前端","后端"][i]}));
+  if(profile())view.profiles[selected.key.split(".")[0]][row].forEach((pt,i)=>focus.push({pt,name:["LeftEnd","RightEnd","FrontEnd","BackEnd"][i]}));
   const highlighted=chosenPaths(),paths=view.paths.filter(([note])=>highlighted.includes(note));
   const extent=focus.map(f=>f.pt).concat(paths.flatMap(p=>p[2]));
   let k=Math.min((w-14)/1000,(h-16)/1200),cx=500,cy=600;
@@ -301,7 +309,7 @@ function plot(canvas,view){
   }
   for(const [name,pt] of Object.entries(view.pins)){
     if(!index.has(name))continue;
-    if(isClosed()?/(上睑峰|下睑低点)$/.test(name):name.endsWith("闭合点"))continue;
+    if(isClosed()?/(UpperLidPeak|LowerLidLow)$/.test(name):name.endsWith("ClosedPoint"))continue;
     const [x,y]=project(pt),field=index.get(name);
     const same=field.group===selected.group;
     dot(x,y,same?2.5:1.7,same?"#547776":"#a4b6b4");
@@ -319,19 +327,19 @@ function plot(canvas,view){
     }else{
       const other=labels.find(l=>Math.hypot(l.x-x,l.y-y)<5&&l.pair===pair);
       if(other){
-        if(other.name[0]==="左"&&name[0]==="右"&&other.name.slice(1)===name.slice(1))other.name="双"+name.slice(1);
+        if(other.name.startsWith("Left")&&name.startsWith("Right")&&other.name.slice(4)===name.slice(5))other.name="Both"+name.slice(5);
         continue;
       }
     }
     labels.push({name,x,y,color,pair});
   }
-  if(profile()&&labels.length===1)labels[0].name="四端重合";
+  if(profile()&&labels.length===1)labels[0].name="All ends coincide";
   if(w<230&&labels.length>2)return;
   const occupied=[];
-  ctx.font="600 "+(w<250?11:13)+"px Microsoft YaHei, sans-serif";
+  ctx.font="600 "+(w<250?11:13)+"px Segoe UI, sans-serif";
   labels.sort((a,b)=>Math.abs(b.x-w/2)-Math.abs(a.x-w/2));
   for(const {name,x,y,color,pair} of labels){
-    const tw=ctx.measureText(name).width+11;
+    const tw=Math.min(w-12,ctx.measureText(name).width+11);
     const right=paired().length===1?pair:x>=w/2;
     let tx=right?w-tw-6:6,ty=Math.max(13,Math.min(h-13,y));
     if(Math.abs(tx+tw/2-x)<tw/2+12)ty=Math.max(13,Math.min(h-13,y+(y>h/2?-31:31)));
@@ -342,7 +350,7 @@ function plot(canvas,view){
     const edge=right?tx:tx+tw;
     const len=Math.hypot(edge-x,ty-y)||1;stroke([[x+7*(edge-x)/len,y+7*(ty-y)/len],[edge,ty]],color,1);
     ctx.fillStyle="#fffefbf5";ctx.fillRect(tx,ty-10,tw,20);
-    ctx.fillStyle=color;ctx.textBaseline="middle";ctx.fillText(name,tx+5,ty);
+    ctx.fillStyle=color;ctx.textBaseline="middle";ctx.fillText(name,tx+5,ty,tw-10);
   }
 }
 function nearest(canvas,e){
@@ -356,7 +364,7 @@ function nearest(canvas,e){
 for(const c of canvases){
   c.onpointermove=e=>{
     const hit=nearest(c,e);c.style.cursor=hit?"pointer":"default";
-    $("hover").textContent=hit?hit.name+"　"+hit.field.key:help;
+    $("hover").textContent=hit?hit.name+" · "+hit.field.key:help;
   };
   c.onpointerleave=()=>{$("hover").textContent=help};
   c.onclick=e=>{const hit=nearest(c,e);if(hit)choose(hit.field,true,hit.name)};

@@ -1,5 +1,6 @@
 #pragma once
 #include "raster.hpp"
+#include "language.hpp"
 
 namespace lc {
 constexpr const char *backgrounds[]={"transparent","white","gray","checker"};
@@ -27,12 +28,14 @@ struct Label {
 };
 
 struct Toolbar {
-    std::array<Label,25> labels;
+    std::array<Label,27> labels;
+    bool translated=false;
     Label notice;
     int toastHeight=0;
-    static constexpr int custom=25;
+    static constexpr int custom=27, languageButton=7;
+    static int tooltip(int id) {return id==languageButton?26:id+15;}
     const Label &label(int i) const {return i==custom?notice:labels.at(i);}
-    RECT outer{}, buttons[7]{};
+    RECT outer{}, buttons[8]{};
     double dpi=1;
     int hover=-1, hint=-1, toast=-1, displayDpi=0;
     int px(int n) const { return integer(n*dpi); }
@@ -41,22 +44,23 @@ struct Toolbar {
         int nearest=96;
         for (int test:{120,144,168,192,240,288})
             if (abs(test-scale)<abs(nearest-scale)) nearest=test;
-        if (nearest==displayDpi) return;
+        if (nearest==displayDpi && translated==language::chinese) return;
         Handle f;
-        f.open(path+L"toolbar-"+std::to_wstring(nearest)+L".bin");
+        f.open(path+(language::chinese?L"toolbar-zh-":L"toolbar-en-")+std::to_wstring(nearest)+L".bin");
         for (auto &label:labels) {
             f.read(&label.w,2); f.read(&label.h,2);
-            require(label.w && label.w<=2400 && label.h && label.h<=128,"无效的工具栏图像");
+            require(label.w && label.w<=2400 && label.h && label.h<=128,"Invalid toolbar bitmap");
             label.pixels.resize(label.w*label.h);
             f.read(label.pixels.data(),DWORD(label.pixels.size()));
         }
+        translated=language::chinese;
         displayDpi=nearest;
     }
     void layout(int w) {
         bool compact=w<px(460);
-        const int widths[]={98,58,46,46,46,46,26};
+        const int widths[]={98,60,60,32,54,36,26,40};
         int x=5,y=5,right=0;
-        for (int i=0;i<7;++i) {
+        for (int i:{languageButton,0,1,2,3,4,5,6}) {
             if (compact && i==3) {x=5;y+=29;}
             buttons[i]={px(x),px(y),px(x+widths[i]),px(y+26)};
             right=std::max(right,x+widths[i]+5);
@@ -68,7 +72,7 @@ struct Toolbar {
     }
     int hit(int x,int y) const {
         if (!inRect(outer,x,y)) return -1;
-        for (int i=0;i<7;++i) if (inRect(buttons[i],x,y)) return i;
+        for (int i=0;i<8;++i) if (inRect(buttons[i],x,y)) return i;
         return -2;
     }
     void box(Raster &r, RECT rect, int radius, uint32_t rgb, uint32_t edge) const {
@@ -120,17 +124,18 @@ struct Toolbar {
         }
         if (r.top<outer.bottom && r.bottom>outer.top) {
             box(r,outer,10,0x14161d,0x393d47);
-            for (int i=0;i<7;++i) {
+            for (int i=0;i<8;++i) {
                 bool selected=(i==3 && pinned) || (i==1 && hud) || (i==2 && calibrating);
                 uint32_t fill=i==0 ? (hover==i ? 0x438cff : 0x235cba) :
                               i==6 && hover==i ? 0xb83440 :
                               selected ? 0x25416c : hover==i ? 0x3d4557 : 0x222633;
                 uint32_t border=selected || !i ? 0x6099ff : 0x394153;
                 box(r,buttons[i],6,fill,border);
-                labels.at(i ? i+3 : format).draw(r,buttons[i],i==4 && !allowed ? 0x777e8b : 0xf4f6ff);
+                int index=i==languageButton?25:i?i+3:format;
+                labels.at(index).draw(r,buttons[i],i==languageButton?0x9eccff:i==4 && !allowed?0x777e8b:0xf4f6ff);
             }
         }
-        if (hint>=0 && hint==hover) message(r,hint+15,outer.bottom+px(6),buttons[hint].left);
+        if (hint>=0 && hint==hover) message(r,tooltip(hint),outer.bottom+px(6),buttons[hint].left);
         if (toast>=0) message(r,toast,r.h-toastHeight);
     }
 };

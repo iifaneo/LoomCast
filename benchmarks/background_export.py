@@ -33,8 +33,8 @@ def test(exe, root):
         wait_for(client.is_alive)
         initial = client.stage_get()
         equal(expected.snapshot(), initial)
-        first = dict(scale=4, out_name="第一稿", formats=["psd", "png", "svg_layered", "svg_split", "ir"])
-        last = dict(scale=4, out_name="第二稿", formats=["psd", "png"], transparent=False)
+        first = dict(scale=4, out_name="First draft", formats=["psd", "png", "svg_layered", "svg_split", "ir"])
+        last = dict(scale=4, out_name="Second draft", formats=["psd", "png"], transparent=False)
         def export(payload):
             return StageIPCClient(ws)._request("POST", "/stage/export", payload, timeout=90)["result"]
         with ThreadPoolExecutor(1) as pool:

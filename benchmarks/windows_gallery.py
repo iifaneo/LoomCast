@@ -33,7 +33,7 @@ def exercise(exe, ws, native, count):
         client = StageIPCClient(ws, timeout=30)
         wait_for(client.is_alive, 60)
         hwnd = wait_for(lambda: find_window(proc.pid) if native else editor_window(set(session.pids())), 60)
-        assert client.stage_get()["scene"]["model"] == "头像"
+        assert client.stage_get()["scene"]["model"] == "portrait"
         if native:
             wait_for(lambda: gallery_count(hwnd) == count, 60)
         ready = 1000 * (time.perf_counter() - start)
@@ -68,7 +68,7 @@ def main():
         thumb = stage.render_thumbnail_bytes(ws)
         for i in range(args.count):
             scope = ("full", "camera_only", "camera_and_pose")[i % 3]
-            preset_save(ws, f"缩略图 {i:04d}", scope, stage.extract_preset_data(scope),
+            preset_save(ws, f"Thumbnail {i:04d}", scope, stage.extract_preset_data(scope),
                         pinned=i % 10 == 0, thumbnail_bytes=thumb)
         for repeat in range(args.repeats):
             order = ("current", "reference") if repeat % 2 else ("reference", "current")

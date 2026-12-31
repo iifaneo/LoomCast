@@ -9,6 +9,8 @@ import sys
 from PIL import Image
 import pytest
 
+from legacy_reference import canonical, legacy
+
 from loomcast.core.dna import OPTIONAL_NODES, load_builtin_dna
 from loomcast.core.eyes import SOLID_ANGLE
 from loomcast.core.lids import LID_ANGLES, LID_CONTROLS
@@ -45,13 +47,13 @@ def _load_source_fit():
 def _view(yaw=0, pitch_target=0, opening=1, gaze=None):
     scene = dict(
         version=1,
-        model="头像",
-        pose={"头": {"position": [0, 0, 0]}, "颈": {"rotation": [0, 0, 0]}},
-        camera=dict(lens="平行", yaw=yaw, target=[0, -0.1, 0], extent=1.5),
+        model="portrait",
+        pose={"Head": {"position": [0, 0, 0]}, "Neck": {"rotation": [0, 0, 0]}},
+        camera=dict(lens="orthographic", yaw=yaw, target=[0, -0.1, 0], extent=1.5),
         gaze={"target": [0, pitch_target, 3.7]} if gaze is None else gaze,
-        expression={"右眼开度": opening},
+        expression={"RightEyeOpenness": opening},
     )
-    return dict(size=[960, 1200], scene=scene, observed={"眉心": [480, 491, 1]})
+    return dict(size=[960, 1200], scene=scene, observed={"Glabella": [480, 491, 1]})
 
 
 def _observe(dna, row, *names, sigma=0.03):
@@ -59,20 +61,20 @@ def _observe(dna, row, *names, sigma=0.03):
     pins = project_views(dna, prepare_views(ws_dummy, [row]))[0]["anchors"]
     row["observed"] = {name: [*pins[name]["screen"], sigma] for name in names}
     for name in names:
-        assert pins[name]["in_frame"] and not pins[name]["blocked_by"], f"不可见模拟点 {name}"
+        assert pins[name]["in_frame"] and not pins[name]["blocked_by"], f"Simulated point is hidden · {name}"
     return row
 
 
 def _legacy_archive():
-    dna = load_builtin_dna("基础女")
+    dna = load_builtin_dna("base_female")
     for key in OPTIONAL_NODES:
         del dna["nodes"][key]
     for key in LID_ANGLES:
         del dna["nodes"][key]
     dna["nodes"].update({
-        "眼.上睑峰": [0.47, 0.203, 0.084],
-        "眼.下睑低点": [0.56, -0.112, 0.067],
-        "眼.闭合点": [0.51, -0.04, 0.07],
+        "Eye.UpperLidPeak": [0.47, 0.203, 0.084],
+        "Eye.LowerLidLow": [0.56, -0.112, 0.067],
+        "Eye.ClosedPoint": [0.51, -0.04, 0.07],
     })
     return dna
 
@@ -84,7 +86,7 @@ def _load_doc_cases():
     eyes_text = (SKILL_DIR / "references" / "eyes.md").read_text(encoding="utf-8")
     meas_cases = [json.loads(b) for b in re.findall(r"```json\s*(.*?)\s*```", meas_text, re.S)]
     eyes_cases = [json.loads(b) for b in re.findall(r"```json\s*(.*?)\s*```", eyes_text, re.S)]
-    return meas_cases, eyes_cases
+    return canonical(meas_cases), canonical(eyes_cases)
 
 
 def _assert_reports_close(lc_report: dict, src_report: dict, tol: float = 1e-6):
@@ -113,47 +115,51 @@ def test_parity_5_core_fitting_cases(tmp_path):
     src_fit = _load_source_fit()
     meas_cases, eyes_cases = _load_doc_cases()
     ws = Workspace(tmp_path / "ws")
-    base = load_builtin_dna("基础女")
+    base = load_builtin_dna("base_female")
 
-    # 1. Jaw turn 3-view (with estimated 颊面分界落点 excluded)
-    jaw = next(c for c in meas_cases if "头.下颌角[0]" in c.get("adjust", {}))
+    def reference(case, adjust):
+        views = src_fit.views_for(legacy(case["views"]), SKILL_DIR, CONFIG, None)
+        return canonical(src_fit.fit(legacy(base), list(views), legacy(adjust)))
+
+    # 1. Jaw turn 3-view (with estimated CheekSplit excluded)
+    jaw = next(c for c in meas_cases if "Head.JawAngle[0]" in c.get("adjust", {}))
     jaw_with_est = deepcopy(jaw)
-    jaw_with_est["views"][1]["observed"]["右颊面分界落点"] = [100, 200, 0.01]
+    jaw_with_est["views"][1]["observed"]["RightCheekSplit"] = [100, 200, 0.01]
     lc_jaw = fit_core(base, prepare_views(ws, jaw_with_est["views"]), jaw_with_est["adjust"])
-    src_jaw = src_fit.fit(base, list(src_fit.views_for(jaw_with_est["views"], SKILL_DIR, CONFIG, None)), jaw_with_est["adjust"])
+    src_jaw = reference(jaw_with_est, jaw_with_est["adjust"])
     _assert_reports_close(lc_jaw, src_jaw)
-    assert lc_jaw["views"][1]["points"]["右颊面分界落点"]["excluded_before"] == "投影估计点"
-    assert not lc_jaw["views"][1]["points"]["右颊面分界落点"]["used"]
+    assert lc_jaw["views"][1]["points"]["RightCheekSplit"]["excluded_before"] == "Estimated projection"
+    assert not lc_jaw["views"][1]["points"]["RightCheekSplit"]["used"]
 
     # 2. Eye globe & iris 3-view (known gaze)
-    eye_case = next(c for c in eyes_cases if "眼.球半径比" in c.get("adjust", {}))
+    eye_case = next(c for c in eyes_cases if "Eye.RadiusRatio" in c.get("adjust", {}))
     lc_eye = fit_core(base, prepare_views(ws, eye_case["views"]), eye_case["adjust"])
-    src_eye = src_fit.fit(base, list(src_fit.views_for(eye_case["views"], SKILL_DIR, CONFIG, None)), eye_case["adjust"])
+    src_eye = reference(eye_case, eye_case["adjust"])
     _assert_reports_close(lc_eye, src_eye)
 
     # 3. Unknown gaze + iris chained fit
     gaze_case = next(c for c in eyes_cases if any(v.get("fit_gaze") for v in c["views"]))
     lc_gaze = fit_core(base, prepare_views(ws, gaze_case["views"]), gaze_case["adjust"])
-    src_gaze = src_fit.fit(base, list(src_fit.views_for(gaze_case["views"], SKILL_DIR, CONFIG, None)), gaze_case["adjust"])
+    src_gaze = reference(gaze_case, gaze_case["adjust"])
     _assert_reports_close(lc_gaze, src_gaze)
     assert lc_gaze["gaze_calibration"][0]["fitted"]
     for a, b in zip(lc_gaze["gaze_calibration"][0]["after"]["target"], src_gaze["gaze_calibration"][0]["after"]["target"]):
         assert abs(a - b) < 1e-6
 
     # 4. Orthographic neck cross-section fit
-    neck_case = next(c for c in meas_cases if "颈.半轴[0]" in c.get("adjust", {}))
+    neck_case = next(c for c in meas_cases if "Neck.SemiAxes[0]" in c.get("adjust", {}))
     lc_neck = fit_core(base, prepare_views(ws, neck_case["views"]), neck_case["adjust"])
-    src_neck = src_fit.fit(base, list(src_fit.views_for(neck_case["views"], SKILL_DIR, CONFIG, None)), neck_case["adjust"])
+    src_neck = reference(neck_case, neck_case["adjust"])
     _assert_reports_close(lc_neck, src_neck)
 
     # 5. Scalp thickness interval head-height fit
-    head_case = next(c for c in meas_cases if "头.外眦[0]" in c.get("adjust", {}))
+    head_case = next(c for c in meas_cases if "Head.OuterCanthus[0]" in c.get("adjust", {}))
     crown_case = deepcopy(head_case)
-    crown_case["views"][0]["crown"]["basis"] = "贴发参考内弧推定"
+    crown_case["views"][0]["crown"]["basis"] = "Estimated from inner hair contour"
     crown_case["views"][0]["crown"]["sigma_px"] = 6.0
-    crown_adjust = {"头.半轴[1]": 0.08}
+    crown_adjust = {"Head.SemiAxes[1]": 0.08}
     lc_crown = fit_core(base, prepare_views(ws, crown_case["views"]), crown_adjust)
-    src_crown = src_fit.fit(base, list(src_fit.views_for(crown_case["views"], SKILL_DIR, CONFIG, None)), crown_adjust)
+    src_crown = reference(crown_case, crown_adjust)
     _assert_reports_close(lc_crown, src_crown)
 
 
@@ -161,18 +167,18 @@ def test_parity_5_core_fitting_cases(tmp_path):
 
 def test_fit_gaze_binocular_vergence_and_check_ignores_gaze(tmp_path):
     ws = Workspace(tmp_path / "ws")
-    base = load_builtin_dna("基础女")
+    base = load_builtin_dna("base_female")
     true_target = [2.5, -0.4, 14.0]
     row_true = _view(yaw=12, gaze={"target": true_target})
-    _observe(base, row_true, "左虹膜心", "右虹膜心", sigma=0.2)
+    _observe(base, row_true, "LeftIrisCenter", "RightIrisCenter", sigma=0.2)
     row_input = deepcopy(row_true)
     row_input["scene"]["gaze"] = {}
 
-    chk = fit_check(ws, "基础女", [{**row_input, "fit_gaze": True}], "gaze_chk")
+    chk = fit_check(ws, "base_female", [{**row_input, "fit_gaze": True}], "gaze_chk")
     assert chk["gaze_calibration"] == []
     assert chk["gaze_after"] == []
 
-    res = fit_gaze(ws, "基础女", [row_input], "gaze_3dof", vergence=True)
+    res = fit_gaze(ws, "base_female", [row_input], "gaze_3dof", vergence=True)
     assert res["gaze_calibration"][0]["fitted"] is True
     assert res["gaze_calibration"][0]["vergence_fitted"] is True
     assert res["errors_px"]["used"]["max_after_px"]["error"] < 0.2
@@ -182,57 +188,57 @@ def test_fit_gaze_binocular_vergence_and_check_ignores_gaze(tmp_path):
 
 def test_seven_coupling_red_lines(tmp_path):
     ws = Workspace(tmp_path / "ws")
-    base = load_builtin_dna("基础女")
+    base = load_builtin_dna("base_female")
     views = prepare_views(ws, [_view(yaw=30)])
 
     # Rule 1: bare head + hair mixed
     with pytest.raises(LoomCastError) as exc:
-        fit_core(base, views, {"头.鼻尖[2]": 0.05, "发.顶量[1]": 0.04})
+        fit_core(base, views, {"Head.NoseTip[2]": 0.05, "Hair.CrownVolume[1]": 0.04})
     assert exc.value.code == COUPLING_VIOLATION
 
-    # Rule 2: crown sigma_px + 头.半轴[1] + 头.颅顶
+    # Rule 2: crown sigma_px + Head.SemiAxes[1] + Head.Crown
     v_crown = prepare_views(ws, [{
         **_view(yaw=0),
         "crown": {"outer": [480, 69], "inward": [0, 1], "range_px": [50, 62], "basis": "ref", "sigma_px": 5},
     }])
     with pytest.raises(LoomCastError) as exc:
-        fit_core(base, v_crown, {"头.半轴[1]": 0.05, "头.颅顶[1]": 0.02})
+        fit_core(base, v_crown, {"Head.SemiAxes[1]": 0.05, "Head.Crown[1]": 0.02})
     assert exc.value.code == COUPLING_VIOLATION
 
-    # Rule 3: 头.眼窝 + 眼.球半径比 / 眼.球心后退比
-    for peer in ("眼.球半径比", "眼.球心后退比"):
+    # Rule 3: Head.EyeSocket + Eye.RadiusRatio / Eye.RecessionRatio
+    for peer in ("Eye.RadiusRatio", "Eye.RecessionRatio"):
         with pytest.raises(LoomCastError) as exc:
-            fit_core(base, views, {"头.眼窝[1]": 0.02, peer: 0.05})
+            fit_core(base, views, {"Head.EyeSocket[1]": 0.02, peer: 0.05})
         assert exc.value.code == COUPLING_VIOLATION
 
-    # Rule 4: 眼.外眦退深比 + 头.外眦 / 头.内眦 / 头.眼窝 / 眼.球半径比 / 眼.球心后退比
-    for peer in ("头.外眦[0]", "头.内眦[0]", "头.眼窝[1]", "眼.球半径比", "眼.球心后退比"):
+    # Rule 4: Eye.OuterCanthusDepthRatio + Head.OuterCanthus / Head.InnerCanthus / Head.EyeSocket / Eye.RadiusRatio / Eye.RecessionRatio
+    for peer in ("Head.OuterCanthus[0]", "Head.InnerCanthus[0]", "Head.EyeSocket[1]", "Eye.RadiusRatio", "Eye.RecessionRatio"):
         with pytest.raises(LoomCastError) as exc:
             fit_core(base, views, {DEPTH: 0.2, peer: 0.03})
         assert exc.value.code == COUPLING_VIOLATION
 
-    # Rule 5: 眼.上睑随动比 + 眼.上睑切面角 / 下睑 pair
+    # Rule 5: Eye.UpperLidFollowRatio + Eye.UpperLidPlaneAngle / LowerLid pair
     for ctrl, ang in ((UPPER, LID_ANGLES[0]), (LOWER, LID_ANGLES[1])):
         with pytest.raises(LoomCastError) as exc:
             fit_core(base, views, {ctrl: 0.2, ang: 4.0})
         assert exc.value.code == COUPLING_VIOLATION
 
-    # Rule 6: 眼.睑褶 + 眼.上睑切面角 / 眼.上睑随动比
+    # Rule 6: Eye.LidCrease + Eye.UpperLidPlaneAngle / Eye.UpperLidFollowRatio
     for peer in (LID_ANGLES[0], UPPER):
         with pytest.raises(LoomCastError) as exc:
-            fit_core(base, views, {"眼.睑褶[1]": 0.04, peer: 0.2})
+            fit_core(base, views, {"Eye.LidCrease[1]": 0.04, peer: 0.2})
         assert exc.value.code == COUPLING_VIOLATION
 
-    # Rule 7: fit_gaze views cannot solve 头.眼窝 or 眼.球半径比 / 眼.球心后退比
-    row_gaze = _observe(base, _view(yaw=20), "右虹膜心", sigma=0.2)
+    # Rule 7: fit_gaze views cannot solve Head.EyeSocket or Eye.RadiusRatio / Eye.RecessionRatio
+    row_gaze = _observe(base, _view(yaw=20), "RightIrisCenter", sigma=0.2)
     row_gaze["fit_gaze"] = True
     v_gaze = prepare_views(ws, [row_gaze])
     with pytest.raises(LoomCastError) as exc:
-        fit_core(base, v_gaze, {"头.眼窝[0]": 2.0})
+        fit_core(base, v_gaze, {"Head.EyeSocket[0]": 2.0})
     assert exc.value.code == COUPLING_VIOLATION
 
     with pytest.raises(LoomCastError) as exc:
-        fit_core(base, v_gaze, {"眼.球半径比": 0.1})
+        fit_core(base, v_gaze, {"Eye.RadiusRatio": 0.1})
     assert exc.value.code == COUPLING_VIOLATION
 
 
@@ -240,21 +246,21 @@ def test_seven_coupling_red_lines(tmp_path):
 
 def test_ill_conditioned_fit_error(tmp_path):
     ws = Workspace(tmp_path / "ws")
-    base = load_builtin_dna("基础女")
-    row = _observe(base, _view(yaw=0), "鼻尖", sigma=0.5)
+    base = load_builtin_dna("base_female")
+    row = _observe(base, _view(yaw=0), "NoseTip", sigma=0.5)
     with pytest.raises(LoomCastError) as exc:
-        fit_solve(ws, "基础女", [row], {"头.鼻尖[2]": 0.08}, "ill_nose")
+        fit_solve(ws, "base_female", [row], {"Head.NoseTip[2]": 0.08}, "ill_nose")
     assert exc.value.code == ILL_CONDITIONED_FIT
 
 
 def test_omitted_optional_controls_and_legacy_archive(tmp_path):
     ws = Workspace(tmp_path / "ws")
-    minimal = load_builtin_dna("基础女")
+    minimal = load_builtin_dna("base_female")
     for k in OPTIONAL_NODES:
         del minimal["nodes"][k]
     target = deepcopy(minimal)
     target["nodes"][DEPTH] = 0.79
-    row = _observe(target, _view(yaw=32, pitch_target=-0.9), "右外眦")
+    row = _observe(target, _view(yaw=32, pitch_target=-0.9), "RightOuterCanthus")
     report = fit_core(minimal, prepare_views(ws, [row]), {DEPTH: 0.3})
     assert set(report["changes"]) == {DEPTH}
     assert report["changes"][DEPTH]["before"] is None
@@ -279,11 +285,11 @@ def test_overlay_rendering_and_ref_dir_sandbox(tmp_path):
     ws_blocked = Workspace(tmp_path / "ws_blocked")
     row = {**_view(), "image": str(img_path)}
     with pytest.raises(LoomCastError) as exc:
-        fit_check(ws_blocked, "基础女", [row], "blocked_run", render_overlay=True)
+        fit_check(ws_blocked, "base_female", [row], "blocked_run", render_overlay=True)
     assert exc.value.code == SANDBOX_VIOLATION
 
     ws_ok = Workspace(tmp_path / "ws_ok", allow_ref_dirs=[outside_dir])
-    res = fit_check(ws_ok, "基础女", [row], "allowed_run", render_overlay=True)
+    res = fit_check(ws_ok, "base_female", [row], "allowed_run", render_overlay=True)
     assert len(res["overlays"]) == 1
     out_png = Path(res["overlays"][0]["path"])
     assert out_png.is_file()
@@ -293,7 +299,7 @@ def test_overlay_rendering_and_ref_dir_sandbox(tmp_path):
     bad_img = outside_dir / "bad.png"
     Image.new("RGB", (100, 100), "white").save(bad_img)
     with pytest.raises(LoomCastError) as exc:
-        fit_check(ws_ok, "基础女", [{**_view(), "image": str(bad_img)}], "bad_size_run", render_overlay=True)
+        fit_check(ws_ok, "base_female", [{**_view(), "image": str(bad_img)}], "bad_size_run", render_overlay=True)
     assert exc.value.code == VALIDATION_ERROR
     assert not (ws_ok.reports_dir / "bad_size_run").exists()
 
@@ -305,7 +311,7 @@ def test_atlas_exporter_and_service(tmp_path):
     res = generate_atlas(ws, out_name="default_atlas")
     html_path = Path(res["path"])
     assert html_path.is_file()
-    assert res["characters"] == ["基础女", "基础男"]
+    assert res["characters"] == ["base_female", "base_male"]
     assert res["field_count"] == 95
     assert set(res["angles"]) == set(ATLAS_ANGLES.keys())
     text = html_path.read_text(encoding="utf-8")
@@ -319,18 +325,18 @@ def test_atlas_exporter_and_service(tmp_path):
 
     # Verify ear-block layer & color + closed-eye pin parity directly from portrait()
     fields, levels, _ = glossary()
-    data = portrait(load_builtin_dna("基础女"), fields, levels)
-    side_paths = data["views"]["侧面"]["paths"]
-    for side in "左右":
-        assert [(layer, color) for key, layer, _, color, *_ in side_paths if key == side + "耳块"] == [
-            ("切面", "#DC5413")
+    data = portrait(load_builtin_dna("base_female"), fields, levels)
+    side_paths = data["views"]["Profile"]["paths"]
+    for side in ("Left", "Right"):
+        assert [(layer, color) for key, layer, _, color, *_ in side_paths if key == side + "EarBlock"] == [
+            ("Planes", "#DC5413")
         ]
     for angle, opened in data["views"].items():
         closed = data["closed"][angle]
-        for side in "左右":
+        for side in ("Left", "Right"):
             assert closed["eyes"][side]["openness"] == 0
-            for suffix in ("上睑峰", "下睑低点"):
-                assert closed["pins"][side + suffix][:2] == closed["pins"][side + "闭合点"][:2]
+            for suffix in ("UpperLidPeak", "LowerLidLow"):
+                assert closed["pins"][side + suffix][:2] == closed["pins"][side + "ClosedPoint"][:2]
 
     # Legacy archive works read-only
     legacy = _legacy_archive()
@@ -354,7 +360,7 @@ def test_bundled_fitting_skill_mirror_and_examples(tmp_path):
     )
     forbidden = (
         "paint.ps1", "projects/", "project.json", "dna_local", "Krita", "bridge/",
-        "library/README", "books read", "books plate", "头手素描", "下颌角与面部转折.png",
+        "library/README", "books read", "books plate", "Head and hand sketches", "Jaw angle and cheek planes.png",
         "drawing/dna.py", "drawing/lids.py", "drawing/eyes.py", "drawing/aperture.py",
         "drawing/guides/", "drawing/models.py", "drawing/neck.py", "drawing/node_fields.json",
         r"D:\AI-painting", "codex-primary-runtime",
@@ -382,7 +388,7 @@ def test_bundled_fitting_skill_mirror_and_examples(tmp_path):
 
     # Every embedded JSON simulation example in eyes.md & measurements.md runs through fit_core
     ws = Workspace(tmp_path / "skill_examples_ws")
-    base = load_builtin_dna("基础女")
+    base = load_builtin_dna("base_female")
     total_examples = 0
     for md_rel in ("references/eyes.md", "references/measurements.md"):
         md_text = (assets_skill / md_rel).read_text(encoding="utf-8")

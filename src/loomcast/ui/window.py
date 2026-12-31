@@ -1,16 +1,18 @@
 """Frameless PureRef-style LoomCastWindow assembling canvas, HUD, export bar, and IPC."""
 from datetime import datetime
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QLocale, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QPushButton, QWidget
 
 from ..core.guide_styles import GUIDE_LAYERS
+from ..localization import label, preferred_language
 from ..stage.ipc import StageIPCServer
 from ..stage.state import BACKGROUND_MODES, StageManager
 from ..workspace import Workspace
+from .i18n import caption, notice, refresh_captions, tooltip, tr
 from .canvas import GuideCanvas
-from .hud import DragOutHandle, ExportBar, FloatingHUD
+from .hud import DragOutHandle, ExportBar, FloatingHUD, fitting_columns
 from .theme import DARK_GLASS_QSS, load_ui_settings, save_ui_settings
 from .win_hotkeys import set_win32_click_through
 
@@ -38,6 +40,8 @@ class LoomCastWindow(QWidget):
         self._drafts = dict(resumed_drafts or {})
         self._panel_state = panel_state
         self._settings = dict(resumed_settings) if resumed_settings is not None else load_ui_settings(workspace)
+        self.ui_language = preferred_language(self._settings.get("language"), QLocale.system().name())
+        self._settings["language"] = self.ui_language
         self._always_on_top = bool(self._settings.get("always_on_top", True))
         self._click_through = False
         self._overlay_hotkey_checked = False
@@ -76,40 +80,45 @@ class LoomCastWindow(QWidget):
         self.drag_handle.formatChanged.connect(self._on_drag_format_changed)
         self.drag_handle.toastRequested.connect(self.show_toast)
 
-        self.hud_btn = QPushButton("控制台")
-        self.hud_btn.setToolTip("展开/收起微调控制台 (Tab)")
+        self.hud_btn = caption(QPushButton("Controls"))
+        tooltip(self.hud_btn, "Show or hide controls (Tab)")
         self.hud_btn.setCheckable(True)
         self.hud_btn.clicked.connect(self.toggle_hud)
 
-        self.cal_btn = QPushButton("校准")
-        self.cal_btn.setToolTip("参考图配准与可视化校准 (Ctrl+Shift+C)")
+        self.cal_btn = caption(QPushButton("Calibrate"))
+        tooltip(self.cal_btn, "Align references and calibrate points (Ctrl+Shift+C)")
         self.cal_btn.setCheckable(True)
         self.cal_btn.clicked.connect(self.toggle_calibration)
 
-        self.pin_btn = QPushButton("置顶")
-        self.pin_btn.setToolTip("切换全局置顶 (Ctrl+Shift+T)")
+        self.pin_btn = caption(QPushButton("Pin"))
+        tooltip(self.pin_btn, "Toggle always on top (Ctrl+Shift+T)")
         self.pin_btn.setCheckable(True)
         self.pin_btn.setChecked(self._always_on_top)
         self.pin_btn.clicked.connect(self.toggle_topmost)
 
-        self.overlay_btn = QPushButton("穿透")
-        self.overlay_btn.setToolTip(
-            "鼠标穿透叠图 (Ctrl+Shift+O)\n临时核形与结构对比专用；正式起稿请拖出分层 SVG / PSD。"
+        self.overlay_btn = caption(QPushButton("Overlay"))
+        tooltip(self.overlay_btn,
+            "Click-through overlay (Ctrl+Shift+O)\nUse for quick comparisons. Drag out a layered SVG or PSD to start drawing."
         )
         self.overlay_btn.setCheckable(True)
         self.overlay_btn.clicked.connect(self.toggle_click_through)
 
-        self.bg_btn = QPushButton("底色")
-        self.bg_btn.setToolTip("循环切换背景：透明 / 白纸 / 灰底 / 棋盘")
+        self.bg_btn = caption(QPushButton("Backdrop"))
+        tooltip(self.bg_btn, "Cycle backgrounds · transparent, white, gray, checker")
         self.bg_btn.clicked.connect(self.cycle_background)
 
         self.close_btn = QPushButton("×")
         self.close_btn.setObjectName("DangerBtn")
         self.close_btn.setFixedWidth(24)
-        self.close_btn.setToolTip("关闭窗口")
+        tooltip(self.close_btn, "Close window")
         self.close_btn.clicked.connect(self.close)
 
+        self.language_btn = QPushButton()
+        self.language_btn.setObjectName("LanguageBtn")
+        self.language_btn.clicked.connect(self.toggle_language)
+
         self._tb_items: list[QWidget] = [
+            self.language_btn,
             self.drag_handle,
             self.hud_btn,
             self.cal_btn,
@@ -125,14 +134,17 @@ class LoomCastWindow(QWidget):
         self.canvas.imageFileDropped.connect(self._on_image_dropped)
 
         self.overlay_banner = QLabel(
-            "穿透叠图中 · 按 Ctrl+Shift+O 恢复交互（临时核形专用，正式起稿请拖出分层文件）",
+            "Click-through is on · Press Ctrl+Shift+O to interact again",
             self,
         )
+        caption(self.overlay_banner)
+        self.overlay_banner.setWordWrap(True)
         self.overlay_banner.setObjectName("OverlayBanner")
         self.overlay_banner.hide()
 
         self.toast = QLabel("", self)
         self.toast.setObjectName("ToastPill")
+        self.toast.setWordWrap(True)
         self.toast.hide()
         self._toast_timer = QTimer(self)
         self._toast_timer.setSingleShot(True)
@@ -149,6 +161,7 @@ class LoomCastWindow(QWidget):
             self._on_stage_updated(latest)
 
         self._bind_shortcuts()
+        self._refresh_language()
         if self._settings.get("hud_visible", False):
             self.hud.show()
             self.hud_btn.setChecked(True)
@@ -170,6 +183,8 @@ class LoomCastWindow(QWidget):
                 panel.link_eyes_chk.setChecked(self._panel_state.get("linked", panel.link_eyes_chk.isChecked()))
                 panel._solo_layer = self._panel_state["solo"]
                 panel._pre_solo_visibility = self._panel_state["visibility"]
+            refresh_captions(panel)
+            panel.refresh_language()
             self._layout_overlays()
         return self._hud
 
@@ -184,6 +199,8 @@ class LoomCastWindow(QWidget):
             if "calibration" in self._drafts:
                 from .drafts import restore_calibration
                 restore_calibration(panel, self._drafts.pop("calibration"))
+            refresh_captions(panel)
+            panel.refresh_language()
             self._layout_overlays()
         return self._calibration_panel
 
@@ -192,9 +209,11 @@ class LoomCastWindow(QWidget):
         if self._export_bar is None:
             self._export_bar = ExportBar(self.workspace, self.manager, self)
             self._export_bar.toastRequested.connect(self.show_toast)
+            self._export_bar.visibilityChanged.connect(self._layout_overlays)
             if "export" in self._drafts:
                 from .drafts import restore_export
                 restore_export(self._export_bar, self._drafts.pop("export"))
+            refresh_captions(self._export_bar)
             self._layout_overlays()
         return self._export_bar
 
@@ -215,7 +234,7 @@ class LoomCastWindow(QWidget):
             if state.get("source") in ("mcp", "preset"):
                 self._hud.presets_panel.refresh()
         if state.get("source") == "mcp":
-            self.show_toast(f"AI 已同步 (r{state['revision']})")
+            self.show_toast(f"AI synced (r{state['revision']})")
 
     def _apply_window_flags(self, *, show: bool = True) -> None:
         # Clear/set WA_TransparentForMouseEvents BEFORE setWindowFlags so Qt does not
@@ -240,27 +259,41 @@ class LoomCastWindow(QWidget):
         QShortcut(QKeySequence("Ctrl+E"), self, activated=self.toggle_export_bar)
         self._shortcut_topmost = QShortcut(QKeySequence("Ctrl+Shift+T"), self, activated=self.toggle_topmost)
         self._shortcut_overlay = QShortcut(QKeySequence("Ctrl+Shift+O"), self, activated=self.toggle_click_through)
+        QShortcut(QKeySequence("Ctrl+Shift+L"), self, activated=self.toggle_language)
         QShortcut(QKeySequence("Ctrl+Shift+C"), self, activated=self.toggle_calibration)
         QShortcut(QKeySequence("R"), self, activated=self.reset_view)
         for idx, layer in enumerate(GUIDE_LAYERS, 1):
             QShortcut(QKeySequence(str(idx)), self, activated=lambda ly=layer: self.toggle_layer(ly))
 
+    def toggle_language(self) -> None:
+        self.ui_language = "zh" if self.ui_language == "en" else "en"
+        self._persist_setting("language", self.ui_language)
+        self._refresh_language()
+        self._layout_overlays()
+
+    def _refresh_language(self) -> None:
+        refresh_captions(self)
+        self.language_btn.setText(label("Chinese", "zh") if self.ui_language == "en" else "EN")
+        tip = "Switch to Chinese (Ctrl+Shift+L)" if self.ui_language == "en" else "Switch to English (Ctrl+Shift+L)"
+        self.language_btn.setToolTip(tr(self, tip))
+        self.language_btn.setAccessibleName(tr(self, "Language"))
+        self.drag_handle._update_label()
+        if self._hud is not None:
+            self._hud.refresh_language()
+        if self._calibration_panel is not None:
+            self._calibration_panel.refresh_language()
+        self.toast.hide()
+
     def _set_toolbar_compact(self, compact: bool) -> None:
-        compact = bool(compact)
-        if self._tb_compact is compact:
+        columns = fitting_columns(self._tb_items, 4, self.width() - 18) if compact else len(self._tb_items)
+        if getattr(self, "_tb_columns", 0) == columns:
             return
         self._tb_compact = compact
+        self._tb_columns = columns
         while self._tb_grid.count():
             self._tb_grid.takeAt(0)
-        if compact:
-            # 2-row layout fitting comfortably inside 300px minimum window width
-            for col, w in enumerate(self._tb_items[:3]):
-                self._tb_grid.addWidget(w, 0, col)
-            for col, w in enumerate(self._tb_items[3:]):
-                self._tb_grid.addWidget(w, 1, col)
-        else:
-            for col, w in enumerate(self._tb_items):
-                self._tb_grid.addWidget(w, 0, col)
+        for index, widget in enumerate(self._tb_items):
+            self._tb_grid.addWidget(widget, index // columns, index % columns)
         self.toolbar.adjustSize()
 
     def _is_narrow_for_both_panels(self) -> bool:
@@ -270,7 +303,8 @@ class LoomCastWindow(QWidget):
         w, h = self.width(), self.height()
         self.canvas.setGeometry(0, 0, w, h)
 
-        self._set_toolbar_compact(w < 460)
+        needed = sum(b.sizeHint().width() for b in self._tb_items) + 3 * (len(self._tb_items) - 1) + 30
+        self._set_toolbar_compact(w < needed)
         self.toolbar.adjustSize()
         self.toolbar.move(max(8, w - self.toolbar.width() - 10), 10)
         self.toolbar.raise_()
@@ -281,28 +315,42 @@ class LoomCastWindow(QWidget):
             self.cal_btn.setChecked(False)
 
         hud_w = min(322, max(240, w - 20))
+        cal_w = min(324, max(240, w - 20))
         hud_top = 10 + self.toolbar.height() + 6
-        hud_h = max(200, h - hud_top - 10)
+        # A translated export bar can span several rows. Keep scrollable panels
+        # above it whenever their horizontal ranges would overlap.
+        bottom = h - 10
+        if self._export_bar is not None:
+            bar = self._export_bar
+            bar.set_compact(w < 675)
+            bar.adjustSize()
+            bar.move(max(8, (w - bar.width()) // 2), max(8, h - bar.height() - 12))
+            if bar.isVisible() and bar.x() < max(hud_w, cal_w) + 16:
+                bottom = bar.y() - 6
+        hud_h = max(100, bottom - hud_top)
         if self._hud is not None:
             self.hud.setFixedWidth(hud_w)
             self.hud.setGeometry(max(8, w - hud_w - 10), hud_top, hud_w, hud_h)
             if self.hud.isVisible():
                 self.hud.raise_()
 
-        cal_w = min(324, max(240, w - 20))
         if self._calibration_panel is not None:
             self.calibration_panel.setFixedWidth(cal_w)
-            self.calibration_panel.setGeometry(10, 10, cal_w, max(260, h - 20))
+            self.calibration_panel.setGeometry(10, hud_top, cal_w, hud_h)
             if self.calibration_panel.isVisible():
                 self.calibration_panel.raise_()
 
-        if self._export_bar is not None:
-            self.export_bar.set_compact(w < 580)
-            self.export_bar.adjustSize()
-            self.export_bar.move(max(8, (w - self.export_bar.width()) // 2), max(8, h - self.export_bar.height() - 12))
-            if self.export_bar.isVisible():
-                self.export_bar.raise_()
+        # Keep both mouth corners visible without changing the camera or export.
+        calibrating = self._calibration_panel is not None and self._calibration_panel.isVisible()
+        self.setMinimumWidth(500 if calibrating else 300)
+        left = cal_w + 20 if calibrating else 0
+        right = hud_w + 20 if calibrating and self._hud and self._hud.isVisible() else 0
+        self.canvas.setContentsMargins(left, 0, right, 0)
 
+        if self._export_bar is not None and self._export_bar.isVisible():
+            self._export_bar.raise_()
+
+        self.overlay_banner.setMaximumWidth(max(220, w - 24))
         self.overlay_banner.adjustSize()
         self.overlay_banner.move(12, 12)
         if self.overlay_banner.isVisible():
@@ -311,6 +359,7 @@ class LoomCastWindow(QWidget):
         self._position_toast()
 
     def _position_toast(self) -> None:
+        self.toast.setMaximumWidth(max(230, self.width() - 20))
         self.toast.adjustSize()
         x = max(10, (self.width() - self.toast.width()) // 2)
         y = max(10, self.height() - self.toast.height() - 48)
@@ -323,7 +372,7 @@ class LoomCastWindow(QWidget):
         self._layout_overlays()
 
     def show_toast(self, message: str) -> None:
-        self.toast.setText(str(message))
+        self.toast.setText(notice(self, str(message)))
         self.toast.show()
         self._position_toast()
         self._toast_timer.start()
@@ -331,10 +380,12 @@ class LoomCastWindow(QWidget):
     # ── Actions & toggles ─────────────────────────────────────────────────
 
     def _on_hud_closed(self) -> None:
+        self._layout_overlays()
         self.hud_btn.setChecked(False)
         self._persist_setting("hud_visible", False)
 
     def _on_calibration_closed(self) -> None:
+        self._layout_overlays()
         self.cal_btn.setChecked(False)
 
     def set_global_hotkey_status(
@@ -356,19 +407,19 @@ class LoomCastWindow(QWidget):
         warnings: list[str] = []
         if native_checked and not overlay_available:
             self.overlay_btn.setEnabled(False)
-            self.overlay_btn.setToolTip(
-                "全局热键 Ctrl+Shift+O 注册失败（可能被其他软件占用）。\n"
-                "为避免进入穿透后无法退出，已临时停用鼠标穿透。"
+            tooltip(self.overlay_btn,
+                "Could not register Ctrl+Shift+O. Another app may be using it.\n"
+                "Click-through is disabled so the window stays interactive."
             )
-            warnings.append("Ctrl+Shift+O 被占用，已停用鼠标穿透以防无法退出")
+            warnings.append("Ctrl+Shift+O is busy. Click-through disabled")
         else:
             self.overlay_btn.setEnabled(True)
-            self.overlay_btn.setToolTip(
-                "鼠标穿透叠图 (Ctrl+Shift+O)\n临时核形与结构对比专用；正式起稿请拖出分层 SVG / PSD。"
+            tooltip(self.overlay_btn,
+                "Click-through overlay (Ctrl+Shift+O)\nUse for quick comparisons. Drag out a layered SVG or PSD to start drawing."
             )
         if native_checked and not topmost_available:
-            self.pin_btn.setToolTip("切换全局置顶（全局热键 Ctrl+Shift+T 已被占用，请点击此按钮切换）")
-            warnings.append("Ctrl+Shift+T 被占用，请使用工具栏「置顶」按钮")
+            tooltip(self.pin_btn, "Use this button to toggle always on top. Ctrl+Shift+T is in use")
+            warnings.append("Ctrl+Shift+T is busy. Use Pin on the toolbar")
         if warnings:
             msg = " · ".join(warnings)
             self._startup_warning = msg
@@ -382,6 +433,7 @@ class LoomCastWindow(QWidget):
             self.calibration_panel.set_active(False)
             self.cal_btn.setChecked(False)
         self.hud.setVisible(vis)
+        self._layout_overlays()
         self.hud_btn.setChecked(vis)
         if vis:
             self.hud.presets_panel.refresh()
@@ -396,9 +448,9 @@ class LoomCastWindow(QWidget):
             self._persist_setting("hud_visible", False)
         self.calibration_panel.set_active(vis)
         self.cal_btn.setChecked(vis)
+        self._layout_overlays()
         if vis:
-            self._layout_overlays()
-            self.show_toast("已进入参考图校准模式（Ctrl+Shift+C 退出）")
+            self.show_toast("Calibration mode · Ctrl+Shift+C to exit")
 
     def _on_image_dropped(self, path: str) -> None:
         if not self.calibration_panel.isVisible():
@@ -412,7 +464,7 @@ class LoomCastWindow(QWidget):
         try:
             self.calibration_panel.load_reference_image(path)
         except Exception as exc:
-            self.show_toast(f"载入参考图失败: {exc}")
+            self.show_toast(f"Cannot load reference. {exc}")
 
     def toggle_export_bar(self) -> None:
         vis = not self.export_bar.isVisible()
@@ -425,12 +477,12 @@ class LoomCastWindow(QWidget):
         self.pin_btn.setChecked(self._always_on_top)
         self._apply_window_flags(show=self.isVisible())
         self._persist_setting("always_on_top", self._always_on_top)
-        self.show_toast("已开启全局置顶" if self._always_on_top else "已取消全局置顶")
+        self.show_toast("Always on top enabled" if self._always_on_top else "Always on top disabled")
 
     def toggle_click_through(self) -> None:
         if not self._click_through and self._overlay_hotkey_checked and not self._overlay_hotkey_available:
             self.overlay_btn.setChecked(False)
-            self.show_toast("全局热键 Ctrl+Shift+O 被占用，已停用鼠标穿透以防无法退出")
+            self.show_toast("Ctrl+Shift+O is busy. Click-through disabled")
             return
         self._click_through = not self._click_through
         self.overlay_btn.setChecked(self._click_through)
@@ -447,7 +499,7 @@ class LoomCastWindow(QWidget):
                 self._export_bar.hide()
         self._apply_window_flags(show=self.isVisible())
         self._layout_overlays()
-        self.show_toast("已进入鼠标穿透叠图 (Ctrl+Shift+O 退出)" if self._click_through else "已退出穿透叠图")
+        self.show_toast("Click-through on · Ctrl+Shift+O to exit" if self._click_through else "Click-through off")
 
     def cycle_background(self) -> None:
         cur = self.manager.snapshot(self.workspace)["background_mode"]
@@ -455,16 +507,16 @@ class LoomCastWindow(QWidget):
         nxt = BACKGROUND_MODES[idx]
         self.manager.set_state(self.workspace, background_mode=nxt, source="ui", update_anchor=False)
         self._persist_setting("background_mode", nxt)
-        self.show_toast(f"背景：{nxt}")
+        self.show_toast(f"Background · {tr(self, nxt)}")
 
     def toggle_layer(self, layer: str) -> None:
         cur = self.manager.snapshot(self.workspace)["layer_visibility"].get(layer, True)
         self.manager.set_state(self.workspace, layer_visibility={layer: not cur}, source="ui", update_anchor=False)
-        self.show_toast(f"{'显示' if not cur else '隐藏'}图层：{layer}")
+        self.show_toast(f"{tr(self, 'Show' if not cur else 'Hide')} layer · {tr(self, layer)}")
 
     def reset_view(self) -> None:
         self.manager.reset_to_anchor(self.workspace)
-        self.show_toast("已重置视角到上一个锚点")
+        self.show_toast("Restored the last camera anchor")
 
     def copy_to_clipboard(self) -> None:
         stamp = datetime.now().strftime("clip_%Y%m%d_%H%M%S")
@@ -478,19 +530,19 @@ class LoomCastWindow(QWidget):
                 copy_to_clipboard=True,
             )
             ok = res.get("clipboard", {}).get("copied", False)
-            self.show_toast("已复制透明 PNG 到剪贴板" if ok else "剪贴板不可用（已保存 PNG）")
+            self.show_toast("Copied transparent PNG to clipboard" if ok else "Clipboard unavailable. PNG saved")
         except Exception as exc:
-            self.show_toast(f"复制失败: {exc}")
+            self.show_toast(f"Copy failed. {exc}")
 
     def _adjust_opacity(self, delta: float) -> None:
         self._win_opacity = max(0.2, min(1.0, round(self._win_opacity + delta, 2)))
         self.setWindowOpacity(self._win_opacity)
         self._persist_setting("window_opacity", self._win_opacity)
-        self.show_toast(f"窗口透明度 {int(round(self._win_opacity * 100))}%")
+        self.show_toast(f"Window opacity {int(round(self._win_opacity * 100))}%")
 
     def _on_drag_format_changed(self, fmt: str) -> None:
         self._persist_setting("drag_format", fmt)
-        self.show_toast(f"默认拖出格式已切换为：{fmt}")
+        self.show_toast(f"Default drag format · {fmt}")
 
     def _persist_setting(self, key: str, value) -> None:
         self._settings[key] = value

@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ..core import identifiers
 from ..core.validation import read_json, slug, write_bytes_atomic, write_json
 from ..errors import CONFLICT_OR_EXISTS, VALIDATION_ERROR, LoomCastError
 from ..workspace import Workspace
@@ -25,19 +26,19 @@ def _validate_preset_data(scope: str, data: dict) -> None:
     if scope not in PRESET_SCOPES:
         raise LoomCastError(
             VALIDATION_ERROR,
-            f"scope 须为 {PRESET_SCOPES} 之一，收到 {scope!r}",
+            f"Choose a scope from {PRESET_SCOPES}. Got {scope!r}",
         )
     if not isinstance(data, dict):
-        raise LoomCastError(VALIDATION_ERROR, "预设 data 须为 JSON 对象")
+        raise LoomCastError(VALIDATION_ERROR, "Preset data must be a JSON object")
     if scope == "camera_only":
         if "camera" not in data:
-            raise LoomCastError(VALIDATION_ERROR, "camera_only 预设须包含 camera 字段")
+            raise LoomCastError(VALIDATION_ERROR, "A camera_only preset requires camera")
     elif scope == "camera_and_pose":
         if "camera" not in data and "scene" not in data:
-            raise LoomCastError(VALIDATION_ERROR, "camera_and_pose 预设须包含 camera 或 scene 字段")
+            raise LoomCastError(VALIDATION_ERROR, "A camera_and_pose preset requires camera or scene")
     else:  # full
         if "scene" not in data:
-            raise LoomCastError(VALIDATION_ERROR, "full 预设须包含 scene 字段")
+            raise LoomCastError(VALIDATION_ERROR, "A full preset requires scene")
 
 
 def _summarize(record: dict, json_path: Path, workspace: Workspace) -> dict:
@@ -73,7 +74,7 @@ def preset_list(
     pinned_only: bool = False,
 ) -> list[dict]:
     if scope not in ("all", *PRESET_SCOPES):
-        raise LoomCastError(VALIDATION_ERROR, f"scope 须为 all 或 {PRESET_SCOPES}")
+        raise LoomCastError(VALIDATION_ERROR, f"Use all or one of {PRESET_SCOPES} for scope")
     if not workspace.presets_dir.is_dir():
         return []
     rows: list[dict] = []
@@ -82,16 +83,16 @@ def preset_list(
         if not path.is_file():
             continue
         try:
-            record = read_json(path)
+            record = identifiers.preset(read_json(path))
             if not isinstance(record, dict) or "name" not in record or "scope" not in record:
-                raise ValueError("预设文件缺少必要字段 name / scope")
+                raise ValueError("Preset is missing name or scope")
             summary = _summarize(record, path, workspace)
         except (ValueError, KeyError, TypeError, OSError) as exc:
             if scope == "all" and not pinned_only:
                 corrupted.append({
                     "name": path.stem,
                     "scope": "invalid",
-                    "description": f"预设文件损坏: {exc}",
+                    "description": f"Invalid preset file. {exc}",
                     "pinned": False,
                     "corrupted": True,
                     "error": str(exc),
@@ -117,10 +118,10 @@ def preset_get(workspace: Workspace, name: str) -> dict:
     if not json_path.is_file():
         raise LoomCastError(
             VALIDATION_ERROR,
-            f"找不到预设: {name}",
-            hint="请先调用 preset_list 查看已保存预设。",
+            f"Preset {name} was not found",
+            hint="Call preset_list to see saved presets.",
         )
-    return read_json(json_path)
+    return identifiers.preset(read_json(json_path))
 
 
 def preset_save(
@@ -134,6 +135,7 @@ def preset_save(
     pinned: bool | None = None,
     thumbnail_bytes: bytes | None = None,
 ) -> dict:
+    data = identifiers.settings(data)
     _validate_preset_data(scope, data)
     safe, json_path, thumb_path = _preset_paths(workspace, name)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -144,8 +146,8 @@ def preset_save(
         if not overwrite:
             raise LoomCastError(
                 CONFLICT_OR_EXISTS,
-                f"预设已存在: {safe}",
-                hint="请换一个名称，或设置 overwrite=true 覆盖更新。",
+                f"Preset {safe} already exists",
+                hint="Choose another name or set overwrite=true to replace it.",
             )
         prev = read_json(json_path)
         created_at = prev.get("created_at", now)
@@ -188,18 +190,18 @@ def preset_update(
     if not json_path.is_file():
         raise LoomCastError(
             VALIDATION_ERROR,
-            f"找不到预设: {safe}",
-            hint="请先调用 preset_list 核对预设名称。",
+            f"Preset {safe} was not found",
+            hint="Call preset_list to check the name.",
         )
-    record = read_json(json_path)
+    record = identifiers.preset(read_json(json_path))
     target_safe, target_json, target_thumb = safe, json_path, thumb_path
     if new_name is not None and new_name != safe:
         target_safe, target_json, target_thumb = _preset_paths(workspace, new_name)
         if target_json.exists():
             raise LoomCastError(
                 CONFLICT_OR_EXISTS,
-                f"目标预设名称已存在: {target_safe}",
-                hint="请换一个名称后再重命名。",
+                f"Preset {target_safe} already exists",
+                hint="Choose a different name for this preset.",
             )
     if description is not None:
         record["description"] = str(description)
@@ -226,8 +228,8 @@ def preset_delete(workspace: Workspace, name: str) -> dict:
     if not json_path.is_file():
         raise LoomCastError(
             VALIDATION_ERROR,
-            f"找不到预设: {safe}",
-            hint="请先调用 preset_list 核对预设名称。",
+            f"Preset {safe} was not found",
+            hint="Call preset_list to check the name.",
         )
     json_path.unlink()
     thumb_deleted = False

@@ -20,14 +20,14 @@ inline double preciseDot(V a,V b) {
 }
 inline V preciseUnit(V p) {
     double n=std::sqrt(preciseDot(p,p));
-    require(n>eps,"无效的轴线");
+    require(n>eps,"Invalid axis");
     return p*(1./n);
 }
 inline V preciseLocal(const Camera &c,V p) {
     V d=p-c.eye;
     return {preciseDot(c.side,d),preciseDot(c.up,d),preciseDot(c.forward,d)};
 }
-inline bool skull(const string &name) {return name=="头" || name=="左耳" || name=="右耳";}
+inline bool skull(const string &name) {return name=="Head" || name=="LeftEar" || name=="RightEar";}
 inline V exactApply(const Axes &a,V p) {
     return {preciseDot(a.x,p),preciseDot(a.y,p),preciseDot(a.z,p)};
 }
@@ -53,14 +53,14 @@ struct HeadFrame {
     Axes basis;
     void load(const Json &spec,const Json &pose) {
         auto &m=spec.at("basis");
-        basis=exactProduct({triple(m.at(0)),triple(m.at(1)),triple(m.at(2))},Axes::joint(pose,"头"));
+        basis=exactProduct({triple(m.at(0)),triple(m.at(1)),triple(m.at(2))},Axes::joint(pose,"Head"));
         origin=triple(spec.at("pivot"))+exactApply(basis,triple(spec.at("offset")));
     }
     V world(V p) const {return origin+exactApply(basis,p);}
     V local(V p) const {return exactApply(basis.transpose(),p-origin);}
     V point(const Json &spec,const string &name) const {return world(triple(spec.at("anchors").at(name)));}
     void box(const Json &spec,Json &corners) const {
-        V center=local(point(spec,"颅心")),top=local(point(spec,"颅顶"));
+        V center=local(point(spec,"CranialCenter")),top=local(point(spec,"Crown"));
         double y=top.y-center.y;
         double x=spec.at("width").get<double>()*y*spec.at("cut").get<double>();
         double z=spec.at("depth").get<double>()*y;
@@ -68,7 +68,7 @@ struct HeadFrame {
             corners.at(i)["world"]=xyz(world(center+V{i&4?x:-x,i&2?y:-y,i&1?z:-z}));
     }
     void attach(const Json &spec,const string &side,V &center,double &r,V &outer) const {
-        V a=point(spec,side+"内眦"),b=point(spec,side+"外眦"),d=point(spec,side+"眼窝");
+        V a=point(spec,side+"InnerCanthus"),b=point(spec,side+"OuterCanthus"),d=point(spec,side+"EyeSocket");
         V forward=basis.transpose().z;
         V ref=b+forward*(preciseDot(b-a,forward)*(spec.at("ratio").get<double>()-1.));
         double radius=spec.at("radius"),inset=spec.at("inset");
@@ -85,7 +85,7 @@ struct HeadFrame {
             if (solve(mid)>0) lo=mid;
             else hi=mid;
         }
-        require(std::abs(solve((lo+hi)*.5))<=1.e-10 && r>eps,"眼球半径未收敛");
+        require(std::abs(solve((lo+hi)*.5))<=1.e-10 && r>eps,"Eye radius did not converge");
     }
 };
 
@@ -106,7 +106,7 @@ struct Report {
     Report(Stage &stage,int w=0,int h=0):model(stage.model),scene(stage.state.at("scene")),
             cam(w?Camera(stage.camera(),w,h):stage.object()),eyes(model.motion) {
         mode=w?0:visibilityMode(stage.state);
-        require(model.editable() && (!mode || model.bindSight()),"需要完整编辑器");
+        require(model.editable() && (!mode || model.bindSight()),"Requires the full editor");
         cam.forward=preciseUnit(cam.target-cam.eye);
         cam.side=preciseUnit(cam.forward.cross(cam.tilt));
         cam.up=preciseUnit(cam.side.cross(cam.forward));
@@ -121,19 +121,19 @@ struct Report {
         auto &jaw=model.jaw;
         if (!eyes.empty()) {
             frame.load(data.at("attachment"),pose);
-            require(model.bindJaw(),"缺少头部数据");
-            if (pose.contains("下颌") && pose.at("下颌").contains("rotation"))
-                angle=pose.at("下颌").at("rotation").at(0);
+            require(model.bindJaw(),"Missing head data");
+            if (pose.contains("Jaw") && pose.at("Jaw").contains("rotation"))
+                angle=pose.at("Jaw").at("rotation").at(0);
             jawMoved=angle!=0;
-            headMoved=pose.at("头")!=data.at("pose").at("头");
-            neckMoved=!jaw.pose.neck.heights.empty() && pose.at("颈")!=data.at("pose").at("颈");
+            headMoved=pose.at("Head")!=data.at("pose").at("Head");
+            neckMoved=!jaw.pose.neck.heights.empty() && pose.at("Neck")!=data.at("pose").at("Neck");
             if (headMoved) head=jaw.pose.orientation(pose);
             if (jawMoved) {
                 jaw.move(angle);
-                hinge=triple(report.at("joints").at("下颌").at("pivot"));
+                hinge=triple(report.at("joints").at("Jaw").at("pivot"));
                 jawMatrix=jaw.pose.base*Axes::rotation({angle,0.,0.})*jaw.pose.base.transpose();
             }
-            neckAxes=Axes::joint(pose,"颈");
+            neckAxes=Axes::joint(pose,"Neck");
             jaw.pose.move(head,pose,model.guides,jawMoved?jaw.neckLink():nullptr);
             const Camera view=headMoved?head.camera(cam):cam;
             Json relative;
@@ -156,7 +156,7 @@ struct Report {
     }
     V placed(const string &name,V p) const {
         if (skull(name)) return rigid(p);
-        if (name=="颈" && !model.jaw.pose.neck.heights.empty()) return neck(p);
+        if (name=="Neck" && !model.jaw.pose.neck.heights.empty()) return neck(p);
         return p;
     }
     bool locate(Json &result,V p) const {
@@ -194,7 +194,7 @@ struct Report {
             }
         }
         auto &boxes=report.at("boxes");
-        if (boxes.contains("头盒")) frame.box(data.at("attachment"),boxes.at("头盒").at("corners"));
+        if (boxes.contains("HeadBox")) frame.box(data.at("attachment"),boxes.at("HeadBox").at("corners"));
         for (auto &[name,box]:boxes.items()) for (auto &pin:box.at("corners")) {
             V p=triple(pin.at("world"));
             locate(pin,p);
@@ -217,18 +217,18 @@ struct Report {
     void placePins() {
         auto &pins=report.at("anchors");
         if (jawMoved) {
-            auto &joint=report.at("joints").at("下颌");
+            auto &joint=report.at("joints").at("Jaw");
             joint["rotation"]={angle,0.,0.};
             for (auto &n:data.at("lower")) {
                 auto &pin=pins.at(n.get_ref<const string&>());
                 for (auto k:{"world","reference"}) if (pin.contains(k))
                     pin[k]=xyz(lower(triple(pin.at(k))));
             }
-            for (auto &n:joint.at("moves")) pins.at(n.get_ref<const string&>())["joint"]="下颌";
+            for (auto &n:joint.at("moves")) pins.at(n.get_ref<const string&>())["joint"]="Jaw";
             report["planes"]=std::move(data.at("alternate").at("planes"));
         }
         if (!eyes.empty()) {
-            auto &joint=report.at("joints").at("下颌");
+            auto &joint=report.at("joints").at("Jaw");
             joint["pivot"]=xyz(rigid(triple(joint.at("pivot"))));
             auto &skullData=report.at("cranium");
             skullData["center"]=xyz(rigid(triple(skullData.at("center"))));
@@ -244,25 +244,25 @@ struct Report {
                 auto &side=eye.side;
                 auto &axis=report.at("face").at("ears").at(side).at("axis");
                 axis=xyz(direction(triple(axis)));
-                auto &cut=skullData.at(side+"侧削心");
+                auto &cut=skullData.at(side+"SideCutCenter");
                 V c=rigid(triple(cut.at("world")));
                 cut["world"]=xyz(c);
                 locate(cut,c);
-                const char *suffix[]={"虹膜心","虹膜左","虹膜右","虹膜上","虹膜下","上睑峰","下睑低点","闭合点","睑褶"};
+                const char *suffix[]={"IrisCenter","IrisLeft","IrisRight","IrisTop","IrisBottom","UpperLidPeak","LowerLidLow","ClosedPoint","LidCrease"};
                 for (int i=0;i<9;++i) pins.at(side+suffix[i])["world"]=xyz(eye.landmarks[i]);
                 if (!neckData.heights.empty()) {
                     auto &line=neckData.curves[5+sideIndex].points;
-                    pins.at(side+"颈侧肌方向·颈上截环")["world"]=xyz(line.at(28));
-                    pins.at(side+"颈侧肌方向·颈中截环")["world"]=xyz(line.at(44));
+                    pins.at(side+"NeckMuscleLine·NeckUpperSectionRing")["world"]=xyz(line.at(28));
+                    pins.at(side+"NeckMuscleLine·MidNeckRing")["world"]=xyz(line.at(44));
                 }
                 ++sideIndex;
             }
             if (!neckData.heights.empty())
-                pins.at("胸骨窝")["world"]=xyz(neckData.curves[5].points.back());
+                pins.at("SternalNotch")["world"]=xyz(neckData.curves[5].points.back());
         }
         for (auto &[name,anchor]:pins.items()) {
             auto &form=anchor.at("form").get_ref<const string&>();
-            if (form!="颈" || (!anchor.value("estimated",false) && name!="胸骨窝")) {
+            if (form!="Neck" || (!anchor.value("estimated",false) && name!="SternalNotch")) {
                 if (anchor.contains("radial")) anchor["radial"]=xyz(direction(triple(anchor.at("radial"))));
                 for (auto k:{"world","reference","reference_world","surface_world"}) if (anchor.contains(k))
                     anchor[k]=xyz(placed(form,triple(anchor.at(k))));
@@ -279,12 +279,12 @@ struct Report {
     Json chord(const Eye &eye) const {
         auto &pins=report.at("anchors");
         auto point=[&](const char *name)->const Json & {return pins.at(eye.side+name).at("screen");};
-        if (point("内眦").is_null() || point("外眦").is_null()) return nullptr;
-        auto a=pair(point("内眦")),b=pair(point("外眦"));
+        if (point("InnerCanthus").is_null() || point("OuterCanthus").is_null()) return nullptr;
+        auto a=pair(point("InnerCanthus")),b=pair(point("OuterCanthus"));
         double dx=b.x-a.x,dy=b.y-a.y,span=std::hypot(dx,dy);
         if (span<eps) return nullptr;
         dx/=span;dy/=span;
-        double sign=eye.side=="右"?1.:-1.;
+        double sign=eye.side=="Right"?1.:-1.;
         double nx=dy*sign,ny=-dx*sign;
         V test=cam.local(rigid(eye.inner+eye.up*.01));
         auto up=test.z>=cam.nearZ && test.z<=cam.farZ ?cam.screen(test):Point{a.x,a.y-1.};
@@ -295,7 +295,7 @@ struct Report {
             return (q.x-a.x)*nx+(q.y-a.y)*ny;
         };
         return {{"span_px",span},{"tilt_deg",std::atan2(-dy,sign*dx)/rad},
-                {"upper_px",height("上睑峰")},{"lower_px",height("下睑低点")},{"width",norm(eye.outer-eye.inner)}};
+                {"upper_px",height("UpperLidPeak")},{"lower_px",height("LowerLidLow")},{"width",norm(eye.outer-eye.inner)}};
     }
     void eyeMetrics() {
         auto &face=report.at("face");
@@ -335,16 +335,16 @@ struct Report {
             if (!eye.open) o["edges"]=data.at("closed").at(side);
             for (int k=0;k<2;++k) {
                 double t=eye.elevations[k];
-                auto &p=o.at("planes").at(k?"下睑":"上睑");
+                auto &p=o.at("planes").at(k?"LowerLid":"UpperLid");
                 p["origin"]=xyz(c);
                 p["normal"]=xyz(up*std::cos(t)-front*std::sin(t));
                 p["angle_deg"]=t/rad;
-                o.at("shift")[k?"下睑低点":"上睑峰"]=eye.shifts[k];
+                o.at("shift")[k?"LowerLidLow":"UpperLidPeak"]=eye.shifts[k];
                 if (!k || eye.open) {
                     auto &e=o.at("edges").at(k+1);
                     auto ray=Eye::arc(eye.front,eye.up,t);
                     e["origin"]=xyz(c);
-                    e["normal"]=xyz(direction(ray.cross(eye.outerRay).unit()*(side=="右"?1.:-1.)));
+                    e["normal"]=xyz(direction(ray.cross(eye.outerRay).unit()*(side=="Right"?1.:-1.)));
                 }
             }
         }
@@ -361,8 +361,8 @@ struct Report {
         auto &levels=profile.heights;
         require(levels.size()>=3 && levels.size()<=256 && levels.size()==profile.rows.size() &&
                 levels.size()==profile.slopes.size() && levels.front()==-1. && levels.back()==1.,
-                "无效的头部轮廓");
-        for (size_t i=1;i<levels.size();i++) require(levels[i]>levels[i-1],"无效的头部列高");
+                "Invalid head outline");
+        for (size_t i=1;i<levels.size();i++) require(levels[i]>levels[i-1],"Invalid head column height");
         V origin=triple(s.at("origin")),r=triple(s.at("radii")),normal=triple(s.at("normal"));
         auto &axes=s.at("axes");
         auto row=[&](int i){V v=triple(axes.at(i));return V{r.x*v.x,r.y*v.y,r.z*v.z};};
@@ -410,7 +410,7 @@ struct Report {
         auto &shell=outline["shell_lowest"];
         shell["world"]=xyz(hit);
         locate(shell,hit);
-        string source="头.截面";
+        string source="Head.Section";
         auto &pins=report.at("anchors");
         for (auto &label:data.at("candidates")) {
             const auto &name=label.get_ref<const string&>();
@@ -418,17 +418,17 @@ struct Report {
             auto suffix=[&](string tail) {
                 return name.size()>=tail.size() && !name.compare(name.size()-tail.size(),tail.size(),tail);
             };
-            if (pin.at("form")!="头" || pin.value("detail",string())=="发量" ||
-                (!pin.at("surface").get<bool>() && !suffix("耳根")) || pin.at("screen").is_null()) continue;
-            if (suffix("闭合点") && (name==eyes.at(0).side+"闭合点"?eyes.at(0):eyes.at(1)).open) continue;
+            if (pin.at("form")!="Head" || pin.value("detail",string())=="HairVolume" ||
+                (!pin.at("surface").get<bool>() && !suffix("EarRoot")) || pin.at("screen").is_null()) continue;
+            if (suffix("ClosedPoint") && (name==eyes.at(0).side+"ClosedPoint"?eyes.at(0):eyes.at(1)).open) continue;
             double y=pin.at("screen").at(1);
             if (y>bottom+eps) {bottom=y;hit=triple(pin.at("world"));source=name;}
         }
-        auto &pin=pins["头面最低点"];
-        pin={{"form","头"},{"surface",true},{"detail","头面读数"},{"estimated",true},
+        auto &pin=pins["LowestFacePoint"];
+        pin={{"form","Head"},{"surface",true},{"detail","HeadMetrics"},{"estimated",true},
              {"blocked_by",nullptr},{"world",xyz(hit)}};
         locate(pin,hit);
-        outline["lowest"]="头面最低点";
+        outline["lowest"]="LowestFacePoint";
         outline["lowest_source"]=source;
     }
     void build() {
@@ -442,15 +442,15 @@ struct Report {
         auto &pins=report.at("anchors");
         auto &face=report.at("face");
         Json result;
-        result["chin"]=pins.at("颏点").at("screen");
-        auto &a=pins.at("左内眦").at("screen"),&b=pins.at("右内眦").at("screen");
+        result["chin"]=pins.at("Chin").at("screen");
+        auto &a=pins.at("LeftInnerCanthus").at("screen"),&b=pins.at("RightInnerCanthus").at("screen");
         result["inner_distance_px"]=a.is_null() || b.is_null()?Json(nullptr):
             Json(std::hypot(pair(a).x-pair(b).x,pair(a).y-pair(b).y));
         result["fixation"]=face.at("fixation");
         if (face.contains("outline")) {
             auto &item=result["outline"];
-            item["base"]=pins.at("颏底").at("screen");
-            item["lowest"]=pins.contains("头面最低点")?pins.at("头面最低点").at("screen"):Json(nullptr);
+            item["base"]=pins.at("ChinBottom").at("screen");
+            item["lowest"]=pins.contains("LowestFacePoint")?pins.at("LowestFacePoint").at("screen"):Json(nullptr);
             item["source"]=face.at("outline").value("lowest_source",Json(nullptr));
         }
         for (auto &eye:eyes) {
@@ -461,18 +461,18 @@ struct Report {
                         "corners","grid","edges","equator_heights"}) item[k]=op.at(k);
             item["iris"]=report.at("eyes").at("spheres").at(side).at("iris");
             item["ear"]=face.at("ears").at(side);
-            item["nostril_blockers"]=pins.at(side+"鼻孔").at("blocked_by");
-            item["iris_bottom_blockers"]=pins.at(side+"虹膜下").at("blocked_by");
-            item["inner_blockers"]=pins.at(side+"内眦").at("blocked_by");
-            item["outer_blockers"]=pins.at(side+"外眦").at("blocked_by");
-            item["iris_blockers"]=pins.at(side+"虹膜心").at("blocked_by");
+            item["nostril_blockers"]=pins.at(side+"Nostril").at("blocked_by");
+            item["iris_bottom_blockers"]=pins.at(side+"IrisBottom").at("blocked_by");
+            item["inner_blockers"]=pins.at(side+"InnerCanthus").at("blocked_by");
+            item["outer_blockers"]=pins.at(side+"OuterCanthus").at("blocked_by");
+            item["iris_blockers"]=pins.at(side+"IrisCenter").at("blocked_by");
             if (op.contains("visibility")) {
                 item["visibility"]=op.at("visibility");
                 item["exposed"]=op.at("exposed");
             }
             if (face.contains("nostrils")) item["nostril"]=face.at("nostrils").at(side);
-            auto &r=pins.at(side+"耳根").at("screen");
-            auto &e=report.at("cranium").at(side+"侧削心").at("screen");
+            auto &r=pins.at(side+"EarRoot").at("screen");
+            auto &e=report.at("cranium").at(side+"SideCutCenter").at("screen");
             item["ear_dy_px"]=r.is_null()||e.is_null()?Json(nullptr):Json(pair(r).y-pair(e).y);
         }
         return result;

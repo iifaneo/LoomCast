@@ -1,124 +1,129 @@
-# LoomCast 0.4.0 性能与兼容性实测
+# LoomCast 0.4.0 performance and compatibility
 
-2026 年 12 月 30 日，Windows 11 x64。本文的数据对应便携包中的 `LoomCast.exe`。评判“减少到十分之一”的条件为同机、同场景下，新版工作集不超过旧版的 10%。普通启动、日常旋转及导出、透明大窗口三类使用场景均达标。完整编辑器、独立 Python 服务和系统对话框有各自的开销，详见下文。
+> Historical report from December 30, 2026, Windows 11 x64. The measurements below describe the 0.4.0 portable `LoomCast.exe`. Version 0.4.4 uses three guide layers. Earlier layer counts and import results document the previous release.
 
-## 正常打开窗口
+The memory goal was a working set no greater than 10% of the previous version on the same machine and scene. Normal startup, routine orbiting and export, and the large transparent window met that goal. The full editor, standalone Python services and system dialogs have separate costs.
 
-两版直接启动主程序，无诊断参数。默认窗口实测 930 × 1140 物理像素。大窗口实测 1920 × 1440 物理像素，启用透明背景和控制台。表中为各轮中位数，单位 MiB。工作集指进程当时驻留在物理内存中的页面。峰值读取 Windows 从进程启动开始记录的最高工作集，包含启动、操作、导出和导出后空闲，读数在关闭前取得。
+## Normal window launch
 
-| 场景 | 0.3.0 | 0.4.0 | 新版占旧版 |
-|---|---:|---:|---:|
-| 默认窗口空闲 | 172.742 | 11.723 | 6.79% |
-| 默认窗口旋转中，采样峰值 | 177.242 | 11.895 | 6.71% |
-| 默认窗口全程峰值 | 194.449 | 15.086 | 7.76% |
-| 默认导出结束后 | 177.664 | 12.512 | 7.04% |
-| 透明大窗口空闲 | 184.266 | 13.547 | 7.35% |
-| 大窗口全程峰值，含 4800 × 6000 导出 | 621.840 | 16.914 | 2.72% |
-| 大图导出结束后 | 198.020 | 14.375 | 7.26% |
+The tests launched each main executable directly without diagnostic switches. The default window measured 930 × 1140 physical pixels. The large window measured 1920 × 1440 pixels with transparency and Controls enabled. Values are medians across runs in MiB. The working set measures resident physical pages. The Windows peak counter, sampled just before exit, covers startup, interaction, export and subsequent idle time.
 
-- 默认窗口按新旧交替顺序各启动 5 次。新版空闲范围 11.660–11.812 MiB，峰值范围 15.062–15.168 MiB。空闲私有提交量从 115.930 降至 3.699 MiB，峰值提交量从 169.184 降至 6.609 MiB。提交量与驻留内存是两个指标。
-- 默认窗口每轮做 48 次镜头增量操作，核对状态修订号，然后导出分层 SVG、拆分 SVG、PSD 和 PNG。大窗口各 3 轮，还要调整左眼开度和下颌，启用弱化遮挡并以 4 倍输出带纸底的文件。4 层和 5 层 PSD 均核对了各个颜色通道、透明度、命名、可见性和合成图。
-- 先前在后台还运行计算测试时，默认窗口 5 轮空闲为 185.773 → 12.391 MiB，全程峰值为 207.961 → 15.422 MiB。大窗口 3 轮峰值为 634.934 → 17.137 MiB。上表采用计算测试结束后完整复测的结果，未按快慢筛选单轮读数。
+| Scenario | 0.3.0 | 0.4.0 | Share of previous working set |
+| --- | ---: | ---: | ---: |
+| Default window, idle | 172.742 | 11.723 | 6.79% |
+| Default window, highest sample during orbit | 177.242 | 11.895 | 6.71% |
+| Default window, lifetime peak | 194.449 | 15.086 | 7.76% |
+| After default export | 177.664 | 12.512 | 7.04% |
+| Large transparent window, idle | 184.266 | 13.547 | 7.35% |
+| Large window, lifetime peak including 4800 × 6000 export | 621.840 | 16.914 | 2.72% |
+| After large export | 198.020 | 14.375 | 7.26% |
 
-## 操作耗时
+- Five alternating launches per version tested the default window. The new idle range was 11.660–11.812 MiB and the peak range was 15.062–15.168 MiB. Idle private commit fell from 115.930 to 3.699 MiB and peak commit from 169.184 to 6.609 MiB. Committed and resident memory measure different things.
+- Each run made 48 incremental camera adjustments, checked revisions and exported layered SVG, split SVG, PSD and PNG. Each version also ran three large-window trials, adjusting the left eye and jaw, dimming hidden lines and exporting at 4× with paper. Checks covered every color channel, alpha, names, visibility and composite images for four- and five-layer PSDs.
+- During earlier concurrent computation tests, five default-window runs measured 185.773 → 12.391 MiB idle and 207.961 → 15.422 MiB peak. Three large-window runs peaked at 634.934 → 17.137 MiB. The table uses all runs of a complete retest after background computation ended.
 
-| 操作 | 0.3.0，毫秒 | 0.4.0，毫秒 | 旧耗时 ÷ 新耗时 |
-|---|---:|---:|---:|
-| 普通启动到窗口可见且本地接口就绪 | 1000.658 | 74.645 | 13.41 倍 |
-| 默认窗口导出四种格式 | 449.712 | 42.168 | 10.66 倍 |
-| 透明大窗口启动 | 1011.640 | 79.010 | 12.80 倍 |
-| 4800 × 6000 带纸底，四种格式 | 6188.262 | 276.340 | 22.39 倍 |
-| 旋转一步并回读状态 | 31.708 | 2.383 | 13.31 倍 |
-| 平移一步并回读状态 | 31.929 | 2.380 | 13.42 倍 |
+## Interaction time
 
-旋转和平移用真实窗口消息逐步驱动，每步读回修订号和相机值再继续。每种操作各做 5 轮，每轮 64 步，取每轮中位耗时的中位数。两版的 640 个镜头状态逐项一致。计时包含本机通信和状态回读，不代表显示器帧率。连续发送 48 次调整时，新版可以合并绘制，不能把请求数当成绘制帧数。
+| Operation | 0.3.0 ms | 0.4.0 ms | Speedup |
+| --- | ---: | ---: | ---: |
+| Normal startup until visible with local API ready | 1000.658 | 74.645 | 13.41× |
+| Default window, all four formats | 449.712 | 42.168 | 10.66× |
+| Large transparent window startup | 1011.640 | 79.010 | 12.80× |
+| 4800 × 6000 with paper, four formats | 6188.262 | 276.340 | 22.39× |
+| One orbit step and state readback | 31.708 | 2.383 | 13.31× |
+| One pan step and state readback | 31.929 | 2.380 | 13.42× |
 
-## 面板、参考图和稳定性
+Real window messages drove each step. The driver read the revision and camera before continuing. Each operation ran five times with 64 steps per run. The table reports the median of those five medians. All 640 camera states matched. These times include local communication and readback. They cannot be used to infer screen refresh rate. The new renderer can combine draws during a burst of 48 adjustments.
 
-下表使用窗口移出屏幕的专项测试。便携画布可以在这个模式中报告最后一次绘制的修订号、卡片数等诊断信息。这里只比较相同逻辑尺寸和内容下的工作集采样，普通启动的数据见首表。
+## Panels, reference images and stability
 
-| 专项场景 | 0.3.0，MiB | 0.4.0，MiB |
-|---|---:|---:|
-| 打开控制台 | 209.199 | 13.305 |
-| 500 张预设卡片 | 309.781 | 14.012 |
-| 透明窗口 620 × 760，旋转 | 216.027 | 12.426 |
-| 透明窗口 1280 × 960，旋转 | 225.230 | 13.035 |
-| 透明窗口 1920 × 1080，旋转 | 243.711 | 13.195 |
-| 4800 × 6000 透明底，四种格式一起导出 | 550.875 | 15.449 |
+These targeted tests moved the window offscreen so the portable canvas could report the last drawn revision, card count and other diagnostics. Samples compare matching logical sizes and content. The first table covers regular launches.
 
-校准时保留原图尺寸与原坐标，显示用的图像按窗口大小解码，只保留当前视图。在便携画布的多视图测试中，依次载入 16 张 4096 × 4096 的 JPEG、PNG、BMP 和 WebP，整个进程树在大图阶段的最高采样值为 20.223 MiB，关闭后最后一次读数为 14.371 MiB。
+| Scenario | 0.3.0 MiB | 0.4.0 MiB |
+| --- | ---: | ---: |
+| Controls open | 209.199 | 13.305 |
+| 500 preset cards | 309.781 | 14.012 |
+| Orbit, transparent 620 × 760 | 216.027 | 12.426 |
+| Orbit, transparent 1280 × 960 | 225.230 | 13.035 |
+| Orbit, transparent 1920 × 1080 | 243.711 | 13.195 |
+| Transparent 4800 × 6000, all four formats | 550.875 | 15.449 |
 
-同一台电脑上独立运行两版 Python/Qt 编辑器，每种格式各用 16 张不同的 4096 × 4096 合成图，来回选择视图并检查原图坐标。这里按每种格式单独启动一次，使用与便携包中相同的加速模块。
+Calibration retains the original dimensions and coordinates. It decodes a window-sized preview and retains the active view only. The portable multi-view test loaded 16 images at 4096 × 4096 across JPEG, PNG, BMP and WebP. The process tree reached a sampled 20.223 MiB during large-image work and ended at 14.371 MiB after closing the panel.
 
-| 格式 | 旧版峰值，MiB | 新版峰值，MiB | 关闭面板后旧版 / 新版，MiB |
-|---|---:|---:|---:|
+Both standalone Python/Qt editors ran on the same computer with 16 distinct synthetic 4096 × 4096 images per format. Each format started in a separate process. The tests switched views repeatedly, verified original coordinates and used the same accelerators as the portable builds.
+
+| Format | Old peak MiB | New peak MiB | After closing, old / new MiB |
+| --- | ---: | ---: | ---: |
 | JPEG | 1315.434 | 99.074 | 1123.480 / 89.492 |
 | PNG | 1315.891 | 94.145 | 1123.938 / 90.398 |
 | BMP | 1315.457 | 94.438 | 1123.301 / 90.797 |
 | WebP | 1443.969 | 92.496 | 1123.934 / 89.543 |
 
-压力测试每批包含 250 次镜头或表情调整、3 种遮挡模式、控制台开关和 3 次导出。比较第 4–6 批与最后 3 批的中位数。预设上限为工作集增长 3 MiB、私有提交量增长 2 MiB、进程句柄增加 5 个、GDI 和 USER 对象各增加 2 个。
+Each stress batch made 250 camera or expression edits, used all three occlusion modes, toggled Controls and exported three times. Tests compared medians of batches 4–6 with the final three. Growth limits were 3 MiB working set, 2 MiB private commit, five process handles and two each of GDI and USER objects.
 
-开发版本曾在 1 万次调整后出现 3.019 MiB 的私有提交量增长，超过限值。现在导出结束后在空闲时让 Windows 堆管理器回收空闲块，不强制清空进程工作集。未放宽压力测试限值。
+A development build grew by 3.019 MiB in private commit after 10,000 adjustments. The fix lets the Windows heap manager reclaim free blocks during idle time after export. It leaves the process working set under system control and retains the original limits.
 
-| 调整次数 | 导出次数 | 最高工作集，MiB | 最后工作集，MiB | 工作集变化，MiB | 私有提交变化，MiB | 句柄 / GDI / USER 变化 |
-|---:|---:|---:|---:|---:|---:|---:|
+| Edits | Exports | Peak MiB | Final MiB | Working set change MiB | Private commit change MiB | Handles / GDI / USER change |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | 10000 | 120 | 17.957 | 14.551 | +0.043 | -0.004 | +1 / 0 / 0 |
 | 35000 | 420 | 18.387 | 14.480 | +0.011 | -0.074 | +1 / 0 / 0 |
 | 100000 | 1200 | 19.047 | 15.004 | +0.324 | +0.133 | +1 / 0 / 0 |
 
-1 万次和 3.5 万次两组来自第二轮桌面复测。3.5 万次这组的后半程也运行了旧版用例。10 万次这组与其他功能校验同时执行。三组都检查了输出文件、末帧、修订号、进程退出、本地连接文件和临时文件。压力测试覆盖有限时段，不能据此保证任意使用时长都无泄漏。
+The first two rows are from the second desktop retest. The latter half of the 35,000-edit run overlapped old-version cases. The 100,000-edit run overlapped other functional checks. All three checked output files, final frames, revisions, process exit, local connection records and temporary files. Finite stress tests cannot establish leak-free behavior for arbitrarily long sessions.
 
-## 内存仍会升高的操作
+## Additional memory costs
 
-- 在普通窗口测试中，中文文字框打开时两个进程合计采样峰值为 45.145 MiB，系统文件选择器最高为 138.219 MiB。关闭后回到一个进程，最后一次主程序读数为 15.195 MiB。系统外壳扩展和输入法会影响这些数字。
-- 改动复杂的角色骨架会在首次加载或刷新时启动计算进程。四类模型测试中最高为 57.672 MiB。完成后仍可在轻量画布旋转和导出。
-- 需要完整编辑器的操作会载入 Python 和 Qt。两次往返测试中进程树最高为 244.625 MiB，第二次返回画布后最后读数为 15.246 MiB。未保存的文字、参考图、重置锚点、连接和修改内容都经过核对。
-- 单独运行的 Python MCP 服务通过 stdio 启动时，工作集从 80.715 降到 66.000 MiB。它只在客户端需要时单独运行。与窗口同时运行时，应把两个程序的占用一起考虑。
-- 没有轻量画布配置时，`loomcast ui` 和 `loomcast-ui` 默认启动 Qt。Python/Qt 单独旋转 300 次的进程峰值为 92.918 → 83.121 MiB。在 Windows 上把 `LOOMCAST_DESKTOP_EXE` 设置为可信的 `LoomCast.exe` 绝对路径，可以从命令行或 MCP 启动轻量画布。
+- During normal window tests the Chinese input dialog and host reached a combined 45.145 MiB. The system file picker reached 138.219 MiB. Closing the dialogs left one process, measured at 15.195 MiB. Shell extensions and input methods affect these readings.
+- A changed complex rig can start a calculation process on load or refresh. The four model types reached 57.672 MiB. Orbiting and export then continued on the lightweight canvas.
+- Full-editor operations load Python and Qt. Two round trips reached a process-tree peak of 244.625 MiB. The final reading after the second return was 15.246 MiB. Checks covered draft text, references, reset point, connection and edits.
+- The standalone Python MCP server started over stdio dropped from 80.715 to 66.000 MiB. Include this separate process when measuring a connected session.
+- Without a native canvas configuration, `loomcast ui` and `loomcast-ui` open Qt. A 300-step orbit test in standalone Python/Qt peaked at 92.918 → 83.121 MiB. On Windows, set `LOOMCAST_DESKTOP_EXE` to the absolute path of a trusted `LoomCast.exe` to start the lightweight canvas from the CLI or MCP.
 
-## Python 计算与导出
+## Python computation and export
 
-同一测量脚本与解释器，对照原始源码和启用扩展的新源码。下表为中位数。除缓存转动取 31 次外，每项 5 次。拟合和完整工作流没有预热，其他操作有一次预热。1200 × 1500 单格式测试不计投影准备时间，完整导出包含生成投影、文件写入和 IR。
+One interpreter and measurement script compared the original source with the new accelerated source. The table reports medians of five runs, or 31 for cached orbit. All tests except fitting and the full workflow had one warm-up. Individual 1200 × 1500 format tests exclude projection preparation. Full export includes projection, writing files and the intermediate representation (IR).
 
-| 操作 | 0.3.0，毫秒 | 0.4.0，毫秒 | 旧耗时 ÷ 新耗时 |
-|---|---:|---:|---:|
-| 缓存转动 | 8.212 | 0.883 | 9.30 倍 |
-| 停下后精算遮挡 | 122.239 | 9.649 | 12.67 倍 |
-| 头像投影并量取可见性 | 133.867 | 32.983 | 4.06 倍 |
-| 全身投影并量取可见性 | 315.047 | 46.210 | 6.82 倍 |
-| 弱化遮挡投影 | 178.083 | 17.471 | 10.19 倍 |
-| 单文件 SVG | 4.442 | 1.833 | 2.42 倍 |
-| 拆分 SVG | 6.264 | 6.251 | 1.00 倍 |
-| PSD | 234.723 | 39.344 | 5.97 倍 |
-| 生成 RGBA 图像 | 175.607 | 27.128 | 6.47 倍 |
-| PNG | 225.335 | 29.407 | 7.66 倍 |
-| 完整导出和 IR | 738.803 | 249.810 | 2.96 倍 |
-| 下颌及鼻尖拟合 | 7176.677 | 437.629 | 16.40 倍 |
-| 星岚完整工作流 | 59952.343 | 5779.118 | 10.37 倍 |
+| Operation | 0.3.0 ms | 0.4.0 ms | Speedup |
+| --- | ---: | ---: | ---: |
+| Cached orbit | 8.212 | 0.883 | 9.30× |
+| Refined occlusion after movement | 122.239 | 9.649 | 12.67× |
+| Portrait projection with visibility | 133.867 | 32.983 | 4.06× |
+| Full-body projection with visibility | 315.047 | 46.210 | 6.82× |
+| Dimmed occlusion projection | 178.083 | 17.471 | 10.19× |
+| Single SVG | 4.442 | 1.833 | 2.42× |
+| Split SVG | 6.264 | 6.251 | 1.00× |
+| PSD | 234.723 | 39.344 | 5.97× |
+| RGBA image generation | 175.607 | 27.128 | 6.47× |
+| PNG | 225.335 | 29.407 | 7.66× |
+| Full export with IR | 738.803 | 249.810 | 2.96× |
+| Jaw and nose fit | 7176.677 | 437.629 | 16.40× |
+| Full StarMist workflow | 59952.343 | 5779.118 | 10.37× |
 
-星岚示例包含三阶段拟合、叠图、写入角色副本、字段审计、图谱及多格式导出。拆分 SVG 的用时几乎没有变化。单张小图、Python 服务、完整编辑器的内存或速度仍有未达到十倍的项目。
+StarMist includes three fitting passes, overlays, character copy updates, a field audit, an atlas and multi-format export. Split SVG time barely changed. Small images, Python services and the full editor saw some improvements below 10×.
 
-以下为 Python 计算接口的专项基准，单独测量每个进程的峰值工作集。1200 × 1500 的 PSD 为 67.340 → 32.590 MiB，PNG 为 69.656 → 31.867 MiB。提高到 4800 × 6000 后，PSD 为 375.305 → 35.402 MiB，PNG 为 413.551 → 34.918 MiB，完整导出为 419.797 → 36.676 MiB。条带写出使大尺寸输出不再需要在内存中同时保留每一层的整幅位图。
+Individual process peak working sets for 1200 × 1500 were 67.340 → 32.590 MiB for PSD and 69.656 → 31.867 MiB for PNG. At 4800 × 6000, PSD measured 375.305 → 35.402 MiB, PNG 413.551 → 34.918 MiB and full export 419.797 → 36.676 MiB. Writing bands avoids retaining a full bitmap for every layer.
 
-## 功能核验
+## Functional verification
 
-- 将改写前保留的 0.3.0 测试直接指向新版打包组件，原有 73 项全部通过。下列新版测试包含相同场景，数量不累加。
-- Python 3.14 加速构建通过 206 项。3.10、3.11、3.12、3.13、3.14 纯 Python 与最低依赖环境（Python 3.10.22、NumPy 1.24.0、Pillow 10.0.0、PySide6 6.6.0、MCP 1.30.0）共 6 组，每组 200 项通过，6 项加速模块专用检查跳过。
-- 112 个标准组合及 1200 个固定随机种子的扩展场景，1312 份矢量中间结果一致。基础女和基础男各核对 226 个字段。缓存重投影覆盖 98 个组合、658433 个点。
-- 原生画布检查 112 个内置组合。另测 476 个场景的 3719485 个投影点及损坏的几何文件。并行与单线程版本在 4 种背景、6 种面板、6 个尺寸下，144 组共 269801616 像素一致。
-- 每种遮挡模式对照 136 组实际导出，共 408 组，另有 4 组横向画幅。核对文件集合、投影摘要、坐标、PNG 解码像素、SVG 字节、PSD 通道和图层。数值字段允许绝对误差 1e-8 或相对误差 1e-10。480 组试算中 464 份结果匹配，余下 15 组病态输入和 1 组校验失败在两版均被拒绝。192 组视线测试覆盖 219 个视图，包含无法拟合的观测，报告逐字段匹配。
-- 真实本地窗口检查涵盖手势、控制台、快捷导出、预设、参考图、标点、试算、视线、写入冲突、角色变化、后台导出、进程交接和连接恢复。24 项桌面合成色块及点击目标检查通过。MCP 覆盖 stdio、本地 HTTP、无头及窗口联动、鉴权、23 个工具、9 个资源和 4 个提示模板的发现。
-- 新旧版交替打开同一个合成工作区，共 6 次启动，覆盖旧角色、预设往返、窗口设置、端口指定和关闭本地接口。发现过后台保存已回复、程序尚在收尾时忽略关闭请求的问题。修复后按同样顺序立即关闭，窗口正常退出，预设内容保持完整。另测了 4 种窗口形状、置顶、穿透、热键冲突、缩放、图层和透明度上下限。
-- 使用 Windows 上的 Python MCP 1.30.0 客户端连接，自动拉起及复用窗口、修改状态、导出成功。客户端结束 stdio 会话时会关闭它启动的子进程。单独打开画布后再连接，在本机断开后仍能继续绘图。
-- 用本机 Krita 5.3.4.1 独立配置分别导入两版生成的各 13 个文件。重新渲染、PSD 图层和隐藏状态恢复、SVG 分组及 PNG 均通过检查。快捷复制和拖出自动化检查的是图像数据、文件和拖出对象。未在 Photoshop、Clip Studio Paint、Procreate 人工完成拖放，未人工操作中文输入法候选词，也未在其他系统版本或硬件上验证。
+- All 73 preserved 0.3.0 tests passed against the new packaged components. Their cases overlap with the new tests and are counted only once.
+- The accelerated Python 3.14 build passed 206 tests. Six other environments each passed 200 and skipped six accelerator-only checks. These covered pure Python 3.10 through 3.14 plus minimum dependencies on Python 3.10.22 with NumPy 1.24.0, Pillow 10.0.0, PySide6 6.6.0 and MCP 1.30.0.
+- Vector IR matched for 112 standard combinations and 1,200 seeded random scenes, 1,312 total. Both templates were checked across 226 fields each. Cached reprojection covered 98 combinations and 658,433 points.
+- Native canvas checks covered 112 built-in combinations, 3,719,485 projected points across 476 additional scenarios and corrupt geometry files. Parallel and serial builds matched on all 269,801,616 pixels across four backgrounds, six panels and six sizes, or 144 cases.
+- Exports covered 136 cases per occlusion mode, 408 total, plus four landscape cases. Checks compared the file set, projection summaries, coordinates, decoded PNGs, SVG bytes and PSD channels and layers. Numeric tolerances were `1e-8` absolute or `1e-10` relative. Of 480 fitting trials, 464 matched and both versions rejected the same 15 ill-conditioned inputs and one invalid input. The 192 gaze tests covered 219 views including unsolvable observations. Reports matched field by field.
+- Real windows exercised gestures, controls, quick export, presets, reference images, marking, fitting, gaze, write conflicts, character changes, background exports, process handoff and reconnection. All 24 desktop composition color and hit-target checks passed. MCP tests covered stdio, local HTTP, headless and linked use, authentication and discovery of 23 tools, nine resources and four prompts in 0.4.0.
+- Six launches alternated versions on one synthetic workspace to check old characters, preset round trips, settings, custom ports and IPC disabled. A close request could be lost during cleanup after a save reply. Repeating the sequence after the fix confirmed immediate exit and intact presets. Other checks covered four window shapes, always on top, click-through, shortcut conflicts, zoom, layers and opacity limits.
+- A Windows Python MCP 1.30.0 client launched and reused a window, changed state and exported. Closing stdio terminated child processes launched by that client. A separately launched canvas stayed usable after disconnect.
+- Krita 5.3.4.1 imported 13 files per version in isolated profiles. Re-rendering, PSD layers and hidden state, SVG groups and PNG passed. Clipboard and drag tests checked image data, files and drag objects. Manual drops in Photoshop, Clip Studio Paint and Procreate, manual Chinese IME candidate selection, other systems and other hardware were outside that run.
 
-## 复测方法
+## Reproducing the historical measurements
 
-- 基线是本次改写前工作目录的 0.3.0 副本，包含当时已有的未提交修改。主程序 SHA-256 以 `b4231f66e9685329` 开头。0.4.0 主程序以 `96fcad3183991f7a` 开头。源码分发包的 `benchmarks/results` 保存完整哈希、测试环境、分组结果和各轮样本。
-- 测试机为 Intel Core i5-1340P，Windows 11 x64 构建 26300，缩放 150%（144 DPI），Python 3.14.6，NumPy 2.6.0，Pillow 13.0.0，PySide6 6.12.1。两版使用同一机器、临时工作区和相同操作。普通启动在不切换用户屏幕的独立 Windows 桌面执行，检查窗口可见性和尺寸，接口就绪后等待 750 毫秒取空闲值。耗时受系统负载、文件缓存及存储设备影响。
-- 进程组使用 Windows Job Object，以约 12 毫秒间隔读取每个进程的工作集再求和。系统共享页可能被重复计入，短时突峰可能漏采。普通启动测试另检查只出现一个进程，并读取系统记录的最高工作集。统计不含测试控制进程、桌面合成器、显存、文件缓存或第三方绘画软件。
-- 下列命令从 0.4.0 源码根目录运行。先安装 `.[dev,ui,build]` 并构建原生扩展。将 `$old` 和 `$oldApp` 改成保留的旧版源码及便携包位置。使用新的输出目录，避免覆盖之前的记录。测量时关闭其他重负载任务。
+The 0.3.0 baseline was a working copy including the edits present before the rewrite. Its executable SHA-256 starts with `b4231f66e9685329`. The 0.4.0 executable starts with `96fcad3183991f7a`. The source distribution's `benchmarks/results` retains full hashes, environment, grouped results and samples. Display labels in the historical JSON use today's English terminology. The numeric observations and recorded hashes have been preserved.
+
+The host ran Windows 11 x64 build 26300 on an Intel Core i5-1340P at 150% scaling (144 DPI), with Python 3.14.6, NumPy 2.6.0, Pillow 13.0.0 and PySide6 6.12.1. Both versions used temporary workspaces and matching actions. Normal launches ran on a separate Windows desktop without switching the user's screen. The test verified window visibility and size, then waited 750 ms after API readiness to sample idle memory. Load, file caches and storage affect timing.
+
+Windows Job Objects grouped processes. Sampling summed their working sets about every 12 ms. Shared pages can count twice and brief peaks can be missed. Normal-launch tests also required exactly one process and recorded its OS peak. Figures exclude the driver, compositor, GPU memory, file cache and third-party drawing applications.
+
+For the historical commands below, use the 0.4.0 source root, install `.[dev,ui,build]` and build the native extensions. Update `$old` and `$oldApp` to the saved baseline source and executable. Use a fresh output directory and close other heavy tasks before measuring.
 
 ```powershell
 $py = ".\.venv\Scripts\python.exe"
@@ -143,4 +148,4 @@ $env:PYTHONPATH = (Resolve-Path .\src).Path
 & $py benchmarks\references.py $old src --out .work\references.json
 ```
 
-独立的验收工具可附加 `--krita` 指向 `kritarunner.com`，或附加 `--serial` 指向 0.4 的单线程对照程序。二者都不随便携包分发。检查已安装的 Windows wheel 时可用隔离解释器运行 `python -I benchmarks\check_install.py <主程序路径> --out .work\install.json`。源码单独编译时若未链接 libwebp，WebP 会走 Pillow，内存结果可能不同。
+The verifier accepts `--krita` with a path to `kritarunner.com` or `--serial` with a path to the serial 0.4 comparison build. Supply those tools separately. Check an installed Windows wheel with `python -I benchmarks\check_install.py <executable> --out .work\install.json`. A source build without libwebp uses Pillow for WebP, which can change memory use.

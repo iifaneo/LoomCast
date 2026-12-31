@@ -73,21 +73,21 @@ def sample(exe, ws, desktop, large=False):
             result = client.stage_set(size=[1200, 1500], occlusion_mode="dim_occluded")
             assert result["size"] == [1200, 1500]
             result = client.stage_adjust({"left_eye_open": .4, "jaw_angle": 4.75})
-            assert result["scene"]["expression"]["左眼开度"] == .4
+            assert result["scene"]["expression"]["LeftEyeOpenness"] == .4
             time.sleep(.65)
             assert client.stage_get() == result
         job.phase = "export"
         start = time.perf_counter()
         if large:
             exported = client._request("POST", "/stage/export", {
-                "out_name": "默认启动", "formats": ["svg_layered", "svg_split", "psd", "png"],
+                "out_name": "Default launch", "formats": ["svg_layered", "svg_split", "psd", "png"],
                 "scale": 4, "transparent": False,
             }, timeout=180)["result"]
         else:
-            exported = client.stage_export(out_name="默认启动")
+            exported = client.stage_export(out_name="Default launch")
         export = (time.perf_counter() - start) * 1000
         assert exported["revision"] == result["revision"]
-        assert (ws.projections_dir / "默认启动/guides.psd").is_file()
+        assert (ws.projections_dir / "Default launch/guides.psd").is_file()
         job.phase = "after"
         time.sleep(.65)
         assert client.stage_get() == result

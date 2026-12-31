@@ -71,10 +71,10 @@ def main():
         ws = Workspace(out / "ws")
         if args.suite != "workflow":
             w, h = 1200, 1500
-            dna = load_builtin_dna("基础女")
-            head = make_scene("头像", "两点", w, h)
-            head.update(detail_marks=["眼睑", "口唇", "鼻耳"], gaze={})
-            body = make_scene("全身", "两点", w, h)
+            dna = load_builtin_dna("base_female")
+            head = make_scene("portrait", "two_point", w, h)
+            head.update(detail_marks=["Eyelids", "Lips", "NoseAndEar"], gaze={})
+            body = make_scene("full_body", "two_point", w, h)
 
             def orbit(scene, i):
                 return {**scene, "camera": {**scene["camera"], "yaw": 18.2 + i * .71, "pitch": -5.1 + i * .13}}
@@ -97,7 +97,7 @@ def main():
             measure("render_rgba", lambda i: render_png(inputs[i]))
             measure("png", lambda i: export_png(inputs[i], out / f"{i}.png"))
             measure("all_formats", lambda i: project_guides(
-                ws, "基础女", orbit(head, i), [w, h], f"export{i}",
+                ws, "base_female", orbit(head, i), [w, h], f"export{i}",
                 formats=["ir", "svg_layered", "svg_split", "psd", "png"],
             ))
             case = json.loads((EXAMPLE / "step1_jaw_and_nose.json").read_text(encoding="utf-8"))

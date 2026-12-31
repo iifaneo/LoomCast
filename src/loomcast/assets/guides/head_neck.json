@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "cheek_split": 0.155,
+  "eyelid_marks": {
+    "open": ["UpperLidPeak", "LowerLidLow", "LidCrease"],
+    "closed": ["ClosedPoint", "LidCrease"]
+  },
+  "portrait_neck": {
+    "head_anchors": {
+      "HeadRoot": {"param": "Head.Pivot"},
+      "LeftMastoid": {"param": "Head.Mastoid", "mirror": true},
+      "RightMastoid": {"param": "Head.Mastoid"}
+    },
+    "form": {
+      "id": "Neck", "parent": "Head", "origin": "HeadRoot", "pivot": "Neck.SkullBase",
+      "orientation": "world", "surface": "loft",
+      "radii": "Neck.SemiAxes", "profile": "Neck.Section",
+      "anchors": {
+        "Suboccipital": {"param": "Neck.Suboccipital"},
+        "FrontNeck": {"param": "Neck.FrontNeck"},
+        "NeckRoot": {"param": "Neck.Root"}
+      }
+    },
+    "chest_offset": {
+      "origin": "NeckRoot", "target": "SternalNotch",
+      "radii": "Ribcage.SemiAxes", "from": "Ribcage.NeckNotch", "to": "Ribcage.SternalNotch"
+    },
+    "guides": [
+      {"id": "NeckAxis", "layer": "Structure", "anchors": ["SkullBase", "HeadRoot", "NeckRoot"], "pen": "Guides"},
+      {"id": "OccipitalBrace", "layer": "Structure", "anchors": ["LeftMastoid", "Suboccipital", "RightMastoid"], "pen": "BackLines"},
+      {"id": "JawBrace", "layer": "Structure", "anchors": ["LeftJawAngle", "FrontNeck", "RightJawAngle"], "pen": "BackLines"},
+      {"id": "NeckUpperSectionRing", "layer": "Structure", "form": "Neck", "path": "Neck.UpperSectionRing", "map": "surface", "pen": "Section"},
+      {"id": "MidNeckRing", "layer": "Structure", "form": "Neck", "path": "Torso.SectionRing", "map": "surface", "pen": "Section"},
+      {"id": "LeftNeckMuscleLine", "layer": "Structure", "anchors": ["LeftMastoid", "SternalNotch"], "via": ["NeckUpperSectionRing", "MidNeckRing"], "pen": "Guides"},
+      {"id": "RightNeckMuscleLine", "layer": "Structure", "anchors": ["RightMastoid", "SternalNotch"], "via": ["NeckUpperSectionRing", "MidNeckRing"], "pen": "Guides"}
+    ]
+  }
+}

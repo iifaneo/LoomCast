@@ -18,11 +18,10 @@ if TYPE_CHECKING:
     import numpy as np
 
 ASCII_LAYER_FALLBACK = {
-    "纸底": "Paper",
-    "透视": "Perspective",
-    "结构": "Structure",
-    "切面": "Planes",
-    "定位": "Landmarks",
+    "Paper": "Paper",
+    "Perspective": "Perspective",
+    "Structure": "Structure",
+    "Planes": "Planes",
 }
 PAPER_RGB = (250, 248, 244)
 
@@ -190,7 +189,7 @@ def _build_reference(
     include_paper_bg: bool = False,
     dpi: float = 144.0,
 ) -> bytes:
-    """Build a standard 8-bit RGB 4-channel (RGBA) Adobe PSD with 4 named layers."""
+    """Build a standard 8-bit RGB 4-channel (RGBA) Adobe PSD with 3 named layers."""
     import numpy as np
     scale_i = int(number(scale, 1, 4, "scale", integer=True))
     dpi_f = float(number(dpi, 1, 2400, "dpi"))
@@ -247,12 +246,12 @@ def _build_reference(
         paper_extra = bytearray()
         paper_extra.extend(struct.pack(">I", 0))
         paper_extra.extend(struct.pack(">I", 0))
-        paper_extra.extend(_pascal_name_padded4(ASCII_LAYER_FALLBACK["纸底"]))
-        paper_extra.extend(_build_luni_block("纸底"))
+        paper_extra.extend(_pascal_name_padded4(ASCII_LAYER_FALLBACK["Paper"]))
+        paper_extra.extend(_build_luni_block("Paper"))
         layer_records.extend(struct.pack(">I", len(paper_extra)))
         layer_records.extend(paper_extra)
 
-    # Bottom-to-top layer order matches GUIDE_LAYERS: 透视 -> 结构 -> 切面 -> 定位
+    # Bottom-to-top layer order matches GUIDE_LAYERS: Perspective -> Structure -> Planes
     for layer_name in GUIDE_LAYERS:
         layer_strokes = [
             s for s in strokes
@@ -460,7 +459,7 @@ def _encode_strips(output, plan, dpi, png, spool):
     merged = native.RleLayer(w, h, merged=True, paper=plan.paper, spool=spool)
     layers = {}
     if plan.paper:
-        layers["纸底"] = native.RleLayer(w, h, merged=True, paper=True)
+        layers["Paper"] = native.RleLayer(w, h, merged=True, paper=True)
     for name in GUIDE_LAYERS:
         layers[name] = native.RleLayer(w, h, color=plan.colors[name], spool=spool)
 

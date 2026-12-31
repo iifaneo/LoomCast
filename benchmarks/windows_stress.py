@@ -65,7 +65,7 @@ def run(exe, path, batches, edits, exports):
                 wait_for(lambda: frame(hwnd, True) > count)
             job.phase = "exports"
             for k in range(exports):
-                name = f"批次 {i}-{k}"
+                name = f"Batch {i}-{k}"
                 record = client.stage_export(out_name=name, transparent=(k % 2 == 0))
                 assert record["revision"] == revision
                 directory = ws.projections_dir / name

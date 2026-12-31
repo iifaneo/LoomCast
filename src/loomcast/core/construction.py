@@ -21,18 +21,18 @@ class Form:
         if mapping == "box":
             return a*u, b*v, c*offset
         if mapping != "surface" or self.surface == "box":
-            raise ValueError(f"{self.surface} 上的映射方式 {mapping} 不可用")
+            raise ValueError(f"{self.surface} does not support {mapping} mapping")
         lon = radians(u)
         if self.surface == "loft":
             if not -1 <= v <= 1:
-                raise ValueError("放样体截面高度必须在 [-1,1] 内")
+                raise ValueError("Loft section height must be in [-1, 1]")
             xyz = self.profile.surface(lon, v, self.radii)
             if not offset:
                 return xyz
             return add(xyz, scale(self.normal(p), offset))
         if self.surface == "ellipsoid":
             if not -90 <= v <= 90:
-                raise ValueError("椭球纬度应位于 -90° 与 90° 之间")
+                raise ValueError("Ellipsoid latitude must be between -90° and 90°")
             lat = radians(v)
             x, y, z = sin(lon)*cos(lat), sin(lat), cos(lon)*cos(lat)
             normal = unit((x/a, y/b, z/c))
@@ -67,7 +67,7 @@ class Construction:
     """Build a parent-first tree. Preserve positional relationships across pose changes."""
     def __init__(self, specs, pose, nodes):
         if not isinstance(specs, list) or not specs or not isinstance(pose, dict):
-            raise ValueError("需要非空 forms 和姿态表 pose")
+            raise ValueError("Supply nonempty forms and a pose object")
         self.forms = {}
         self.anchors = {}
         self.nodes = nodes
@@ -77,58 +77,58 @@ class Construction:
             keys(spec, {"id", "parent", "origin", "pivot", "radii", "surface", "anchors", "profile", "joints", "orientation"})
             name = label(spec["id"])
             if name in self.forms:
-                raise ValueError(f"体块重名 {name}")
+                raise ValueError(f"Duplicate form {name}")
             node_pose = pose.get(name, {})
             keys(node_pose, {"rotation", "position"})
             angles = vector(node_pose.get("rotation", ZERO))
             if "parent" in spec:
                 parent_name = spec["parent"]
                 if parent_name not in self.forms:
-                    raise ValueError(f"{name} 需要先定义父体块 {parent_name}")
+                    raise ValueError(f"Define the parent form {parent_name} before {name}")
                 parent = self.forms[parent_name]
                 ref = label(spec["origin"])
                 if ref not in self.anchors or self.anchors[ref]["form"] != parent_name:
-                    raise ValueError(f"{name} 缺少父体块上的关节 {ref}")
+                    raise ValueError(f"The parent of {name} has no joint named {ref}")
                 if "position" in node_pose:
-                    raise ValueError("子关节位置由父体块锚点决定")
+                    raise ValueError("A child joint takes its position from an anchor on its parent")
                 joint = self.anchors[ref]["world"]
                 space = spec.get("orientation", "parent")
                 if space not in ("parent", "world"):
-                    raise ValueError("连接姿态应相对父体块或世界坐标")
+                    raise ValueError("Orient attached forms relative to their parent or the world")
                 socket = Frame(joint) if space == "world" else Frame(joint, self.socket_rows.get(ref, parent.frame.rows))
                 base = socket.child(ZERO, angles)
             else:
                 if "origin" in spec:
-                    raise ValueError("根体块应由 pose.position 定位")
+                    raise ValueError("Set pose.position for the root form")
                 base = Frame().child(vector(node_pose["position"]), angles)
             radii = nodes.point(spec["radii"])
             if min(radii) <= EPS:
-                raise ValueError(f"{name} 半轴必须为正")
+                raise ValueError(f"The semi-axes of {name} must be positive")
             surface = spec["surface"]
             if surface not in ("ellipsoid", "cylinder", "box", "loft"):
-                raise ValueError("体块应为 ellipsoid、cylinder 、box 或 loft")
+                raise ValueError("Choose ellipsoid, cylinder, box or loft")
             if "pivot" in spec:
                 pivot = nodes.point(spec["pivot"])
                 center = base.world(tuple(-x*r for x, r in zip(pivot, radii)))
                 base = Frame(center, base.rows)
             options = {}
-            if name == "头" and "头.后颅深度比" in nodes.values:
-                options = dict(rear_ratio=scalar(nodes.value("头.后颅深度比")),
-                               base=nodes.point("头.颅底")[1], center=nodes.point("头.颅心")[1])
+            if name == "Head" and "Head.RearDepthRatio" in nodes.values:
+                options = dict(rear_ratio=scalar(nodes.value("Head.RearDepthRatio")),
+                               base=nodes.point("Head.SkullBase")[1], center=nodes.point("Head.CranialCenter")[1])
             profile = Profile(nodes.value(spec["profile"]), **options) if surface == "loft" else None
             form = self.forms[name] = Form(base, radii, surface, profile)
             for ref, anchor in spec.get("anchors", {}).items():
                 if label(ref) in self.anchors:
-                    raise ValueError(f"锚点重名 {ref}")
+                    raise ValueError(f"Duplicate anchor {ref}")
                 keys(anchor, {"param", "map"})
                 mapping = anchor.get("map", "box")
                 uvw = nodes.point(anchor["param"])
                 if mapping == "frontal":
                     # Midline projections are measured from the neutral face along local +Z.
                     # The unit is the distance from the cranial center to its top.
-                    radius = radii[1]*(nodes.point("头.颅顶")[1]-nodes.point("头.颅心")[1])
+                    radius = radii[1]*(nodes.point("Head.Crown")[1]-nodes.point("Head.CranialCenter")[1])
                     if abs(uvw[0]) > EPS or radius <= EPS:
-                        raise ValueError("正中点须处于中面，颅顶应高于颅心")
+                        raise ValueError("Midline points must lie in the median plane. The crown must be above the cranial center")
                     basepoint = form.local((0, uvw[1], 0), "surface")
                     point = form.frame.world(add(basepoint, (0, 0, radius*uvw[2])))
                     meta = dict(reference=form.frame.world(basepoint), relief=uvw[2], unit=radius)
@@ -141,18 +141,18 @@ class Construction:
                 self.move_group(name, joint, pose)
         unknown = set(pose) - self.forms.keys() - self.joints.keys()
         if unknown:
-            raise ValueError(f"姿态含未定义的体块或关节 {sorted(unknown)}")
+            raise ValueError(f"Unknown forms or joints in pose {sorted(unknown)}")
 
     def move_group(self, owner, spec, pose):
         """Pivot selected landmarks before creating any attached child forms."""
         joint = spec["id"]
         if joint in self.joints or joint in self.forms:
-            raise ValueError(f"关节重名 {joint}")
+            raise ValueError(f"Duplicate joint {joint}")
         setting = pose.get(joint, {})
         keys(setting, {"rotation"})
         angles = vector(setting.get("rotation", ZERO))
         if spec.get("hinge") and (angles[1] or angles[2]):
-            raise ValueError(f"{joint} 沿左右关节连线转动，只调第一个角度")
+            raise ValueError(f"{joint} rotates about the line joining its left and right pivots. Only the first angle can change")
         anchors = spec["at"]
         pivot = self.anchors[anchors[0]]["world"]
         if len(anchors) == 2:
@@ -166,7 +166,7 @@ class Construction:
         for key in spec["moves"]:
             point = self.anchors[key]
             if point["form"] != owner or key in self.socket_rows:
-                raise ValueError(f"{joint} 的附着点异常 {key}")
+                raise ValueError(f"Invalid attachment {key} for joint {joint}")
             for field in ("world", "reference"):
                 if field in point:
                     point[field] = turned.world(parent.local(point[field]))
@@ -179,14 +179,14 @@ class Construction:
         mapping = spec.get("map", "box")
         if "anchors" in spec:
             if "form" in spec or "path" in spec or "map" in spec or spec.get("cull"):
-                raise ValueError("锚点路径与局部映射参数不能混用")
+                raise ValueError("Specify either an anchor path or local mapping parameters")
             points = [self.anchors[name]["world"] for name in spec["anchors"]]
             form = None
         else:
             form = self.forms[spec["form"]]
             points = [vector(p) for p in self.nodes.value(spec["path"])]
             if mapping not in {"box", "surface"}:
-                raise ValueError("映射应为 box 或 surface")
+                raise ValueError("Choose box or surface mapping")
         if spec.get("cull") and mapping != "surface":
-            raise ValueError("只有曲面笔路可以按表面法线剔除背面")
+            raise ValueError("Only surface paths support back-face culling by surface normal")
         return form, mapping, points

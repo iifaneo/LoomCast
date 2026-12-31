@@ -181,14 +181,14 @@ def test(exe, directory, native, mode, size=(620, 760), background='gray'):
             timings["cold_expression_ms"] = round(1000 * (time.perf_counter()-start), 3)
             if native:
                 timings["expression_frame_wait_ms"] = finish_frame(root, state["revision"])
-            assert state["scene"]["expression"]["左眼开度"] == .4
+            assert state["scene"]["expression"]["LeftEyeOpenness"] == .4
             time.sleep(.4)
             session.phase = "export"
             start = time.perf_counter()
-            result = client.stage_export(out_name="会话实测")
+            result = client.stage_export(out_name="Session test")
             timings["export_ms"] = round(1000 * (time.perf_counter()-start), 3)
             assert result["revision"] == state["revision"]
-            assert (ws.projections_dir / "会话实测/guides.psd").is_file()
+            assert (ws.projections_dir / "Session test/guides.psd").is_file()
             if native:
                 wait_for(lambda: len(session.pids()) == 1 and ct.windll.user32.IsWindowVisible(root), 30)
             else:

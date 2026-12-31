@@ -125,7 +125,7 @@ class RasterPlan:
         self.paper = paper
         self.filters = filters
         if width <= 0 or height <= 0:
-            raise ValueError("画布尺寸须为正数")
+            raise ValueError("Canvas dimensions must be positive")
         self.rows = max(1, min(height, self.strip_pixels // width))
         ox, oy = offset
         groups = {name: {} for name in GUIDE_LAYERS}

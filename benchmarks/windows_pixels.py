@@ -16,7 +16,7 @@ def cases():
     for w, h in ((300, 341), (545, 729), (620, 760), (1060, 850), (1365, 769), (1920, 1080)):
         for i, mode in enumerate(("transparent", "white", "gray", "checker")):
             for j, panel in enumerate(("canvas", "layers", "pose", "calibration", "export", "presets")):
-                lens = ("两点", "鱼眼", "平行", "等距")[(i+j) % 4]
+                lens = ("two_point", "fisheye", "orthographic", "isometric")[(i+j) % 4]
                 yield w, h, mode, panel, lens
 
 

@@ -41,9 +41,9 @@ def child(case, directory):
 
     ws = Workspace(directory / case)
     w, h = 1200, 1500
-    head = make_scene("头像", "两点", w, h)
-    head.update(detail_marks=["眼睑", "口唇", "鼻耳"], gaze={})
-    dna = load_builtin_dna("基础女")
+    head = make_scene("portrait", "two_point", w, h)
+    head.update(detail_marks=["Eyelids", "Lips", "NoseAndEar"], gaze={})
+    dna = load_builtin_dna("base_female")
     samples = {}
     if case in ("window", "references"):
         from PySide6.QtWidgets import QApplication
@@ -99,7 +99,7 @@ def child(case, directory):
         elif case == "large_bundle":
             from loomcast.services import project_guides
             def run():
-                return project_guides(ws, "基础女", head, [w, h], "bundle", scale=4)
+                return project_guides(ws, "base_female", head, [w, h], "bundle", scale=4)
         else:
             from loomcast.render import export_png, export_psd
             ir, _ = compile_projection(w, h, head, dna)

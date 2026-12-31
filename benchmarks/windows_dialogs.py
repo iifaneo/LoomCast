@@ -84,10 +84,10 @@ def run(exe, ws, desktop):
             assert ct.windll.user32.SendMessageW(wt.HWND(field), con.WM_SETTEXT, 0, ct.c_wchar_p(text))
             close_modal(dlg, "text accepted" if confirm else "cancel preserved draft", confirm)
 
-        custom = '{\n  "头.鼻尖[2]": 0.03,\n  "头.眉心[1]": 0.02\n}'
+        custom = '{\n  "Head.NoseTip[2]": 0.03,\n  "Head.Glabella[1]": 0.02\n}'
         for _ in range(3):
             text_input(custom.replace("\n", "\r\n"), "{}" if not checks else custom, True)
-            text_input("取消编辑 · 保留原稿", custom, False)
+            text_input("Cancel edit · Keep draft", custom, False)
 
         def file_input(phase, x, y, path):
             dlg = open_modal(phase, x, y)
@@ -113,7 +113,7 @@ def run(exe, ws, desktop):
         original = client.stage_get()
         file_input("cancel_picker", 80, 143, None)
         assert client.stage_get() == original
-        measurements = ws.root / "量取参数.json"
+        measurements = ws.root / "Measurements.json"
         file_input("save_json", 264, 483, measurements)
         wait_for(measurements.exists)
         packet = json.loads(measurements.read_bytes())
@@ -121,8 +121,8 @@ def run(exe, ws, desktop):
         packet["adjust"] = {}
         measurements.write_text(json.dumps(packet, ensure_ascii=False), encoding="utf-8")
         file_input("open_json", 61, 483, measurements)
-        text_input("草稿", "{}", False)
-        photo = ws.root / "参考 画面.png"
+        text_input("Draft", "{}", False)
+        photo = ws.root / "Reference image.png"
         Image.new("RGB", (412, 331), "#345667").save(photo)
         file_input("browse_image", 80, 143, photo)
         wait_for(lambda: client.stage_get()["size"] == [412, 331])

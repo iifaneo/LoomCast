@@ -14,59 +14,59 @@ from ..errors import CONFLICT_OR_EXISTS, VALIDATION_ERROR, LoomCastError
 
 ASSETS_DIR = Path(__file__).resolve().parents[1] / "assets" / "atlas"
 ATLAS_SIZE = (1000, 1200)
-ATLAS_ANGLES = {"正面": 0, "斜面": 40, "侧面": 90, "后斜": 145}
+ATLAS_ANGLES = {"Front": 0, "Oblique": 40, "Profile": 90, "RearOblique": 145}
 
 GUIDES = {
-    "头.颅球宽深": ["正中大圆", "额顶冠状截圈", "眉线赤道"],
-    "头.侧削位置": ["左侧削圆", "右侧削圆"],
-    "头.后颅深度比": ["后颅正中弧", "顶后横弧", "耳后横弧"],
-    "头.耳根": ["两耳轴", "左耳块", "右耳块"],
-    "头.下颌角": [side + k for side in "左右" for k in ("耳前分面", "颊侧")],
-    "耳.半轴": ["左耳块", "右耳块"],
-    "耳.耳屏": [side + k for side in "左右" for k in ("耳块", "耳前分面")],
-    "头.内眦": [side + k + "内直线" for side in "左右" for k in ("上睑", "下睑")],
-    "头.外眦": [side + k + "外球弧" for side in "左右" for k in ("上睑", "下睑")],
-    "头.眼窝": [side + k for side in "左右" for k in ("眼球截圈", "眼球赤道", "眼球垂直中线")],
-    "眼.球半径比": [side + k for side in "左右" for k in ("眼球截圈", "眼球赤道", "眼球垂直中线")],
-    "眼.外眦退深比": [side + k + "外球弧" for side in "左右" for k in ("上睑", "下睑")],
+    "Head.CranialWidthDepth": ["MedianCircle", "CoronalRing", "BrowEquator"],
+    "Head.SideCut": ["LeftSideCutCircle", "RightSideCutCircle"],
+    "Head.RearDepthRatio": ["RearMidlineArc", "RearCrownArc", "PostauricularArc"],
+    "Head.EarRoot": ["EarAxis", "LeftEarBlock", "RightEarBlock"],
+    "Head.JawAngle": [side + k for side in ("Left", "Right") for k in ("PreauricularPlane", "LateralCheek")],
+    "Ear.SemiAxes": ["LeftEarBlock", "RightEarBlock"],
+    "Ear.Tragus": [side + k for side in ("Left", "Right") for k in ("EarBlock", "PreauricularPlane")],
+    "Head.InnerCanthus": [side + k + "InnerLine" for side in ("Left", "Right") for k in ("UpperLid", "LowerLid")],
+    "Head.OuterCanthus": [side + k + "OuterArc" for side in ("Left", "Right") for k in ("UpperLid", "LowerLid")],
+    "Head.EyeSocket": [side + k for side in ("Left", "Right") for k in ("EyeballRing", "EyeballEquator", "EyeMeridian")],
+    "Eye.RadiusRatio": [side + k for side in ("Left", "Right") for k in ("EyeballRing", "EyeballEquator", "EyeMeridian")],
+    "Eye.OuterCanthusDepthRatio": [side + k + "OuterArc" for side in ("Left", "Right") for k in ("UpperLid", "LowerLid")],
     **{
-        "眼." + k + s: [side + name for side in "左右" for name in (k + "定高弧", k + "内直线", k + "外球弧", "眼球垂直中线")]
-        for k in ("上睑", "下睑")
-        for s in ("随动比", "切面角")
+        "Eye." + k + s: [side + name for side in ("Left", "Right") for name in (k + "HeightArc", k + "InnerLine", k + "OuterArc", "EyeMeridian")]
+        for k in ("UpperLid", "LowerLid")
+        for s in ("FollowRatio", "PlaneAngle")
     },
-    "眼.闭合切面角": [side + k for side in "左右" for k in ("闭眼定高弧", "闭眼内直线", "闭眼外球弧", "眼球垂直中线")],
-    SOLID_ANGLE: ["左虹膜截圈", "右虹膜截圈"],
-    "颈.上截环": ["颈上截环"],
-    "躯干.截面环": ["颈中截环"],
-    **{"头." + k: ["头·头." + k] for k in ("中线", "眼环", "鼻底环")},
+    "Eye.ClosedPlaneAngle": [side + k for side in ("Left", "Right") for k in ("ClosedEyeHeightArc", "ClosedEyeInnerLine", "ClosedEyeOuterArc", "EyeMeridian")],
+    SOLID_ANGLE: ["LeftIrisRing", "RightIrisRing"],
+    "Neck.UpperSectionRing": ["NeckUpperSectionRing"],
+    "Torso.SectionRing": ["MidNeckRing"],
+    **{"Head." + k: ["Head·Head." + k] for k in ("Midline", "EyeRing", "NoseBaseRing")},
 }
 
 RELATED = {
-    "头.半轴": "颅顶、双颞点、颏点、枕后点、颏底、头面最低点",
-    "头.颅球宽深": "颅心",
-    "头.后颅深度比": "顶后点、枕后点、枕底点、双耳后颅面、双顶侧点",
-    "耳.半轴": "双耳上缘、双耳垂、双耳屏、双耳后缘",
-    "中心": "双耳根",
-    "颈.颅底": "头根",
-    "颈.半轴": "头根、颈根、颈前、枕下",
-    "颈.上截环": "双颈侧肌方向·颈上截环",
-    "躯干.截面环": "双颈侧肌方向·颈中截环",
-    "胸廓.半轴": "胸骨窝、颈根",
-    "胸廓.颈窝": "颈根",
-    "胸廓.胸骨窝": "胸骨窝",
-    "眼.球半径比": "双眼球心、双虹膜心",
-    "眼.外眦退深比": "双内眦、双外眦",
-    "眼.上睑随动比": "双上睑峰、双睑褶",
-    "眼.下睑随动比": "双下睑低点",
-    SOLID_ANGLE: "双虹膜左、双虹膜右、双虹膜上、双虹膜下",
+    "Head.SemiAxes": "Crown, BothTemple, Chin, Occiput, ChinBottom, LowestFacePoint",
+    "Head.CranialWidthDepth": "CranialCenter",
+    "Head.RearDepthRatio": "RearCrown, Occiput, OcciputBase, BothSkullBehindEar, BothCrownSide",
+    "Ear.SemiAxes": "BothEarTop, BothEarlobe, BothTragus, BothEarBack",
+    "Center": "BothEarRoot",
+    "Neck.SkullBase": "HeadRoot",
+    "Neck.SemiAxes": "HeadRoot, NeckRoot, FrontNeck, Suboccipital",
+    "Neck.UpperSectionRing": "BothNeckMuscleLine·NeckUpperSectionRing",
+    "Torso.SectionRing": "BothNeckMuscleLine·MidNeckRing",
+    "Ribcage.SemiAxes": "SternalNotch, NeckRoot",
+    "Ribcage.NeckNotch": "NeckRoot",
+    "Ribcage.SternalNotch": "SternalNotch",
+    "Eye.RadiusRatio": "BothEyeballCenter, BothIrisCenter",
+    "Eye.OuterCanthusDepthRatio": "BothInnerCanthus, BothOuterCanthus",
+    "Eye.UpperLidFollowRatio": "BothUpperLidPeak, BothLidCrease",
+    "Eye.LowerLidFollowRatio": "BothLowerLidLow",
+    SOLID_ANGLE: "BothIrisLeft, BothIrisRight, BothIrisTop, BothIrisBottom",
 }
 
 
 def _expand(names: str):
-    for name in names.split("、"):
-        if name.startswith("双"):
-            yield "左" + name[1:]
-            yield "右" + name[1:]
+    for name in names.split(", "):
+        if name.startswith("Both"):
+            yield "Left" + name.removeprefix("Both")
+            yield "Right" + name.removeprefix("Both")
         else:
             yield name
 
@@ -74,7 +74,7 @@ def _expand(names: str):
 def glossary() -> tuple[dict, dict, dict]:
     fields: dict = {}
     units: dict = {}
-    levels: dict = {"头": {}, "颈": {}}
+    levels: dict = {"Head": {}, "Neck": {}}
     notes: dict = {}
     group = ""
     text = (ASSETS_DIR / "landmarks.md").read_text(encoding="utf-8")
@@ -88,27 +88,27 @@ def glossary() -> tuple[dict, dict, dict]:
         if len(cells) == 4 and line.startswith("| `"):
             _, name, kind, body = cells
             if label in fields:
-                raise ValueError(f"重复的字段 {label}")
-            unit = kind.split(" · ")[0].removesuffix("路径")
+                raise ValueError(f"Duplicate field {label}")
+            unit = kind.split(" · ")[0].removesuffix(" path")
             is_path = label in GUIDES and label not in RELATED and name in GUIDES[label]
-            pins = [] if label.endswith(".截面") or is_path else list(_expand(RELATED.get(label, name)))
+            pins = [] if label.endswith(".Section") or is_path else list(_expand(RELATED.get(label, name)))
             fields[label] = dict(
                 group=group,
                 key=label,
                 name=name,
                 kind=kind,
                 body=body,
-                unit=units.get("盒" if unit.endswith("盒") else unit, ""),
+                unit=units.get("Box" if unit.lower().endswith("box") else unit, ""),
                 paths=GUIDES.get(label, []),
                 related=label in RELATED,
                 pins=pins,
             )
-        elif group == "坐标与读数" and len(cells) == 2:
+        elif group == "Coordinates and measurements" and len(cells) == 2:
             units[label] = cells[1]
-        elif group == "只在投影里找的点" and label not in ("派生点", "---") and "…" not in label:
+        elif group == "Projection-only points" and label not in ("Derived points", "---") and "…" not in label:
             notes.update({pin: cells[1] for pin in _expand(label)})
-        elif label[0] in "−0123456789":
-            levels["头" if group.startswith("头体") else "颈"][float(label.replace("−", "-"))] = cells[1]
+        elif label and label[0] in "−0123456789":
+            levels["Head" if group.startswith("Head") else "Neck"][float(label.replace("−", "-"))] = cells[1]
     return fields, levels, notes
 
 
@@ -120,13 +120,13 @@ def archive_fields(fields: dict, nodes: dict) -> dict:
     result = {}
     for key, item in fields.items():
         if key in pins:
-            key = "眼." + pins[key]
+            key = "Eye." + pins[key]
             item = dict(
                 item,
                 key=key,
-                kind="旧档 · 只读",
-                unit="[弦位置, 高度比, 前突比]",
-                body="兼容投影用高度比与球半径比推导切面角。原三元组只供核对，不写成新版节点。",
+                kind="Legacy · read-only",
+                unit="[Chord position, height ratio, protrusion ratio]",
+                body="Legacy projection derives the plane angle from height and eye radius ratios. The original triplet stays read-only.",
             )
         result[key] = item
     return result
@@ -136,16 +136,16 @@ def view_for(dna: dict, angle: float, used: set, *, closed: bool = False) -> tup
     w, h = ATLAS_SIZE
     scene = dict(
         version=1,
-        model="头像",
-        pose={"头": {"position": [0, 0, 0]}, "颈": {"rotation": [0, 0, 0]}},
-        camera=dict(lens="平行", yaw=angle, target=[0, -0.205, 0], extent=1.78),
+        model="portrait",
+        pose={"Head": {"position": [0, 0, 0]}, "Neck": {"rotation": [0, 0, 0]}},
+        camera=dict(lens="orthographic", yaw=angle, target=[0, -0.205, 0], extent=1.78),
     )
-    model, nodes = Builder(dna).build("头像", portrait_neck=True)
+    model, nodes = Builder(dna).build("portrait", portrait_neck=True)
     tree = Construction(model["forms"], scene["pose"], nodes)
     # A finite target at socket height keeps the neutral lid pitch exactly zero.
-    scene["gaze"] = {"target": [0, tree.anchors["右眼窝"]["world"][1], 25]}
+    scene["gaze"] = {"target": [0, tree.anchors["RightEyeSocket"]["world"][1], 25]}
     if closed:
-        scene["expression"] = {side + "眼开度": 0 for side in "左右"}
+        scene["expression"] = {side + "EyeOpenness": 0 for side in ("Left", "Right")}
     ir, snap = compile_projection(w, h, scene, dna, used_nodes=used)
     p = snap["projection"]
     paths = [
@@ -158,21 +158,21 @@ def view_for(dna: dict, angle: float, used: set, *, closed: bool = False) -> tup
             st["width"],
         ]
         for st in ir["strokes"]
-        if st["layer"] in ("结构", "切面")
+        if st["layer"] in ("Structure", "Planes")
     ]
     pins = {
         k: [round(t, 2) for t in v["screen"]]
         for k, v in p["anchors"].items()
-        if v["screen"] and v.get("detail") != "切面取样"
+        if v["screen"] and v.get("detail") != "PlaneSample"
     }
-    for name in ("左侧削心", "右侧削心"):
+    for name in ("LeftSideCutCenter", "RightSideCutCenter"):
         pins[name] = p["cranium"][name]["screen"]
     cam = Camera.create(snap["camera"], w, h)
     profiles = {}
-    for part in ("头", "颈"):
+    for part in ("Head", "Neck"):
         form = tree.forms[part]
         profiles[part] = []
-        for y, *_ in dna["nodes"][part + ".截面"]:
+        for y, *_ in dna["nodes"][part + ".Section"]:
             points = [cam.screen(cam.camera(form.world((lon, y, 0), "surface"))) for lon in (-90, 90, 0, 180)]
             profiles[part].append([[round(px, 2), round(py, 2)] for px, py in points])
     eyes = {}
@@ -196,16 +196,16 @@ def portrait(dna: dict, fields: dict, levels: dict) -> dict:
     fields = archive_fields(fields, nodes)
     expected = used | (set(LID_CONTROLS) - nodes.keys())
     if fields.keys() != expected:
-        raise ValueError(f"实际读取的节点与定位表不匹配，请核对 {fields.keys() ^ expected}")
+        raise ValueError(f"DNA nodes and landmark table differ by {fields.keys() ^ expected}")
     indexed = set(roots.values())
     for key, entry in fields.items():
-        if not entry["pins"] and not entry["paths"] and not key.endswith(".截面"):
-            raise ValueError(f"找不到 {key} 的定位点")
+        if not entry["pins"] and not entry["paths"] and not key.endswith(".Section"):
+            raise ValueError(f"No landmarks for {key}")
         indexed.update(entry["pins"])
     for group in (views, closed):
         for name, view in group.items():
             if view["pins"].keys() != indexed:
-                raise ValueError(f"{name} 定位点与逐点表不一致 {view['pins'].keys() ^ indexed}")
+                raise ValueError(f"Landmarks for {name} disagree with the point index by {view['pins'].keys() ^ indexed}")
     values = {k: nodes.get(k) for k in fields}
     defaults = {
         k: v
@@ -213,8 +213,8 @@ def portrait(dna: dict, fields: dict, levels: dict) -> dict:
         if k not in nodes
     }
     rows = {
-        part: [levels[part].get(y, "按本档案的高度判断") for y, *_ in values[part + ".截面"]]
-        for part in ("头", "颈")
+        part: [levels[part].get(y, "Use this archive's section heights") for y, *_ in values[part + ".Section"]]
+        for part in ("Head", "Neck")
     }
     return dict(
         values=values,
@@ -231,7 +231,7 @@ def portrait(dna: dict, fields: dict, levels: dict) -> dict:
 def build_atlas_html(dnas: list[dict]) -> tuple[str, dict]:
     """Compile one or more head/neck DNA archives into a standalone offline HTML atlas."""
     if not dnas:
-        raise LoomCastError(VALIDATION_ERROR, "生成图谱至少需要一份 DNA")
+        raise LoomCastError(VALIDATION_ERROR, "Provide at least one DNA archive to generate an atlas")
     try:
         base_fields, levels, notes = glossary()
         fields = archive_fields(base_fields, dnas[0]["nodes"])
@@ -246,7 +246,7 @@ def build_atlas_html(dnas: list[dict]) -> tuple[str, dict]:
     ).replace("<", "\\u003c")
     template = (ASSETS_DIR / "atlas.html").read_text(encoding="utf-8")
     html = template.replace("<!--projection-data-->", data)
-    pin_count = len(next(iter(people.values()))["views"]["正面"]["pins"])
+    pin_count = len(next(iter(people.values()))["views"]["Front"]["pins"])
     meta = {
         "characters": list(people.keys()),
         "field_count": len(fields),
@@ -267,8 +267,8 @@ def export_atlas_html(dnas: list[dict], out_path: Path | str) -> dict:
     if target.exists():
         raise LoomCastError(
             CONFLICT_OR_EXISTS,
-            f"图谱文件已存在: {target.name}",
-            hint="请更换 out_name 以避免覆盖已有图谱。",
+            f"Atlas already exists at {target.name}",
+            hint="Choose a new out_name to keep the existing atlas.",
             details={"path": str(target)},
         )
     html, meta = build_atlas_html(dnas)

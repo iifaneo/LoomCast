@@ -1,6 +1,7 @@
 """Same-scene DNA comparison service reporting node diffs and sorted anchor shifts in px."""
 from math import dist
 
+from ..core import identifiers
 from ..core.projection import compile_projection
 from ..core.validation import number
 from ..errors import VALIDATION_ERROR, LoomCastError
@@ -19,20 +20,22 @@ def dna_compare(
     lens: str | None = None,
 ) -> dict:
     if not isinstance(size, (list, tuple)) or len(size) != 2:
-        raise LoomCastError(VALIDATION_ERROR, "size 须为 [width, height]")
+        raise LoomCastError(VALIDATION_ERROR, "Use size [width, height]")
     try:
         w = int(number(size[0], 1, 16384, "width", integer=True))
         h = int(number(size[1], 1, 16384, "height", integer=True))
     except ValueError as exc:
         raise LoomCastError(VALIDATION_ERROR, str(exc)) from exc
 
+    if parts:
+        parts = [identifiers.identifier(p) for p in parts]
     first, _ = resolve_dna(workspace, dna_a)
     second, _ = resolve_dna(workspace, dna_b)
     if first == second:
         raise LoomCastError(
             VALIDATION_ERROR,
-            "两份 DNA 完全相同，无法比较。",
-            hint="请指定两份不同的角色 DNA。",
+            "The two DNA archives are identical.",
+            hint="Choose different characters to compare.",
         )
 
     try:
@@ -42,7 +45,7 @@ def dna_compare(
         raise LoomCastError(VALIDATION_ERROR, str(exc)) from exc
 
     if a["camera"] != b["camera"] or a["scene"] != b["scene"]:
-        raise LoomCastError(VALIDATION_ERROR, "比较 DNA 时场景与相机须保持一致")
+        raise LoomCastError(VALIDATION_ERROR, "Keep the scene and camera fixed when comparing DNA archives")
 
     a_nodes, b_nodes = first["nodes"], second["nodes"]
     changed = sorted(k for k in a_nodes.keys() | b_nodes.keys() if a_nodes.get(k) != b_nodes.get(k))
@@ -80,14 +83,14 @@ def dna_compare(
     if parts and not rows:
         raise LoomCastError(
             VALIDATION_ERROR,
-            "未匹配到指定部件。",
-            hint="请通过 query_landmarks 查看 anchors 名称。",
+            "No matching parts.",
+            hint="Call query_landmarks to list anchor names.",
             details={"parts": parts},
         )
     rows.sort(key=lambda r: r["shift_px"] if r["shift_px"] is not None else -1, reverse=True)
     return {
         "dna": [first["character"], second["character"]],
-        "lens": lens or scene["camera"].get("lens", "自定义"),
+        "lens": lens or scene["camera"].get("lens", "Custom"),
         "model": scene["model"],
         "size": [w, h],
         "node_changes": changed,

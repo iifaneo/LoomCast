@@ -28,7 +28,7 @@ struct TextMasks {
         dc=CreateCompatibleDC(nullptr);
         font=CreateFontW(-px,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,
                          CLIP_DEFAULT_PRECIS,ANTIALIASED_QUALITY,DEFAULT_PITCH,L"Microsoft YaHei UI");
-        require(dc && font,"无法创建控制台文字");
+        require(dc && font,"Cannot create panel text");
         previous=SelectObject(dc,font);
         SetTextColor(dc,RGB(255,255,255));
         SetBkColor(dc,0);
@@ -50,7 +50,7 @@ struct TextMasks {
         header.biPlanes=1;header.biBitCount=32;
         void *buffer=nullptr;
         HBITMAP bmp=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&buffer,nullptr,0);
-        require(bmp && buffer,"无法绘制控制台文字");
+        require(bmp && buffer,"Cannot draw panel text");
         auto old=SelectObject(dc,bmp);
         RECT area{0,0,w,h};
         ExtTextOutW(dc,1,1,ETO_OPAQUE|ETO_CLIPPED,&area,s.data(),UINT(s.size()),nullptr);
@@ -81,7 +81,7 @@ struct Panel {
     enum : int {
         Close=1, Tabs=2, Dna=6, ModelChoice=7, Lens=8, Lock=9, Background=10, Pens=14,
         Scroll=15, Profile=16, Layer=22, PenChoice=26, Occlusion=38, Linked=41, Gaze=42,
-        Pad=45, Detail=46, Track=56, Numeric=76, Caption=96, Count=116
+        Pad=45, Track=56, Numeric=76, Caption=96, Count=116
     };
     enum : int { Yaw,Pitch,Roll,Focal,Fov,Extent,Weight,Opacity,Head=11,Neck=14,JawKey=17,EyeOpen=18,Sliders=20 };
     static_assert(Track+Sliders==Numeric && Numeric+Sliders==Caption && Caption+Sliders==Count);
@@ -134,11 +134,11 @@ struct Panel {
         if (box.bottom<=box.top || box.left>=box.right) return;
         items.push_back({id,box,masks.get(s),color,fill,border,radius,align});
     }
-    void text(RECT bounds,const string &caption,uint32_t color=fg,int id=0,int align=-1) {
-        add(id,bounds,caption,color,none,none,0,align);
+    void text(RECT bounds,const string &caption,uint32_t color=fg,int id=0,int align=-1,bool literal=false) {
+        add(id,bounds,literal?caption:language::name(caption),color,none,none,0,align);
     }
     void button(int id,RECT bounds,const string &caption,bool active=false,bool fixed=false) {
-        add(id,bounds,caption,active?0xffffff:fg,active?blue:hover==id?0x364764:mid,
+        add(id,bounds,id==Dna?language::character(caption):language::name(caption),active?0xffffff:fg,active?blue:hover==id?0x364764:mid,
             active?0x5797f5:hover==id?0x657eaa:edge,5,0,fixed);
     }
     void draw(Raster &r,const Toolbar &tb) const {
@@ -172,7 +172,7 @@ struct Panel {
                 const string &unit="",bool enabled=true,int precision=1,double step=.5) {
         int left=12,right=width-15;
         bool opacity=key>=Opacity && key<Head;
-        RECT track=rect(opacity?94:left,y+(opacity?0:24),opacity?right-94-55:right-left,22);
+        RECT track=rect(opacity?110:left,y+(opacity?0:24),opacity?right-110-55:right-left,22);
         val=clamp(val,lo,hi);
         sliders[key]={track,lo,hi,val,step,initial,precision,enabled};
         if (!opacity) text(rect(left,y,right-left-85,23),name,enabled?fg:0x6f7889,enabled?Caption+key:0);
@@ -195,100 +195,100 @@ struct Panel {
     void camera(Stage &stage) {
         auto &s=stage.state;
         auto &cam=stage.camera();
-        const string caption[]={"角色","模型","镜头","背景"};
+        const string caption[]={"Character","Model","Camera","Backdrop"};
         const string selected[]={s.at("dna"),s.at("scene").at("model"),cam.at("lens")};
         for (int i=0;i<4;i++) {
-            text(rect(12,i*33,42,26),caption[i],muted);
+            text(rect(12,i*33,65,26),caption[i],muted);
             if (i<3) {
-                button(Dna+i,rect(59,i*33,width-74,26),selected[i]);
+                button(Dna+i,rect(78,i*33,width-93,26),selected[i]);
                 for (int j=0;j<4;++j)
                     add(0,rect(width-32+j,i*33+11+j,8-j*2,1),"",fg,muted,none,0);
             }
         }
-        const string bg[]={"透明","白纸","灰底","棋盘"};
-        int bw=(width-74-9)/4;
-        for (int i=0;i<4;i++) button(Background+i,rect(59+i*(bw+3),99,bw,26),bg[i],stage.background()==i);
-        text(rect(12,138,width-25,22),"角度与 35mm 焦距",accent);
-        slider(Yaw,166,"方位 Yaw",cam.at("yaw"),-180.,180.,32.,"°");
-        slider(Pitch,215,"俯仰 Pitch",cam.at("pitch"),-90.,90.,0.,"°");
-        slider(Roll,264,"滚转 Roll",cam.at("roll"),-180.,180.,0.,"°");
-        bool ortho=Controls::ortho(cam),fish=cam.at("lens")=="鱼眼";
+        const string bg[]={"Clear","White","Gray","Grid"};
+        int bw=(width-93-9)/4;
+        for (int i=0;i<4;i++) button(Background+i,rect(78+i*(bw+3),99,bw,26),bg[i],stage.background()==i);
+        text(rect(12,138,width-25,22),"Angles and 35 mm focal length",accent);
+        slider(Yaw,166,"Yaw",cam.at("yaw"),-180.,180.,32.,"°");
+        slider(Pitch,215,"Pitch",cam.at("pitch"),-90.,90.,0.,"°");
+        slider(Roll,264,"Roll",cam.at("roll"),-180.,180.,0.,"°");
+        bool ortho=Controls::ortho(cam),fish=cam.at("lens")=="fisheye";
         bool lock=s.at("lock_subject_size");
-        button(ortho?0:Lock,rect(12,316,width-27,26),ortho?"正交镜头 · 主体大小固定":
-               lock?"✓  锁定主体大小  ·  Dolly Zoom":"○  锁定主体大小  ·  Dolly Zoom",lock && !ortho);
+        button(ortho?0:Lock,rect(12,316,width-27,26),ortho?"Orthographic · Fixed subject size":
+               lock?"✓  Lock subject size · Dolly zoom":"○  Lock subject size · Dolly zoom",lock && !ortho);
         double fov=cam.value("fov",34.);
-        slider(Focal,351,"等效焦距 (35mm)",12./std::tan(fov*rad*.5),12.,200.,39.," mm",!fish&&!ortho);
-        slider(Fov,400,"垂直视角 FOV",fov,fish?20.:6.,fish?180.:178.,34.,"°",!ortho);
-        slider(Extent,449,"取景范围 Extent",cam.at("extent"),.3,16.,1.45,"",true,2,.05);
-        text(rect(12,502,width-24,24),"16mm 强烈透视 · 35mm 自然 · 85mm 肖像压缩",muted);
-        text(rect(12,528,width-24,24),"Shift 精调 · 点击数值输入 · 右键复位",muted);
+        slider(Focal,351,"Focal length (35 mm)",12./std::tan(fov*rad*.5),12.,200.,39.," mm",!fish&&!ortho);
+        slider(Fov,400,"Vertical FOV",fov,fish?20.:6.,fish?180.:178.,34.,"°",!ortho);
+        slider(Extent,449,"Extent",cam.at("extent"),.3,16.,1.45,"",true,2,.05);
+        text(rect(12,502,width-24,24),"16 wide · 35 normal · 85 portrait (mm)",muted);
+        text(rect(12,528,width-24,24),"Shift for precision · Right-click to reset",muted);
     }
     void layers(Stage &stage,const Json &spec) {
         const auto &s=stage.state;
         const auto &profiles=spec.at("profile_labels");
-        text(rect(12,0,width-24,22),"显示预设",accent);
+        text(rect(12,0,width-24,22),"View profiles",accent);
         int w=(width-32)/2;
         for (int i=0;i<6;++i) {
             auto &p=profiles.at(i);
             button(Profile+i,rect(12+i%2*(w+5),25+i/2*30,w,25),p.at(1),s.at("view_profile")==p.at(0));
         }
-        text(rect(12,124,width-24,22),"图层  ·  Alt + 点击独显",accent);
-        for (int i=0;i<4;++i) {
+        text(rect(12,124,width-24,22),"Layers  ·  Alt-click to isolate",accent);
+        for (int i=0;i<layerCount;++i) {
             auto &name=stage.model.layers[i];
             int y=151+i*32;
-            button(Layer+i,rect(12,y,70,24),std::to_string(i+1)+"  "+name,s.at("layer_visibility").at(name));
+            button(Layer+i,rect(12,y,92,24),std::to_string(i+1)+"  "+language::tr(name),s.at("layer_visibility").at(name));
             slider(Opacity+i,y,"",s.at("layer_opacity").at(name).get<double>()*100,0.,100.,100.,"%",true,0,1.);
         }
-        button(Pens,rect(12,286,width-27,26),pens?"收起 12 支辅助笔细控":"展开 12 支辅助笔细控",pens);
-        int top=324;
+        button(Pens,rect(12,254,width-27,26),pens?"Hide all 9 pen controls":"Show all 9 pen controls",pens);
+        int top=292;
         if (pens) {
             int third=(width-37)/3;
-            for (size_t i=0;i<stage.model.pens.size() && i<12;++i) {
+            for (size_t i=0;i<stage.model.pens.size() && i<Occlusion-PenChoice;++i) {
                 auto &name=stage.model.pens[i].name;
                 button(PenChoice+int(i),rect(12+int(i%3)*(third+5),top+int(i/3)*29,third,24),
                        name,s.at("pen_visibility").at(name));
             }
-            top+=124;
+            top+=95;
         }
-        text(rect(12,top,width-24,22),"遮挡与描边",accent);
-        const string modes[]={"完整透视","弱化遮挡","仅可见"};
+        text(rect(12,top,width-24,22),"Occlusion and strokes",accent);
+        const string modes[]={"X-ray","Fade hidden","Visible only"};
         int third=(width-37)/3;
         for (int i=0;i<3;++i)
             button(Occlusion+i,rect(12+i*(third+5),top+28,third,26),modes[i],i==visibilityMode(s));
-        slider(Weight,top+74,"描边粗细倍率",s.at("stroke_scale"),.5,2.5,1.,"×",true,2,.05);
+        slider(Weight,top+74,"Stroke width",s.at("stroke_scale"),.5,2.5,1.,"×",true,2,.05);
     }
-    void pose(Stage &stage,const Json &spec) {
+    void pose(Stage &stage) {
         auto &scene=stage.state.at("scene");
         auto &joints=scene.at("pose");
-        bool face=scene.at("model")!="手部";
+        bool face=scene.at("model")!="hand";
         int top=0;
         if (face) {
-            text(rect(12,0,width-24,22),"头部、颈部与下颌",accent);
+            text(rect(12,0,width-24,22),"Head, neck and jaw",accent);
             auto angles=[&](const char *joint) {
                 if (joints.contains(joint) && joints.at(joint).contains("rotation"))
                     return joints.at(joint).at("rotation").get<std::array<double,3>>();
                 return std::array<double,3>{};
             };
-            const string labels[]={"头 X  俯仰","头 Y  偏转","头 Z  歪头","颈 X  俯仰","颈 Y  偏转","颈 Z  侧倾"};
+            const string labels[]={"Head X  Pitch","Head Y  Yaw","Head Z  Roll","Neck X  Pitch","Neck Y  Yaw","Neck Z  Roll"};
             const double limits[]={45,60,45,35,45,35};
-            int n=joints.contains("颈")?6:3;
+            int n=joints.contains("Neck")?6:3;
             for (int i=0;i<n;++i) {
-                auto values=angles(i<3?"头":"颈");
+                auto values=angles(i<3?"Head":"Neck");
                 slider(Head+i,25+47*i,labels[i],values[i%3],-limits[i],limits[i],0,"°");
             }
             top=25+n*47;
-            slider(JawKey,top,"下颌张开度",angles("下颌")[0],0.,40.,0.,"°");
+            slider(JawKey,top,"Jaw opening",angles("Jaw")[0],0.,40.,0.,"°");
             top+=54;
-            text(rect(12,top,width-157,24),"表情与视线",accent);
-            button(Linked,rect(width-141,top,126,24),linked?"✓ 双眼开度联动":"○ 双眼开度联动",linked);
+            text(rect(12,top,width-157,24),"Expression and gaze",accent);
+            button(Linked,rect(width-141,top,126,24),linked?"✓ Link eyelids":"○ Link eyelids",linked);
             auto expression=scene.value("expression",Json::object());
             for (int i=0;i<2;++i) {
-                string label=i?"右眼开度":"左眼开度";
+                string label=i?"RightEyeOpenness":"LeftEyeOpenness";
                 slider(EyeOpen+i,top+30+i*47,label,expression.value(label,1.)*100,0.,100.,100.,"%",true,0,1.);
             }
             top+=128;
             int mode=!scene.contains("gaze")?0:scene.at("gaze").empty()?1:2;
-            const string names[]={"正前","朝镜头","手动靶盘"};
+            const string names[]={"Forward","At camera","Target"};
             int third=(width-37)/3;
             for (int i=0;i<3;++i) button(Gaze+i,rect(12+i*(third+5),top,third,25),names[i],i==mode);
             top+=34;
@@ -303,18 +303,10 @@ struct Panel {
             }
             add(0,rect(63+integer(gx*46),top+36-integer(gy*32),11,11),"",fg,mode==2?0x528aff:0x556477,edge,6);
             if (mode==2) add(Pad,pad);
-            text(rect(134,top+14,width-149,25),mode==2?"拖动蓝点":"选择手动靶盘",fg);
-            text(rect(134,top+40,width-149,25),"调整双眼共同注视方向",muted);
-            top+=94;
-        }
-        text(rect(12,top,width-26,23),"细节定位组",accent);
-        auto &groups=spec.at("details").at(scene.at("model").get_ref<const string&>());
-        auto selected=scene.value("detail_marks",Json::array());
-        int half=(width-32)/2;
-        for (int i=0;i<int(groups.size());++i) {
-            auto &name=groups.at(i);
-            bool on=std::find(selected.begin(),selected.end(),name)!=selected.end();
-            button(Detail+i,rect(12+i%2*(half+5),top+27+i/2*31,half,25),name,on);
+            text(rect(134,top+14,width-149,25),mode==2?"Drag the blue dot":"Choose Target",fg);
+            text(rect(134,top+40,width-149,25),"Aim both eyes together",muted);
+        } else {
+            text(rect(12,0,width-24,24),"Use Camera to rotate the hand",muted);
         }
     }
     void plan(const Toolbar &tb,Stage &stage,const Json &spec,int w,int h,int galleryHeight=0) {
@@ -327,18 +319,18 @@ struct Panel {
         outer={x0,y0,w-px(10),h-px(10)};
         body={x0,y0+px(80),outer.right,outer.bottom-px(7)};
         add(0,outer,"",fg,0x141a25,edge,11,0,true);
-        add(0,rect(13,5,145,32),"微调控制台",fg,none,none,0,-1,true);
+        add(0,rect(13,5,145,32),language::tr("Controls"),fg,none,none,0,-1,true);
         add(0,rect(width-153,5,99,32),"r"+stage.state.at("revision").dump(),muted,none,none,0,1,true);
         button(Close,rect(width-37,8,25,24),"×",false,true);
-        const string captions[]={"镜头","图层","姿态","预设"};
+        const string captions[]={"Camera","Layers","Pose","Presets"};
         int bw=(width-36)/4;
         for (int i=0;i<4;++i)
             button(Tabs+i,rect(12+i*(bw+4),41,bw,27),captions[i],tab==i,true);
-        int length=px(tab==0?560:pens?580:456);
+        int length=px(tab==0?560:pens?519:424);
         if (tab==3) length=px(galleryHeight);
         if (tab==2) {
             auto &scene=stage.state.at("scene");
-            length=px(scene.at("model")=="手部"?62:scene.at("pose").contains("颈")?716:638);
+            length=px(scene.at("model")=="hand"?62:scene.at("pose").contains("Neck")?617:476);
         }
         int screen=std::max(1L,body.bottom-body.top);
         overflow=std::max(0,length-screen);
@@ -346,7 +338,7 @@ struct Panel {
         y0=body.top-scroll;
         if (tab==0) camera(stage);
         else if (tab==1) layers(stage,spec);
-        else if (tab==2) pose(stage,spec);
+        else if (tab==2) pose(stage);
         if (overflow) {
             int thumb=std::max(px(20),screen*screen/length);
             scrollbar={outer.right-px(9),body.top,outer.right-px(2),body.bottom};
@@ -388,7 +380,7 @@ struct Panel {
                 if (linked || key==EyeOpen+1) d["right_eye_open"]=value/100.;
             } else {
                 auto &joints=stage.state.at("scene").at("pose");
-                string joint=key==JawKey?"下颌":key<Neck?"头":"颈";
+                string joint=key==JawKey?"Jaw":key<Neck?"Head":"Neck";
                 int i=(key-Head)%3;
                 double previous=joints.contains(joint) && joints.at(joint).contains("rotation")?
                     joints.at(joint).at("rotation").at(i).get<double>():0.;

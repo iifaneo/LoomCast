@@ -16,11 +16,12 @@ DEFAULT_UI_SETTINGS = {
     "background_mode": "gray",
     "drag_format": "svg_layered",
     "hud_visible": False,
+    "language": None,
 }
 
 DARK_GLASS_QSS = """
 QWidget {
-    font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+    font-family: "Segoe UI", "Microsoft YaHei UI", sans-serif;
     font-size: 12px;
     color: #E8ECF4;
 }
@@ -81,6 +82,23 @@ QPushButton, QToolButton {
     border-radius: 6px;
     padding: 4px 8px;
     color: #E8ECF4;
+}
+QFrame#MicroToolbar QPushButton {
+    padding: 3px 6px;
+    font-size: 11px;
+}
+QFrame#MicroToolbar QPushButton#LanguageBtn {
+    color: #9ECCFF;
+    border-color: rgba(127, 183, 255, 100);
+    font-weight: 600;
+}
+QFrame#SectionCard QPushButton {
+    padding: 3px 5px;
+    font-size: 11px;
+}
+QFrame#PresetCard QPushButton {
+    padding: 2px 4px;
+    font-size: 11px;
 }
 QPushButton:hover, QToolButton:hover {
     background-color: rgba(255, 255, 255, 34);
@@ -250,6 +268,9 @@ def load_ui_settings(workspace: Workspace) -> dict:
         for bkey in ("always_on_top", "hud_visible"):
             if type(saved.get(bkey)) is bool:
                 settings[bkey] = saved[bkey]
+
+        if saved.get("language") in ("en", "zh"):
+            settings["language"] = saved["language"]
 
         bg = saved.get("background_mode")
         if isinstance(bg, str) and bg in _VALID_BG_MODES:

@@ -1,101 +1,103 @@
-# 球面眼裂、眼球、视线与虹膜的分项拟合
+# Fit spherical eyes, gaze, irises and lids
 
-用[逐点表](landmarks.md#额颞眉眶与眼睑)认部位，按[配准规则](fitting.md#配准每张图)固定每张图的头位和镜头。眼部共分六项校准：**内外眼角、眼球位置、眼球大小与前后深度、视线方向、虹膜立体角、上下睑与睑褶**。下文 `W` 是绑定球面后的三维眦距，`r` 是眼球半径，与正中面前突用的颅高 `R` 分开。
+Identify the [landmarks](landmarks.md#temples-brows-orbits-and-lids) and [register each image](fitting.md#register-each-image) before changing the eye model. Use the attached 3D canthus distance `W` and the eye radius `r`. The capital `R` used in midline protrusion is the cranial height.
 
-## 先识别档案
+## Identify the archive
 
-`version` 和 `detail_version` 在新旧档中都可能是 `1`。以 `dna_validate`（LoomCast 读取器 `loomcast.core.dna`）校验的完整 `nodes` 为准，不要按总数或人物名猜版本。新版模板含 223 项必填 + 3 项可选。
+Both old and new archives can have `version` and `detail_version` equal to 1. Run `dna_validate` using the complete `nodes` set. See `loomcast.core.dna`. A character name or field count alone cannot identify an eye model. Current templates have 223 required and 3 optional fields.
 
-| 部位 | 新版写入 DNA | 写入场景 `scene` | 只在投影中量取 |
+| Feature | Current DNA fields | Scene | Measure in projection |
 |---|---|---|---|
-| 内外眼角 | `头.内眦`、`头.外眦`、可选 `眼.外眦退深比` | — | `surface_world`、`reference_world`、`world` 与 `W` |
-| 眼球位置 | `头.眼窝`（曲面三元组） | — | 眼球心 `C` 与相对眼窝的偏离 |
-| 眼球大小与深度 | `眼.球半径比`、`眼.球心后退比`（单位 `W`） | — | 实际球半径 `r = W·球半径比` 与球心后退量 `W·球心后退比` |
-| 视线方向 | — | `gaze.target`（共同注视点） | `eyes.spheres.*.iris.normal`、各图 `yaw`/`pitch` 与 `fixation` |
-| 虹膜立体角 | `眼.虹膜立体角`（单位 sr） | — | 虹膜心、四向端点与露出份额 |
-| 上下睑与睑褶 | `眼.上睑切面角`、`眼.下睑切面角`、`眼.闭合切面角`（°）、可选 `眼.上睑随动比` / `眼.下睑随动比`、`眼.睑褶` | `expression.*眼开度` | 各侧 `上睑峰`、`下睑低点`、`闭合点` |
+| Canthi | `Head.InnerCanthus`, `Head.OuterCanthus`, optional `Eye.OuterCanthusDepthRatio` | — | `surface_world`, `reference_world`, `world` and W |
+| Eye position | `Head.EyeSocket` surface triplet | — | Center C and displacement from socket |
+| Radius and depth | `Eye.RadiusRatio` and `Eye.RecessionRatio` in units of W | — | `r = W·Eye.RadiusRatio` and recession `W·Eye.RecessionRatio` |
+| Gaze | — | `gaze.target` shared fixation point | `eyes.spheres.*.iris.normal`, per-view yaw, pitch and `fixation` |
+| Iris | `Eye.IrisSolidAngle` in sr | — | Center, four endpoints and exposed fraction |
+| Lids and crease | `Eye.UpperLidPlaneAngle`, `Eye.LowerLidPlaneAngle`, `Eye.ClosedPlaneAngle` in degrees, optional `Eye.UpperLidFollowRatio` and `Eye.LowerLidFollowRatio`, and `Eye.LidCrease` | `expression.LeftEyeOpenness`, `expression.RightEyeOpenness` | UpperLidPeak, LowerLidLow and ClosedPoint on each side |
 
-旧档按原虹膜与眼球半径之比换算立体角，旧眼睑三元组只读，原文件不变。已退役的 `眼.虹膜半径比`、`眼.瞳孔*` 不可写回新版档案。
+The legacy reader converts the iris-to-eye radius ratio into solid angle and treats old lid triplets as read-only. The source file stays intact. Keep retired `Eye.IrisRadiusRatio` and `Eye.Pupil*` fields out of current archives.
 
-**两套基准模板的起点**（均未做个人校准）
+### Uncalibrated starting values
 
-| 模板 | `头.眼窝` | `头.内眦` | `头.外眦` | `眼.上睑/下睑/闭合切面角` | `退深 / 上随动 / 下随动` |
+| Template | `Head.EyeSocket` | `Head.InnerCanthus` | `Head.OuterCanthus` | Upper / lower / closed angle | Depth / upper follow / lower follow |
 |---|---|---|---|---|---|
-| 基础女 | `[24, -0.082, 0.004]` | `[9, -0.09156, 0.007]` | `[41, -0.07098, 0.004]` | `31.8° / -16.0° / -5.2°` | `0.40 / 0.62 / 0.32` |
-| 基础男 | `[24, -0.082, 0.012]` | `[9, -0.09281, 0.007]` | `[41, -0.07142, 0.004]` | `28.1° / -15.3° / -4.7°` | `0.40 / 0.62 / 0.32` |
+| `base_female` | `[24, -0.082, 0.004]` | `[9, -0.09156, 0.007]` | `[41, -0.07098, 0.004]` | 31.8° / −16.0° / −5.2° | 0.40 / 0.62 / 0.32 |
+| `base_male` | `[24, -0.082, 0.012]` | `[9, -0.09281, 0.007]` | `[41, -0.07142, 0.004]` | 28.1° / −15.3° / −4.7° | 0.40 / 0.62 / 0.32 |
 
-两模板均为 `眼.球半径比 = 0.55`、`眼.球心后退比 = 0.43`、`眼.虹膜立体角 ≈ 0.36610749 sr`（对应半径 `0.185 W`）、`眼.睑褶 = [0.51, 0.266, 0.044]`。注意区分**已写入的初值**与**省略字段时的生效值**：缺 `眼.外眦退深比` 时取 `1`；设全开上、下睑角为 `U`、`L`，闭合角为 `S`，缺 `眼.上睑随动比` 时取 `(U−S)/(U−L)`，缺 `眼.下睑随动比` 时取 `(S−L)/(U−L)`。三项各自独立回退，已写入的两随动项无须和为 `1`。改切面角会改变未写入的随动生效值，见 `loomcast.core.lids.lid_controls`。
+Both templates store `Eye.RadiusRatio = 0.55`, `Eye.RecessionRatio = 0.43`, `Eye.IrisSolidAngle ≈ 0.36610749 sr` (radius `0.185 W`) and `Eye.LidCrease = [0.51, 0.266, 0.044]`.
 
-## 六项眼部拟合顺序与观测分工
+Omitted controls have separate defaults. Depth defaults to 1. Given fully open upper and lower angles U and L and closed angle S, upper follow defaults to `(U−S)/(U−L)` and lower follow to `(S−L)/(U−L)`. Explicit follow ratios need not add to 1. Changing a plane angle can change an omitted control’s effective value. See `loomcast.core.lids.lid_controls`.
 
-按以下顺序分组试算，不要在同一轮混调互相耦合的项：
+## Six eye passes
 
-| 顺序 | 拟合项 | 可用观测 | 本轮试算 | 本轮必须固定或排除 |
-|---|---|---|---|---|
-| 1 | 内外眼角 | 正面与斜侧真实两眦 | `头.内眦`、`头.外眦` 可辨分量 | 睫毛外延、泪光、骨眶六点、眼白边另看；先固定眼窝与球体 |
-| 1b | 外眦退深 | 可见斜侧外眦 | `眼.外眦退深比` | 固定内眦、外眦参考、眼窝、球半径与后退量；单靠正面跨度不能定退深 |
-| 2 | 眼球位置 | **视线已知**的正/斜视图 `虹膜心` | `头.眼窝[0]`、`头.眼窝[1]`（必要时 `[2]`） | 禁止与球半径比、球心后退比、外眦退深比同轮放开；禁止只靠 `fit_gaze` 视图求解 |
-| 3 | 眼球大小与前后位置 | **视线已知**的两张以上独立视图 `虹膜心` | `眼.球半径比`、`眼.球心后退比` | 固定 `头.眼窝`；排除 `fit_gaze` 视图；重复正视、仅滚转或单图双眼不保证可解 |
-| 4 | 视线方向 | 未闭眼的 `左虹膜心` / `右虹膜心` | 量取 JSON 视图级 `fit_gaze`（写 `scene.gaze.target`） | 固定当前眼球位置与大小；不改 DNA。若 `虹膜心` 落在眼球轮廓外，回头查第 2、3 步或配准 |
-| 5 | 虹膜立体角 | 同图同眼的一对可见虹膜端点，或单端加实测中心 | `眼.虹膜立体角`（sr） | 先有正确视线法向；`左虹膜右` 指左眼沿视线局部右轴的端点 |
-| 6a | 闭合切面角 | 明确闭眼（开度 `0`）的中线交点 `闭合点` | `眼.闭合切面角`（°） | 睁眼假想闭合点不用 |
-| 6b | 中性上下睑角 | 正视全开的 `上睑峰`、`下睑低点` | `眼.上睑切面角`、`眼.下睑切面角`（°） | 先定球体与闭合角；只有半睁或俯仰视线时依赖开度与随动，须标推定 |
-| 6c | 上下睑随动比 | 同眼、同非零开度、不同已知视线俯仰的睑峰 | `眼.上睑随动比`、`眼.下睑随动比`（`[0,1]`） | 固定中性角；对侧眼、睑褶、闭眼、仅水平移视或相机滚转不能代替配对 |
-| 6d | 睑褶 | 可辨的主睑褶折痕 | `眼.睑褶[0/1/2]` | 先定眦弦并固定 `眼.上睑切面角` 与 `眼.上睑随动比`；无折痕画风保留原值 |
+| Pass | Observations | Adjust | Hold fixed or exclude |
+|---|---|---|---|
+| 1. Canthi | Actual corners in front and oblique views | Identifiable components of `Head.InnerCanthus` and `Head.OuterCanthus` | Freeze socket and globe. Exclude lash extensions, highlights, orbital rim and sclera edges. |
+| 1b. Outer depth | Visible oblique outer canthus | `Eye.OuterCanthusDepthRatio` | Freeze canthi, socket, radius and recession. Frontal span alone cannot establish depth. |
+| 2. Position | Iris centers in front and oblique views with known gaze | `Head.EyeSocket[0]` and `[1]`, plus `[2]` if necessary | Freeze radius, recession and outer depth. Exclude `fit_gaze` views. |
+| 3. Size and depth | Iris centers in at least two independent known-gaze views | `Eye.RadiusRatio` and `Eye.RecessionRatio` | Freeze socket and exclude `fit_gaze` views. Repeated frontal views, roll alone or both eyes in one view may be insufficient. |
+| 4. Gaze | Open-eye `LeftIrisCenter` or `RightIrisCenter` | Per-view `fit_gaze` for `scene.gaze.target` | Keep DNA fixed. Revisit registration or passes 2 and 3 if the measured center falls outside the globe. |
+| 5. Iris | Visible opposite endpoints or one endpoint and a measured center on the same eye in one image | `Eye.IrisSolidAngle` in sr | Establish the normal first. `LeftIrisRight` is the local right endpoint of the left iris. |
+| 6a. Closure | Midline ClosedPoint with openness 0 | `Eye.ClosedPlaneAngle` | Exclude imaginary closed points from open eyes. |
+| 6b. Neutral lids | UpperLidPeak and LowerLidLow in fully open, straight-ahead views | `Eye.UpperLidPlaneAngle` and `Eye.LowerLidPlaneAngle` | Fix globe and closure. Mark partial-opening or pitched-gaze estimates as inferred. |
+| 6c. Follow | Same eye, equal nonzero openness, different known pitch | `Eye.UpperLidFollowRatio` and `Eye.LowerLidFollowRatio` in [0,1] | Freeze neutral angles. Exclude other-eye substitutions, crease, closure, horizontal shifts and camera roll. |
+| 6d. Crease | Clearly drawn main crease | `Eye.LidCrease[0/1/2]` | Establish the chord. Freeze the upper angle and follow ratio. Keep input values if the crease is omitted. |
 
-每轮先核 `in_frame`、`blocked_by`、原图遮挡和眼睛开度。实测写入 `observed`，配准点写 `register`，留出点写 `check`。阴影、眼线、妆饰与高光不参与定点。
+Check `in_frame`, `blocked_by`, image occlusion and openness before each pass. Keep measured `observed`, alignment `register` and held-out `check` points separate. Ignore shadows, eyeliner, makeup and glints.
 
-## 内外眼角与三维眦距 W
+## Canthi and the 3D distance W
 
-1. 六点骨眶描述骨性范围，不等于眼裂。鼻侧内眦 `A` 独立附着于头体。`头.外眦` 给出方向参考 `B₀`，沿头部局部 `Z` 将其相对 `A` 的深差乘 `眼.外眦退深比`（`X`、`Y` 不变）得到 `B*`。
-2. 以 `D` 表示眼窝，`f` 为头部前向。球心 `C = D − f·W·眼.球心后退比`，球半径 `r = W·眼.球半径比`。绑定后的外眦 `B = C + r·unit(B* − C)`。`loomcast.core.lids` 联立求解 `W = ‖B − A‖`。
-3. 在 `anchors.右外眦`（或左侧）分清 `surface_world`（`B₀`）、`reference_world`（`B*`）和 `world`（`B`）。实测外眼角只对 `B`。`face.openings.右.chord.width` 为 `W`，`span_px` 为画面眦弦长度。**头形、两眦、退深、眼窝或球体任一改动后，必须重查 `W`**。眨眼与移视不移动两眦。
-4. `face.openings.*.equator_heights` 用 `(P − C)·v / r` 计算两眦相对赤道高度（模板约 `-0.05` / `+0.05`），画布滚转时勿用像素高差代替。
+1. The six orbital points describe the bony opening. The medial canthus A attaches independently to the head. `Head.OuterCanthus` supplies reference B₀. Multiply its head-local Z difference from A by `Eye.OuterCanthusDepthRatio`, preserving X and Y, to obtain B*.
+2. With socket D and head forward f, `C = D − f·W·Eye.RecessionRatio` and `r = W·Eye.RadiusRatio`. Attach the outer canthus at `B = C + r·unit(B* − C)`. The solver in `loomcast.core.lids` jointly resolves `W = ‖B − A‖`.
+3. In `anchors.RightOuterCanthus` or its left counterpart, distinguish `surface_world` (B₀), `reference_world` (B*) and `world` (B). Compare the measured corner to B. `face.openings.Right.chord.width` is W and `span_px` is projected chord length. **Recheck W after changing the skull, either canthus, depth, socket or globe.** Blinks and gaze shifts keep both canthi fixed.
+4. `face.openings.*.equator_heights` uses `(P − C)·v / r` for height relative to the equator. The templates give about −0.05 and +0.05. Pixel height differences depend on camera roll.
 
-## 眼球位置与大小
+## Eye position and size
 
-在给定眼窝 `D`、单位视线法向 `n` 与头部前向 `f` 时，虹膜心满足：
+For socket D, unit gaze normal n and head forward f, let ρ be `Eye.RadiusRatio` and ι be `Eye.RecessionRatio`. The iris center is
 
-$$\text{虹膜心} = C + r \cdot n = D + W\,(r \cdot n - \text{inset} \cdot f)$$
+$$I = C + r n = D + W(\rho n - \iota f).$$
 
-- **眼球位置（`头.眼窝`）**：当视线正前（`n = f`）时，`虹膜心` 的横向、纵向偏差直接反映 `头.眼窝[0]`（经度）与 `头.眼窝[1]`（高度）。在视线已知的正面图先校准 `头.眼窝[0/1]`；若在侧面/斜视正前视线下仍整体前凸或后缩，再结合 `头.眼窝[2]`（法线偏移）与 `眼.球心后退比` 判断。
-- **眼球前后位置（`眼.球心后退比`）**：固定 `D` 后，斜视或侧面且 `n = f` 的 `虹膜心` 约束前极相对眼窝的前突 `r − inset`。单靠正面正交图无法区分深浅。
-- **眼球大小（`眼.球半径比`）**：至少 `0.5`，使球径覆盖眼裂且球心不穿出后颅。固定 `D` 后，不同视线方向（`n ≠ f`）下 `虹膜心` 沿球面的摆幅直接反映球半径 `r = W·球半径比`；单看正视虹膜直径无法定球径。
-- **耦合禁令**：`fit_solve` 会拒绝同时放开 `头.眼窝` 与 `眼.球半径比`/`眼.球心后退比`，也拒绝同时放开 `头.眼窝` 与 `眼.外眦退深比`（返回 `COUPLING_VIOLATION`）。`fit_gaze` 开启的视图不参与 `头.眼窝` 与球体大小/深度的求解。
+- **Position.** With straight-ahead gaze (`n = f`), center offsets chiefly constrain `Head.EyeSocket[0]` (longitude) and `[1]` (height). Start with a known frontal gaze. If profile or oblique views still show a depth offset, review `Head.EyeSocket[2]` and `Eye.RecessionRatio` in separate passes.
+- **Depth.** With D fixed, a profile or oblique view with `n = f` constrains pole protrusion `r − W·ι`. A frontal orthographic view alone cannot determine depth.
+- **Size.** Require ρ ≥ 0.5 so the globe spans the opening. Keep its center inside the rear skull. With D fixed, iris center travel under different gaze directions constrains radius `W·ρ`. A frontal iris diameter alone is insufficient.
+- **Coupling.** `fit_solve` returns `COUPLING_VIOLATION` if the socket is freed with radius, recession or outer depth. Views with `fit_gaze` enabled do not constrain socket or globe geometry.
 
-## 视线方向拟合
+## Solve gaze direction
 
-视线属于**每一张参考图的场景**（`scene.gaze.target`），不写入中性 DNA `nodes`。
+Gaze belongs to the scene of each reference. Set the following in the measurement view or use MCP `fit_gaze` or CLI `loomcast fit gaze`.
 
-- 在量取 JSON 的对应视图写入（或直接调用 MCP `fit_gaze` / CLI `loomcast fit gaze`）：
-  - `"fit_gaze": true`：单眼可见时按固定距离（原 `gaze.target` 距离或默认 `25` 场景单位）解头部坐标下的 **2 自由度（偏航 `yaw`、俯仰 `pitch`）**；双眼可见且未设 `distance` 时，默认联解 **3 自由度（偏航、俯仰、汇聚距离）**。
-  - `"fit_gaze": {"distance": 25}`：固定目标距离，只解偏航与俯仰（适合近似平行视线的设定稿）。
-  - `"fit_gaze": {"vergence": false}`：双眼可见但强制按平行/固定距离求解，不拟合汇聚。
-- **执行顺序**：`fit_solve` 在 `geometry`、外眦退深和已知视线球体校准完成后运行 `calibrate_gaze`，再以拟合后的新视线法向与 `pitch_deg` 顺序运行 `眼.虹膜立体角` 与眼睑校准。`fit_check` 会忽略 `fit_gaze`。
-- **异常诊断**：脚本先由相机逆射线与当前眼球求交初始化视线。若实测 `虹膜心` 明显落在当前眼球轮廓外（`px_miss > max(3σ, 3px)`）或背向头部（`dot(n, fwd) <= 0.02`），会拒收并提示先复核配准、`头.眼窝` 或 `眼.球半径比`；若拟合后 `虹膜心` 偏差仍超过 `sigma`，需检查双眼共同注视假设（斜视/斗鸡眼）或眼球参数。
-- **结果回写**：采纳后将报告 `gaze_calibration[].after`（或快捷字段 `gaze_after`）写入该参考图对应的 `scene.gaze`，保留 `gaze_calibration[].head_angles_deg` 与 `normals` 供复核。
+- `"fit_gaze": true` solves head-local yaw and pitch for one visible eye at the existing target distance or 25 scene units. With two visible eyes and no fixed distance, the default also fits convergence distance for three degrees of freedom.
+- `"fit_gaze": {"distance": 25}` fixes distance and solves yaw and pitch, useful for approximately parallel model-sheet gaze.
+- `"fit_gaze": {"vergence": false}` suppresses convergence fitting even with both eyes visible.
 
-## 虹膜法向量与立体角
+`fit_solve` runs `calibrate_gaze` after geometry, outer depth and known-gaze globe calibration. The resulting normal and `pitch_deg` drive iris and lid passes in order. `fit_check` ignores `fit_gaze`.
 
-每只眼的单位法向 `n` 从球心 `C` 指向 `gaze.target`，虹膜心为 `C + r·n`。`gaze: {}` 时透视相机取各眼到镜头的方向，正交相机取共同观察方向。`face.fixation` 复核视轴指向。
+Initialization intersects the camera back-ray with the current eye. A measurement outside the globe by `px_miss > max(3σ, 3px)` or facing away with `dot(n, fwd) <= 0.02` is rejected. Recheck registration, socket and radius. If the residual still exceeds sigma, check the shared-fixation assumption and globe parameters.
 
-`眼.虹膜立体角` `Ω` 取值 `0 < Ω < 2π sr`。圆锥半角 `α = 2 asin√(Ω/(4π))`，虹膜半径为 `r·sin α`。查 `eyes.spheres.右.iris`（及左侧）的 `normal`、`solid_angle_sr`、`half_angle_rad`。实现见 `loomcast.core.eyes` 与 `loomcast.core.aperture`。
+When accepted, copy `gaze_calibration[].after` or `gaze_after` to that view’s `scene.gaze`. Retain `head_angles_deg` and `normals` for review. Leave neutral DNA unchanged.
 
-- 对端向量残差对整圈平移不敏感；虹膜立体角偏差很小，整圈位置仍可能偏离，必须同时检查 `views[].points` 中各端点的绝对偏差和留出点。
-- 横纵两对端点同时给出但读数明显矛盾时，报告会提示「虹膜横纵读数不一致」，此时先核对视线法向和眼睑遮挡。
+## Iris normal and solid angle
 
-## 眼裂四边形、上下睑与睑褶
+Each unit normal n points from C toward `gaze.target`. The center is `C + r·n`. With `"gaze": {}`, perspective cameras use the eye-to-camera direction and orthographic cameras use a common viewing direction. Check `face.fixation`.
 
-- **经纬与定高弧**：赤道与垂直中线平面都过球心 `C`，法向分别为头部上向 `v` 与同侧颞向 `u`，随头转动。定高平面过横向直径，法向为 `v cos θ − f sin θ`，与垂直中线的前侧交点为 `C + r(f cos θ + v sin θ)`。投影后未必成直角。
-- **四条边**：`edges` 依次连接内眦、上睑峰、外眦、下睑低点、内眦。鼻侧两段为直线（鱼眼也保持直边），颞侧两段为球面短弧。闭眼时上下两组重合，随动归零。
-- **角度约束**：`−90° < L < S < U < 90°`。正视全开视图优先用于定 `U`、`L`；不同视线俯仰且同眼同开度的视图用于定上下随动比。
-- **睑褶**：`眼.睑褶` 为 `[t, h, q]`，沿实际眦弦取 `t`、沿头向上加 `h·W`、向前加 `q·W`，随上睑抬降。`fit_solve` 禁止在调整 `眼.上睑切面角` 或 `眼.上睑随动比` 的同一轮拟合 `眼.睑褶`。
+For `Eye.IrisSolidAngle`, use `0 < Ω < 2π sr`, cone half-angle `α = 2 asin√(Ω/(4π))` and iris radius `r·sin α`. Inspect `normal`, `solid_angle_sr` and `half_angle_rad` in `eyes.spheres.Right.iris` and the left counterpart. See `loomcast.core.eyes` and `loomcast.core.aperture`.
 
-上述参数、角度、四条边与量取流程均为 LoomCast 确定性几何定义。
+- Opposite-edge vector residuals tolerate translation of the entire iris. Even a precise solid angle can coexist with a misplaced ring. Check each absolute endpoint error and holdout in `views[].points`.
+- If horizontal and vertical pairs disagree, recheck the normal and lid occlusion.
 
-## 可复现的模拟观测
+## Opening, lids and crease
 
-以下 JSON 以基础女投影生成，三张图分别控制正视、侧转和移视（视线已知），同时验证球半径比、球心后退比与虹膜立体角。将 JSON 存到 `.work/分项眼部量取.json`，或直接拆出 `views` 与 `adjust` 传给 MCP `fit_solve`。示例数值只用于验证计算。
+- The equator and vertical meridian planes pass through C with normals head-up v and same-side temporal u. Both turn with the head. A height plane passes through the transverse diameter with normal `v cos θ − f sin θ`. Its anterior intersection with the meridian is `C + r(f cos θ + v sin θ)`. Projected angles can differ from 90°.
+- `edges` follows InnerCanthus → UpperLidPeak → OuterCanthus → LowerLidLow → InnerCanthus. The two nasal segments stay straight even with a fisheye lens. The temporal segments are short spherical arcs. At closure the two pairs coincide and follow becomes zero.
+- Require `−90° < L < S < U < 90°`. Prefer fully open frontal views for U and L. Measure follow using one eye at equal openness and different known gaze pitches.
+- `Eye.LidCrease = [t,h,q]` starts at fraction t along the actual canthus chord and adds `h·W` up and `q·W` forward in head coordinates. It follows the upper lid. Fit separately from the upper angle and follow ratio.
+
+These definitions describe LoomCast’s deterministic geometry.
+
+## Reproducible synthetic observations
+
+These three `base_female` projections combine frontal, turned and shifted known gaze. Save the following as `.work/eye_measurements.json` or pass `views` and `adjust` to `fit_solve`. These readings test the calculation only.
 
 ```json
 {
@@ -103,65 +105,65 @@ $$\text{虹膜心} = C + r \cdot n = D + W\,(r \cdot n - \text{inset} \cdot f)$$
     {
       "size": [960,1200],
       "scene": {
-        "version": 1, "model": "头像", "gaze": {},
-        "pose": {"头":{"position":[0,0,0]},"颈":{"rotation":[0,0,0]}},
-        "camera": {"lens":"平行","target":[0,-0.1,0],"extent":1.5}
+        "version": 1, "model": "portrait", "gaze": {},
+        "pose": {"Head":{"position":[0,0,0]},"Neck":{"rotation":[0,0,0]}},
+        "camera": {"lens":"orthographic","target":[0,-0.1,0],"extent":1.5}
       },
       "observed": {
-        "左虹膜左": [343.8425,552.5574,0.2],
-        "左虹膜右": [400.0173,552.5574,0.2],
-        "右虹膜左": [559.9827,552.5574,0.2],
-        "右虹膜右": [616.1575,552.5574,0.2]
+        "LeftIrisLeft": [343.8425,552.5574,0.2],
+        "LeftIrisRight": [400.0173,552.5574,0.2],
+        "RightIrisLeft": [559.9827,552.5574,0.2],
+        "RightIrisRight": [616.1575,552.5574,0.2]
       },
       "check": {
-        "右虹膜心": [588.0701,552.5574]
+        "RightIrisCenter": [588.0701,552.5574]
       }
     },
     {
       "size": [960,1200],
       "scene": {
-        "version": 1, "model": "头像", "gaze": {"target":[0,0,25]},
-        "pose": {"头":{"position":[0,0,0]},"颈":{"rotation":[0,0,0]}},
-        "camera": {"lens":"平行","yaw":40,"target":[0,-0.1,0],"extent":1.5}
+        "version": 1, "model": "portrait", "gaze": {"target":[0,0,25]},
+        "pose": {"Head":{"position":[0,0,0]},"Neck":{"rotation":[0,0,0]}},
+        "camera": {"lens":"orthographic","yaw":40,"target":[0,-0.1,0],"extent":1.5}
       },
       "observed": {
-        "左虹膜心": [199.3575,552.4237,0.2],
-        "右虹膜心": [364.2505,552.4237,0.2]
+        "LeftIrisCenter": [199.3575,552.4237,0.2],
+        "RightIrisCenter": [364.2505,552.4237,0.2]
       },
       "check": {
-        "右虹膜左": [346.0762,552.432],
-        "右虹膜右": [388.9106,552.432]
+        "RightIrisLeft": [346.0762,552.432],
+        "RightIrisRight": [388.9106,552.432]
       }
     },
     {
       "size": [960,1200],
       "scene": {
-        "version": 1, "model": "头像", "gaze": {"target":[5,0,12]},
-        "pose": {"头":{"position":[0,0,0]},"颈":{"rotation":[0,0,0]}},
-        "camera": {"lens":"平行","target":[0,-0.1,0],"extent":1.5}
+        "version": 1, "model": "portrait", "gaze": {"target":[5,0,12]},
+        "pose": {"Head":{"position":[0,0,0]},"Neck":{"rotation":[0,0,0]}},
+        "camera": {"lens":"orthographic","target":[0,-0.1,0],"extent":1.5}
       },
       "observed": {
-        "左虹膜心": [404.526,552.2991,0.2],
-        "右虹膜心": [619.2093,552.297,0.2]
+        "LeftIrisCenter": [404.526,552.2991,0.2],
+        "RightIrisCenter": [619.2093,552.297,0.2]
       },
       "check": {
-        "右虹膜左": [591.3471,552.313]
+        "RightIrisLeft": [591.3471,552.313]
       }
     }
   ],
-  "adjust": {"眼.球半径比":0.1,"眼.球心后退比":0.08,"眼.虹膜立体角":0.08}
+  "adjust": {"Eye.RadiusRatio":0.1,"Eye.RecessionRatio":0.08,"Eye.IrisSolidAngle":0.08}
 }
 ```
 
 ```powershell
-loomcast-cli fit solve .work\分项眼部量取.json --dna 基础女 --out-name eye_review_01
+loomcast-cli fit solve .work\eye_measurements.json --dna base_female --out-name eye_review_01
 ```
 
-模拟目标为球半径比 `0.610`、球心后退比 `0.464`、虹膜立体角 `0.38785613 sr`。核对 8 个参与点和 4 个留出点，再检查新眦距下的睑位。
+The targets are radius ratio 0.610, recession ratio 0.464 and solid angle 0.38785613 sr. Check eight active points and four holdouts. Recheck lid positions with the updated W.
 
-### 串联拟合未知视线方向与虹膜立体角示例
+### Solve gaze and iris size together
 
-当参考图视线未知时，在视图上添加 `"fit_gaze": true`（双眼）或 `"fit_gaze": {"distance": 25}`（单眼/平行视线），先用已知眼球位置和大小反解该图 `gaze.target`，同一轮再拟合 `眼.虹膜立体角` 与（若有不同俯仰配对）上下睑随动比。以下模拟数据来自 `基础女`，目标为 `gaze.target = [3.5, 0.5, 25]`、`眼.虹膜立体角 = 0.44 sr`：
+Use `"fit_gaze": true` for binocular fitting or `"fit_gaze": {"distance": 25}` for one eye or near-parallel gaze. Hold eye position and size fixed, infer `gaze.target`, then fit `Eye.IrisSolidAngle` in the same trial. With paired pitches you can also fit lid follow. This `base_female` simulation targets `gaze.target = [3.5, 0.5, 25]` and `Eye.IrisSolidAngle = 0.44 sr`.
 
 ```json
 {
@@ -170,22 +172,22 @@ loomcast-cli fit solve .work\分项眼部量取.json --dna 基础女 --out-name 
       "size": [960, 1200],
       "fit_gaze": {"distance": 25},
       "scene": {
-        "version": 1, "model": "头像", "gaze": {},
-        "pose": {"头":{"position":[0,0,0]},"颈":{"rotation":[0,0,0]}},
-        "camera": {"lens":"平行","yaw":18,"target":[0,-0.1,0],"extent":1.5}
+        "version": 1, "model": "portrait", "gaze": {},
+        "pose": {"Head":{"position":[0,0,0]},"Neck":{"rotation":[0,0,0]}},
+        "camera": {"lens":"orthographic","yaw":18,"target":[0,-0.1,0],"extent":1.5}
       },
       "observed": {
-        "右虹膜心": [498.0379, 551.0166, 0.2],
-        "右虹膜左": [473.2083, 551.1245, 0.2],
-        "右虹膜右": [524.6378, 551.1245, 0.2]
+        "RightIrisCenter": [498.0379, 551.0166, 0.2],
+        "RightIrisLeft": [473.2083, 551.1245, 0.2],
+        "RightIrisRight": [524.6378, 551.1245, 0.2]
       },
       "check": {
-        "右虹膜上": [499.0238, 524.9992]
+        "RightIrisTop": [499.0238, 524.9992]
       }
     }
   ],
-  "adjust": {"眼.虹膜立体角": 0.15}
+  "adjust": {"Eye.IrisSolidAngle": 0.15}
 }
 ```
 
-核对报告中的 `gaze_calibration[].head_angles_deg`、`normals`、`eye_calibration.fields["眼.虹膜立体角"]` 以及留出点 `右虹膜上` 的偏差。
+Review `gaze_calibration[].head_angles_deg`, `normals`, `eye_calibration.fields["Eye.IrisSolidAngle"]` and the residual for held-out `RightIrisTop`.

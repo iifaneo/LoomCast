@@ -108,36 +108,36 @@ def run(exe, root, count, test_save=False):
         same()
         session.phase = "new"
         click(561, 109)
-        desc = "自然光 · 拍摄角度，中文备注 " + "a" * 192
-        edit(343, 175, "无效", cancel=True)
-        edit(343, 175, "  临时  ")
+        desc = "Daylight · Camera angle, notes in English " + "a" * 192
+        edit(343, 175, "Invalid", cancel=True)
+        edit(343, 175, "  Draft  ")
         edit(343, 206, desc)
         click(542, 206)
-        record = read("临时")
+        record = read("Draft")
         assert record["scope"] == "full" and record["description"] == desc
         equal(expected.extract_preset_data("full"), record["data"])
-        compare_thumb(ws.presets_dir / "临时.png", expected.render_thumbnail_bytes(ws))
+        compare_thumb(ws.presets_dir / "Draft.png", expected.render_thumbnail_bytes(ws))
         checks.append("full with Unicode note")
         session.phase = "management"
         wait_for(lambda: gallery_count(hwnd) == 1)
         click(441, 339)  # pin
         same()  # Drain the posted clicks before opening a non-delete-sharing handle.
-        wait_for(lambda: read("临时")["pinned"], 4)
+        wait_for(lambda: read("Draft")["pinned"], 4)
         wait_for(lambda: gallery_count(hwnd) == 1)
-        edit(556, 339, "测试 01")
-        assert read("测试 01")["pinned"]
-        assert not (ws.presets_dir / "临时.json").is_file()
-        assert not (ws.presets_dir / "临时.png").is_file()
+        edit(556, 339, "Test 01")
+        assert read("Test 01")["pinned"]
+        assert not (ws.presets_dir / "Draft.json").is_file()
+        assert not (ws.presets_dir / "Draft.png").is_file()
         adjust({"yaw": -24.6, "jaw_angle": 8, "left_eye_open": .25,
                 "right_eye_open": .8, "head_rot": [2., 6., 8.]})
         data = expected.extract_preset_data("full")
         wait_for(lambda: gallery_count(hwnd) == 1)
         click(500, 339)
         same()
-        wait_for(lambda: read("测试 01")["data"] == data, 4)
-        rec = read("测试 01")
+        wait_for(lambda: read("Test 01")["data"] == data, 4)
+        rec = read("Test 01")
         assert rec["created_at"] == record["created_at"] and rec["pinned"] and rec["description"] == desc
-        compare_thumb(ws.presets_dir / "测试 01.png", expected.render_thumbnail_bytes(ws))
+        compare_thumb(ws.presets_dir / "Test 01.png", expected.render_thumbnail_bytes(ws))
         checks.extend(["favorite", "rename", "overwrite", "thumbnail"])
         adjust({"pitch": 18, "roll": -5, "right_eye_open": .6, "jaw_angle": -5})
         wait_for(lambda: gallery_count(hwnd) == 1)
@@ -146,7 +146,7 @@ def run(exe, root, count, test_save=False):
         same()
         # A stale request must not change either the active state or the reset point.
         try:
-            client.preset_apply("测试 01", expected_revision=1)
+            client.preset_apply("Test 01", expected_revision=1)
         except LoomCastError as exc:
             assert exc.code == CONFLICT_OR_EXISTS
         else:
@@ -161,7 +161,7 @@ def run(exe, root, count, test_save=False):
         session.phase = "scopes"
         for scope in PRESET_SCOPES[:2]:
             click(550, 174)
-            name = "镜头 " + scope
+            name = "Lens " + scope
             edit(344, 172, name)
             click(550, 207)
             saved = read(name)
@@ -174,19 +174,26 @@ def run(exe, root, count, test_save=False):
             checks.append(scope)
 
         fixture = StageManager()
-        fixture.adjust(ws, {"model": "全身", "dna": "基础男", "lens": "平行", "roll": 5,
-                            "detail_marks": ["衣口"], "head_rot": [1., 2., -3.]})
-        fixture.set_state(ws, layer_visibility={"结构": False}, stroke_scale=1.75, occlusion_mode="dim_occluded")
+        fixture.adjust(ws, {"model": "full_body", "dna": "base_male", "lens": "orthographic", "roll": 5,
+                            "detail_marks": ["GarmentEdges"], "head_rot": [1., 2., -3.]})
+        fixture.set_state(ws, layer_visibility={"Structure": False}, stroke_scale=1.75, occlusion_mode="dim_occluded")
         thumb = fixture.render_thumbnail_bytes(ws)
         for scope in PRESET_SCOPES:
-            name = "旧版 " + scope
-            preset_save(ws, name, scope, fixture.extract_preset_data(scope), thumbnail_bytes=thumb)
-            equal(expected.apply_preset(ws, read(name)), client.preset_apply(name))
+            name = "Legacy " + scope
+            saved_data = fixture.extract_preset_data(scope)
+            if scope == "full":
+                saved_data["layer_visibility"]["Markers"] = True
+                saved_data["layer_opacity"]["Markers"] = 0.85
+                saved_data["pen_visibility"].update(Markers=True, EyeCorners=False, DetailMarkers=True)
+            preset_save(ws, name, scope, saved_data, thumbnail_bytes=thumb)
+            old = read(name)
+            equal(expected.apply_preset(ws, old), client.preset_apply(name))
+            assert read(name) == old
             same()
             checks.append("read " + scope)
         if test_save:
             for scope in PRESET_SCOPES:
-                name = "协议 テスト rôle " + scope
+                name = "Protocol test rôle " + scope
                 summary = client.preset_save(name=name, scope=scope, description=desc, pinned=True)
                 assert summary == next(s for s in preset_list(ws) if s["name"] == name)
                 saved = read(name)
@@ -198,9 +205,9 @@ def run(exe, root, count, test_save=False):
         session.phase = "many"
         data = fixture.extract_preset_data("camera_only")
         for i in range(count):
-            preset_save(ws, f"批量 {i:04d}", "camera_only", data, thumbnail_bytes=thumb)
-        (ws.presets_dir / "损坏.json").write_bytes(b"{")
-        (ws.presets_dir / "批量 0000.png").write_bytes(b"truncated")
+            preset_save(ws, f"Batch {i:04d}", "camera_only", data, thumbnail_bytes=thumb)
+        (ws.presets_dir / "Damaged.json").write_bytes(b"{")
+        (ws.presets_dir / "Batch 0000.png").write_bytes(b"truncated")
         began = time.perf_counter()
         click(563, 243)
         # A refresh over hundreds of recent files must not block the window.

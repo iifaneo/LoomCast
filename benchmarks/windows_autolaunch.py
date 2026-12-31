@@ -58,11 +58,11 @@ async def client(exe, workspace, existing):
         assert readback["revision"] == changed["revision"] and readback["size"] == [1280, 960]
         if existing:
             assert pid == existing
-        output = "复用" if existing else "自动启动"
+        output = "Reuse" if existing else "Autostart"
         await call("stage_export", out_name=output)
         files = workspace / "projections" / output
         assert all((files / ("guides." + ext)).stat().st_size > 0 for ext in ("psd", "png", "svg"))
-        assert len(list((files / "layers").glob("*.svg"))) == 4
+        assert len(list((files / "layers").glob("*.svg"))) == 3
 
 
 def verify(exe, folder, name):
@@ -170,7 +170,7 @@ def main():
         desktop.SetThreadDesktop()
         ct.windll.user32.SetThreadDpiAwarenessContext(ct.c_void_p(-4))
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=args.out.parent, prefix="自动 启动-") as tmp:
+        with tempfile.TemporaryDirectory(dir=args.out.parent, prefix="Auto launch-") as tmp:
             linked = verify(exe, Path(tmp).resolve(), name)
         record = dict(autolaunch=True, reused=True, export=True, manual_survived_disconnect=True, auto_survived_disconnect=linked, closed=True)
         args.out.write_text(json.dumps(record, indent=2), encoding="utf-8")

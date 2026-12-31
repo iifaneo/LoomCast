@@ -90,8 +90,8 @@ def compare_exports(reference, current):
 
 
 def drive(exe, root, dna, model, lens, variant, mode, size=None):
-    ws = Workspace(root / "新版")
-    old = Workspace(root / "基线")
+    ws = Workspace(root / "New")
+    old = Workspace(root / "Baseline")
     ws.root.mkdir()
     old.root.mkdir()
     expected = StageManager(dna=dna, model=model, lens=lens)
@@ -113,16 +113,16 @@ def drive(exe, root, dna, model, lens, variant, mode, size=None):
             expected.adjust(old, {"occlusion_mode": mode})
         if variant:
             params = {"yaw": -13.75, "pitch": 12.5, "roll": 2.375,
-                      "hide_layers": ["切面"], "layer_opacity": {"结构": .57}, "stroke_scale": 1.375,
-                      "pen_visibility": {"背线": False}}
-            if model != "手部":
+                      "hide_layers": ["Planes"], "layer_opacity": {"Structure": .57}, "stroke_scale": 1.375,
+                      "pen_visibility": {"BackLines": False}}
+            if model != "hand":
                 params.update(left_eye_open=0., right_eye_open=.35, jaw_angle=6.5,
-                              detail_marks=["口唇", "眼睑", "鼻耳"], head_rot=[5., -7.5, 8.2],
+                              detail_marks=["Lips", "Eyelids", "NoseAndEar"], head_rot=[5., -7.5, 8.2],
                               gaze_mode="camera")
-                if model == "头像":
+                if model == "portrait":
                     params["neck_rot"] = [-6., 4., 2.]
             else:
-                params["detail_marks"] = ["指甲", "指垫"]
+                params["detail_marks"] = ["Nails", "FingerPad"]
             client.stage_adjust(params)
             expected.adjust(old, params)
         session.phase = "landmarks"
@@ -131,7 +131,7 @@ def drive(exe, root, dna, model, lens, variant, mode, size=None):
         state.pop("updated_at")
         baseline.pop("updated_at")
         equal(baseline, state, "state")
-        options = dict(out_name="输出 测试", scale=2 if variant else 1, transparent=not variant,
+        options = dict(out_name="Export test", scale=2 if variant else 1, transparent=not variant,
                        formats=["ir", "svg_layered", "svg_split", "psd", "png"])
         session.phase = "export"
         start = time.perf_counter()
@@ -165,10 +165,10 @@ def main():
     cli.add_argument("--mode", choices=("full", "dim_occluded", "visible_only"), default="full")
     args = cli.parse_args()
     args.out.parent.mkdir(exist_ok=True, parents=True)
-    cases = [(dna, model, lens, False) for dna in builtin_catalog() for model in ("头像", "手部", "半身", "全身")
+    cases = [(dna, model, lens, False) for dna in builtin_catalog() for model in ("portrait", "hand", "half_body", "full_body")
              for lens in ANGLES]
-    cases += [(dna, model, lens, True) for dna in builtin_catalog() for model in ("头像", "手部", "半身", "全身")
-              for lens in ("两点", "仰视", "鱼眼")]
+    cases += [(dna, model, lens, True) for dna in builtin_catalog() for model in ("portrait", "hand", "half_body", "full_body")
+              for lens in ("two_point", "low_angle", "fisheye")]
     record = {"reference_version": __version__, "mode": args.mode, "size": args.size, "passed": [], "failed": []}
     ids = args.ids if args.ids else (range(len(cases)) if args.all else [1, 8, 15, 32, 47, 66, 110, 112, 115, 118, 121])
     for i in ids:

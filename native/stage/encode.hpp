@@ -14,7 +14,7 @@ inline void put16(Bytes &b, unsigned value) {
     b.push_back(uint8_t(value));
 }
 inline void put32(Bytes &b, size_t value) {
-    require(value<=UINT32_MAX,"输出文件过大");
+    require(value<=UINT32_MAX,"Output file is too large");
     put16(b,unsigned(value>>16));
     put16(b,unsigned(value));
 }
@@ -26,10 +26,10 @@ struct Digest {
     Digest(const Digest &)=delete;
     Digest() {
         require(BCryptOpenAlgorithmProvider(&algorithm,BCRYPT_SHA256_ALGORITHM,nullptr,0)>=0,
-                "无法读取 SHA-256 算法");
+                "Cannot open the SHA-256 provider");
         if (BCryptCreateHash(algorithm,&hash,nullptr,0,nullptr,0,0)<0) {
             BCryptCloseAlgorithmProvider(algorithm,0);
-            throw std::runtime_error("无法初始化文件校验");
+            throw std::runtime_error("Cannot initialize file verification");
         }
     }
     ~Digest() {
@@ -37,11 +37,11 @@ struct Digest {
         BCryptCloseAlgorithmProvider(algorithm,0);
     }
     void update(const void *p,size_t n) {
-        require(n<=ULONG_MAX && BCryptHashData(hash,(PUCHAR)p,ULONG(n),0)>=0,"更新 SHA-256 失败");
+        require(n<=ULONG_MAX && BCryptHashData(hash,(PUCHAR)p,ULONG(n),0)>=0,"SHA-256 update failed");
     }
     string finish() {
         uint8_t bytes[32];
-        require(BCryptFinishHash(hash,bytes,sizeof bytes,0)>=0,"文件校验失败");
+        require(BCryptFinishHash(hash,bytes,sizeof bytes,0)>=0,"File verification failed");
         constexpr auto digits="0123456789abcdef";
         string s;
         for (uint8_t v:bytes) {s+=digits[v>>4];s+=digits[v&15];}
@@ -66,7 +66,7 @@ template<typename File> inline void write(File &f,const Bytes &b) {
 }
 inline void create(Handle &f,const wstring &filename) {
     f.reset(CreateFileW(filename.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr));
-    require(f.valid(),"无法创建输出文件");
+    require(f.valid(),"Cannot create the output file");
 }
 
 struct ClipboardImage {
@@ -104,7 +104,7 @@ struct Png {
         if (!path.empty()) {create(file,path);file.track(sums,path);}
         image=copy;
         if (image) {image->w=width;image->h=height;image->png.clear();}
-        require(deflateInit(&encoder,1)==Z_OK,"初始化 PNG 压缩失败");
+        require(deflateInit(&encoder,1)==Z_OK,"Cannot initialize PNG compression");
         open=true;
         compressed.resize(32768);
         emit("\x89PNG\r\n\x1a\n",8);
@@ -119,7 +119,7 @@ struct Png {
             encoder.next_out=compressed.data();
             encoder.avail_out=unsigned(compressed.size());
             int rc=deflate(&encoder,last?Z_FINISH:Z_NO_FLUSH);
-            require(rc==Z_OK || rc==Z_STREAM_END,"PNG 压缩失败");
+            require(rc==Z_OK || rc==Z_STREAM_END,"PNG compression failed");
             n=compressed.size()-encoder.avail_out;
             if (n) chunk("IDAT",compressed.data(),unsigned(n));
             if (last?rc==Z_STREAM_END:encoder.avail_in==0) break;
@@ -227,7 +227,7 @@ struct Spool {
             auto path=directory+L"\\."+wide(randomHex())+L".tmp";
             file.reset(CreateFileW(path.c_str(),GENERIC_READ|GENERIC_WRITE,0,nullptr,CREATE_NEW,
                                    FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_DELETE_ON_CLOSE,nullptr));
-            require(file.valid(),"无法创建临时 PSD 文件");
+            require(file.valid(),"Cannot create a temporary PSD");
         }
         blocks.emplace_back(at,unsigned(bytes.size()));
         write(file,bytes);
@@ -237,7 +237,7 @@ struct Spool {
     void get(std::pair<int64_t,unsigned> range,Bytes &block) {
         LARGE_INTEGER pos;
         pos.QuadPart=range.first;
-        require(SetFilePointerEx(file.h,pos,nullptr,FILE_BEGIN)!=FALSE,"读取临时 PSD 文件失败");
+        require(SetFilePointerEx(file.h,pos,nullptr,FILE_BEGIN)!=FALSE,"Cannot read the temporary PSD");
         block.resize(range.second);
         file.read(block.data(),range.second);
     }
@@ -329,7 +329,7 @@ struct PsdLayer {
             auto &row=rows[i];
             unsigned size=row.bytes[k]?constantSize(row.left-x0)+row.bytes[k]+constantSize(x1-row.right)
                                       :constantSize(x1-x0);
-            require(size<=65535,"PSD 行数据过长");
+            require(size<=65535,"PSD row is too long");
             total+=size+2;
             if (counts) put16(*counts,size);
         }
@@ -353,7 +353,7 @@ struct PsdLayer {
                     else block=std::move(ch.data);
                     offset=0;
                 }
-                require(offset+r.bytes[k]<=block.size(),"PSD 通道数据不完整");
+                require(offset+r.bytes[k]<=block.size(),"Incomplete PSD channel");
                 out.insert(out.end(),block.data()+offset,block.data()+offset+r.bytes[k]);
                 offset+=r.bytes[k];
                 constant(out,x1-r.right,bg[k]);
@@ -371,19 +371,20 @@ struct Psd {
     PsdLayer merged;
     Psd(const wstring &dir,int width,int height,bool background):
         spool(dir),w(width),h(height),merged(w,h,true,background) {
-        layers.reserve(5);
+        layers.reserve(layerCount+1);
         if (background) layers.emplace_back(w,h,true,true);
     }
     void finish(const wstring &path,const Json &filters,Checksums *sums=nullptr) {
-        static const char *names[]={"纸底","透视","结构","切面","定位"};
-        static const char *alias[]={"Paper","Perspective","Structure","Planes","Landmarks"};
+        static const char *alias[]={"Paper","Perspective","Structure","Planes"};
+        static_assert(sizeof(alias)/sizeof(alias[0])==layerCount+1);
         OutputFile file;
         create(file,path);
         file.track(sums,path);
         Bytes header,records;
         size_t size=2;
         for (int i=0;i<int(layers.size());++i) {
-            int idx=int(5-layers.size())+i;
+            int idx=layerCount+1-int(layers.size())+i;
+            const char *name=idx?layerNames[idx-1]:"Paper";
             auto &layer=layers[i];
             if (layer.y1<=layer.y0) pad(records,16);
             else for (int value:{layer.y0,layer.x0,layer.y1,layer.x1}) put32(records,value);
@@ -394,15 +395,15 @@ struct Psd {
                 size+=len;
             }
             put(records,"8BIMnorm");
-            double op=idx?filters.at("layer_opacity").at(names[idx]).get<double>():1.;
-            bool visible=!idx || filters.at("layer_visibility").at(names[idx]).get<bool>();
+            double op=idx?filters.at("layer_opacity").at(name).get<double>():1.;
+            bool visible=!idx || filters.at("layer_visibility").at(name).get<bool>();
             records.insert(records.end(),{uint8_t(std::nearbyint(255*op)),0,uint8_t(visible?0:2),0});
             Bytes extra(8,0);
             extra.push_back(uint8_t(strlen(alias[idx])));
             put(extra,alias[idx]);
             pad(extra,(4-(extra.size()&3))&3);
             put(extra,"8BIMluni");
-            auto wideName=wide(names[idx]);
+            auto wideName=wide(name);
             put32(extra,4+((wideName.size()*2+3)&~size_t(3)));
             put32(extra,wideName.size());
             for (auto c:wideName) put16(extra,c);

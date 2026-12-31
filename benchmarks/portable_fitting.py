@@ -35,7 +35,7 @@ def make_views(ws, n, preset):
     custom = preset in (101, 105)
     if custom:
         preset -= 100
-    name = ("基础女", "基础男")[n % 2]
+    name = ("base_female", "base_male")[n % 2]
     target = load_builtin_dna(name)
     change = None
     if preset >= 0:
@@ -54,7 +54,7 @@ def make_views(ws, n, preset):
     views, payload = [], []
     count = (3 if n % 4 == 1 else 1) if preset <= 0 else 2 + int(n % 3 == 2)
     for j in range(count):
-        lens = list(ANGLES)[(n // 2 + j) % len(ANGLES)] if preset < 1 or j >= 2 else ("平行", "两点")[n % 2]
+        lens = list(ANGLES)[(n // 2 + j) % len(ANGLES)] if preset < 1 or j >= 2 else ("orthographic", "two_point")[n % 2]
         manager = StageManager(dna=name, lens=lens)
         if preset < 1:
             if count > 1 or n >= 28:
@@ -82,8 +82,8 @@ def make_views(ws, n, preset):
                 g = rng.choice(["observed", "observed", "observed", "register", "check"])
                 v[g][k] = [rng.randint(20, size[0]-2), rng.randint(8, size[1]-2)] + ([1.5] if g == "observed" else [])
         else:
-            labels = ["右下颌角", "左下颌角"] if preset == 1 else ["鼻尖", "眉心"]
-            names = labels if not n % 3 else list(dict.fromkeys(labels + COMMON_LANDMARKS + ["右颊面分界落点"]))
+            labels = ["RightJawAngle", "LeftJawAngle"] if preset == 1 else ["NoseTip", "Glabella"]
+            names = labels if not n % 3 else list(dict.fromkeys(labels + COMMON_LANDMARKS + ["RightCheekSplit"]))
             for k in names:
                 if k not in anchors or not anchors[k]["in_frame"]:
                     continue

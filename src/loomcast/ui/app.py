@@ -21,9 +21,9 @@ def _default_workspace() -> str:
 def launch_app(
     workspace_path: str | Path,
     *,
-    dna: str = "基础女",
-    model: str = "头像",
-    lens: str = "两点",
+    dna: str = "base_female",
+    model: str = "portrait",
+    lens: str = "two_point",
     port: int = 0,
     enable_ipc: bool = True,
     smoke_test_exit: bool = False,
@@ -68,14 +68,14 @@ def launch_app(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="LoomCast PureRef 形态独立悬浮窗")
-    parser.add_argument("--workspace", default=_default_workspace(), help="可写工作区目录")
-    parser.add_argument("--dna", default="基础女", help="初始人物 DNA")
-    parser.add_argument("--model", default="头像", help="初始模型：头像/手部/半身/全身")
-    parser.add_argument("--lens", default="两点", help="初始镜头预设")
-    parser.add_argument("--port", type=int, default=0, help="本地 IPC 端口（0 自动分配）")
-    parser.add_argument("--no-ipc", action="store_true", help="关闭本地 MCP IPC 服务")
-    parser.add_argument("--smoke-test-exit", action="store_true", help="渲染首帧后立即退出（自检用）")
+    parser = argparse.ArgumentParser(description="LoomCast floating desktop stage")
+    parser.add_argument("--workspace", default=_default_workspace(), help="Writable workspace directory")
+    parser.add_argument("--dna", default="base_female", help="Initial character DNA")
+    parser.add_argument("--model", default="portrait", help="Initial model (portrait, hand, half_body or full_body)")
+    parser.add_argument("--lens", default="two_point", help="Initial lens preset")
+    parser.add_argument("--port", type=int, default=0, help="Local IPC port. Use 0 for an available port")
+    parser.add_argument("--no-ipc", action="store_true", help="Disable local stage IPC")
+    parser.add_argument("--smoke-test-exit", action="store_true", help="Exit after the first frame for a smoke test")
     parser.add_argument("--resume-handle", type=int, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.resume_handle is not None and os.name == "nt":

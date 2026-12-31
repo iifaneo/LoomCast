@@ -1,25 +1,23 @@
-# LoomCast DNA 模板与衍生数据授权说明
+# License for LoomCast DNA templates and derived archives
 
-本文档说明 LoomCast 内置基准 **Digital Node Archive (DNA)** 模板与用户自建/拟合 DNA 档案的使用、商用与分享边界。
+This document covers the built-in Digital Node Archive (DNA) templates, the characters you create or fit from reference images, and what you may use commercially or share.
 
-## 1. 内置基准模板（`基础女.json`、`基础男.json`）
+## Built-in templates
 
-两份内置模板位于 `src/loomcast/assets/dna/`，以与代码一致的 **MIT License** 公开提供，并遵循以下约定：
+The two templates, `base_female.json` and `base_male.json`, are in `src/loomcast/assets/dna/`. They are available under the same MIT License as the code.
 
-- **只读保护**：软件层面拒绝直接改写内置模板（返回 `READONLY_BUILTIN`）；如需个性化调整，请先复制为工作区副本。
-- **商业创作可用**：使用内置模板生成的 3D 辅助线、SVG/PSD/PNG 导出文件以及基于这些辅助线绘制的商业插画、漫画、游戏设定与教学素材，**均可自由商用且无需署名**。
-- **再分发与修改**：允许自由复制、修改与分享内置模板，但请保留本说明与版权声明；请勿将未标注改动的修改版冒充为官方基准模板。
+- **Editing.** LoomCast protects the installed templates from changes. A direct write returns `READONLY_BUILTIN`. Make a workspace copy before editing a character.
+- **Commercial artwork.** You may use the generated 3D guides and exported SVG, PSD and PNG files for commercial work without attribution. This includes illustrations, comics, game concept art and teaching materials drawn using the guides.
+- **Redistribution.** You may copy, modify and redistribute the templates. Keep this notice and the copyright notice with them. Identify your changes so that a modified template cannot be mistaken for an official baseline.
 
-## 2. 用户自建与拟合的 DNA 档案
+## Characters you create or fit
 
-- 由用户从参考图拟合或手动编辑的工作区 DNA 副本（保存在 `<workspace>/dna/`）属于用户自己的数据资产，**软件不自动上传、不收集、不回传任何角色参数或参考图**。
-- **原创角色 / 授权素材**：如用于拟合的参考图为你本人原创或已获得合法授权，你可按自己的意愿公开分享、出售或商用对应的 DNA 档案。
-- **他人受版权保护角色 / 未授权照片**：若参考图来自第三方版权作品或未授权真人照片，请仅在本地合理学习与练习范围内使用；公开分享前请自行核实当地著作权与肖像权规定。
+The DNA files you edit or fit in `<workspace>/dna/` are your data. LoomCast does not automatically upload, collect or send back your character parameters or reference images.
 
-## 3. 公开分享前的脱敏建议
+If you created the references or have the necessary rights, you may share, sell or use your resulting archives commercially under those rights. For characters owned by others or photographs used without permission, limit your use to lawful local study and practice. Check the applicable copyright and likeness rights before sharing.
 
-在分享你的 DNA 档案或拟合报告前，建议检查并移除：
+## Before sharing an archive or report
 
-1. `references` 字段中的本机绝对路径（例如 `C:\Users\...\ref.png`）或私人文件名。
-2. 拟合报告目录 `reports/<name>/` 中包含原参考图叠图的 `view-*.png` 文件（如无权公开原图）。
-3. 工作区隐藏发现文件（`.stage_ipc.json`、`.mcp_http.json`、`.ui_settings.json`）。
+1. Check `references` for private filenames and local paths such as `C:\Users\…\ref.png`. Remove identifying details.
+2. Check `reports/<name>/view-*.png` for overlays that include the original artwork. Omit those files unless you have permission to publish the artwork.
+3. Exclude local discovery files and settings, including `.stage_ipc.json`, `.mcp_http.json` and `.ui_settings.json`.

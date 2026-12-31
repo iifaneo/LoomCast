@@ -79,6 +79,9 @@ def build_canvas(stage, data):
 def smoke_tests(stage, bundle):
     import json
 
+    from loomcast.stage.portable import validate_calibration_catalog
+
+    validate_calibration_catalog(bundle / "geometry")
     for exe in ("LoomCast.exe", "LoomCastEditor.exe"):
         workspace = stage / ("smoke_" + exe[:-4])
         run(bundle/exe, "--smoke-test-exit", "--workspace", workspace,
@@ -108,7 +111,7 @@ def smoke_tests(stage, bundle):
 
     dnas = json.loads(run_cli("dna", "list", "--workspace", cli_ws))
     dna_names = {item["name"] for item in dnas}
-    if not {"基础女", "基础男"}.issubset(dna_names):
+    if not {"base_female", "base_male"}.issubset(dna_names):
         raise RuntimeError(f"Missing builtin DNA in cli dna list: {dna_names}")
 
     run_cli("atlas", "--out-name", "smoke_atlas", "--workspace", cli_ws)
@@ -132,7 +135,7 @@ def smoke_tests(stage, bundle):
         "        tools = await session.list_tools()\n"
         "        assert len(tools.tools) == 23, f'expected 23 tools, got {len(tools.tools)}'\n"
         "        r1 = await session.call_tool('dna_list', {})\n"
-        "        assert not r1.isError and '基础女' in r1.content[0].text\n"
+        "        assert not r1.isError and 'base_female' in r1.content[0].text\n"
         "        r2 = await session.call_tool('stage_get', {})\n"
         "        assert not r2.isError and json.loads(r2.content[0].text)['stage_mode'] == 'headless'\n"
         "asyncio.run(main())\n"

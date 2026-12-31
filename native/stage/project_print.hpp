@@ -8,7 +8,7 @@ inline double decimal4(double v) {
     // Resolve half cases with the same decimal rounding as Python's round(v,4).
     char buf[40];double result;
     auto out=std::to_chars(buf,buf+40,v,std::chars_format::fixed,4);
-    require(out.ec==std::errc() && std::from_chars(buf,out.ptr,result).ec==std::errc(),"无效的投影坐标");
+    require(out.ec==std::errc() && std::from_chars(buf,out.ptr,result).ec==std::errc(),"Invalid projected coordinates");
     return result;
 }
 inline double distance2(Point a,Point b) {
@@ -39,7 +39,7 @@ struct PrintGuides {
     }
     const Pen &pen(const string &name) const {
         for (auto &item:model.pens) if (item.name==name) return item;
-        throw std::runtime_error("缺少打印画笔");
+        throw std::runtime_error("Missing print pen");
     }
     // Reduction is applied after clipping. Preserve explicit contacts where
     // two construction lines meet, even when both sides are collinear.
@@ -87,9 +87,9 @@ struct PrintGuides {
             Point p{decimal4(projected[i].x),decimal4(projected[i].y)};
             // The reference uses different floating point operation orders on
             // clipped scalar and SIMD paths. Its fingerprint includes -0.0.
-            bool exactBox=name.rfind("头盒·",0)==0 && !camera.fisheye;
-            if (!exactBox && name!="视平线" && (p.x==0 || p.y==0)) needsReference=true;
-            require(p.x>=-1 && p.y>=-1 && p.x<=page.w && p.y<=page.h,"打印坐标超出画布");
+            bool exactBox=name.rfind("HeadBox·",0)==0 && !camera.fisheye;
+            if (!exactBox && name!="Horizon" && (p.x==0 || p.y==0)) needsReference=true;
+            require(p.x>=-1 && p.y>=-1 && p.x<=page.w && p.y<=page.h,"Print coordinates outside the canvas");
             line.points.push_back(p);
             if (integer(p.x)!=integer(line.points[0].x) || integer(p.y)!=integer(line.points[0].y)) distinct=true;
         }
@@ -158,12 +158,12 @@ struct PrintGuides {
     }
     void perspective() {
         auto &cam=camera;
-        auto &ink=pen("透视");
+        auto &ink=pen("Perspective");
         if (!source.report.at("horizon").is_null()) {
             double a=cam.side.y,b=-cam.up.y,c=cam.forward.y*cam.f,d=a*a+b*b;
             double x=cam.w*.5-a*c/d,y=cam.h*.5-b*c/d,len=2*std::hypot(cam.w,cam.h)/std::sqrt(d);
             Point p{x-b*len,y+a*len},q{x+b*len,y-a*len};
-            if (clip(p,q)) {projected={p,q};finish("视平线",0,ink);}
+            if (clip(p,q)) {projected={p,q};finish("Horizon",0,ink);}
         }
         double factor=(cam.ortho?1.:preciseLocal(cam,cam.target).z)/cam.f;
         double radius=std::min(cam.w,cam.h)*factor;
@@ -173,7 +173,7 @@ struct PrintGuides {
             V origin=cam.target+(cam.side*(sign*.37*cam.w*factor)+cam.up*(-.33*cam.h*factor));
             world.clear();
             for (int k=0;k<=n;++k) world.push_back(origin+axis[i]*(radius*(double(k)/n-.5)*.22));
-            segment(string("透视轴 ")+"XYZ"[i],0,ink,world);
+            segment(string("PerspectiveAxis ")+"XYZ"[i],0,ink,world);
         }
     }
     void box(const string &name) {
@@ -187,43 +187,12 @@ struct PrintGuides {
                 V ends[]={a,b};
                 path(world,ends,2,16);
             } else world={a,b};
-            segment(name+"·"+"XYZ"[i],0,pen("透视"),world);
+            segment(name+"·"+"XYZ"[i],0,pen("Perspective"),world);
         }
-    }
-    void mark(const string &name,bool corner) {
-        auto &pin=source.report.at("anchors").at(name);
-        if (!pin.at("in_frame").get<bool>()) return;
-        bool detail=pin.contains("detail");
-        Point p=pair(pin.at("screen"));
-        double r=corner?.72:std::max(2.,std::min(page.w,page.h)*.005)*(detail?.56:1.);
-        Point a{p.x-r,p.y},b{p.x+r,p.y};
-        if (clip(a,b)) {
-            projected={a,b};
-            finish(detail?"定位·"+name:name,3,pen(corner?"眼角":detail?"细节定位":"定位"));
-        }
-    }
-    void marks() {
-        preserve.clear();
-        auto &names=source.data.at("marks");
-        size_t base=source.data.at("original_marks");
-        require(base<=names.size(),"无效的定位点数");
-        for (size_t i=0;i<base;++i) mark(names.at(i),false);
-        if (source.scene.contains("detail_marks")) for (auto &g:source.scene.at("detail_marks")) {
-            auto &group=g.get_ref<const string&>();
-            for (auto &name:source.report.at("detail_groups").at(group)) {
-                if (group=="眼睑") {
-                    const auto &s=name.get_ref<const string&>();
-                    auto &eye=source.eyes.at(s.rfind("左",0)==0?0:1);
-                    if (s!=eye.side+"睑褶" && eye.open==(s==eye.side+"闭合点")) continue;
-                }
-                mark(name,false);
-            }
-        }
-        for (size_t i=base;i<names.size();++i) mark(names.at(i),i+2*source.eyes.size()>=names.size());
     }
     void arrow(const Eye &eye,const Pen &ink) {
         auto &pins=source.report.at("anchors");
-        auto &a=pins.at(eye.side+"眼球心"),&b=pins.at(eye.side+"虹膜心");
+        auto &a=pins.at(eye.side+"EyeballCenter"),&b=pins.at(eye.side+"IrisCenter");
         if (a.at("screen").is_null() || !b.at("in_frame").get<bool>()) return;
         auto p=pair(a.at("screen")),q=pair(b.at("screen"));
         double dx=q.x-p.x,dy=q.y-p.y,len=std::hypot(dx,dy);
@@ -236,7 +205,7 @@ struct PrintGuides {
             projected.clear();
             return;
         }
-        finish(eye.side+"视向箭头",1,ink);
+        finish(eye.side+"GazeArrow",1,ink);
     }
     void preservePoint(V p) {
         auto q=camera.local(p);
@@ -251,9 +220,9 @@ struct PrintGuides {
         perspective();
         auto &jaw=model.jaw;
         const auto &spec=source.data.at(source.jawMoved?"alternate":"lines");
-        size_t count=source.data.at("guide_count"), before=spec.at("before");
+        size_t count=source.data.at("guide_count");
         size_t cursor=0,block=0;
-        require(count<=model.guides.size(),"无效的打印笔路数");
+        require(count<=model.guides.size(),"Invalid print stroke count");
         auto draw=[&](const Guide &guide,bool attached) {
             if (!spec.at("boxes").empty()) {
                 auto index=std::to_string(cursor);
@@ -262,7 +231,6 @@ struct PrintGuides {
                     for (auto &name:spec.at("boxes").at(index)) box(name);
                 }
             }
-            if (cursor==before) marks();
             const auto &entry=spec.at("lines").at(cursor++);
             if (guide.hidden) return;
             auto &r=guide.record;
@@ -284,26 +252,26 @@ struct PrintGuides {
                 path=&world;
             }
             bool custom=false;
-            if (!jaw.pose.neck.heights.empty() && (name=="颈上截环" || name=="颈中截环")) {
-                int idx=name=="颈上截环"?28:44;
+            if (!jaw.pose.neck.heights.empty() && (name=="NeckUpperSectionRing" || name=="MidNeckRing")) {
+                int idx=name=="NeckUpperSectionRing"?28:44;
                 for (int k:{5,6}) preservePoint(jaw.pose.neck.curves[k].points.at(idx));
                 custom=true;
             }
             for (auto &eye:source.eyes) {
-                if (name==eye.side+"眼球垂直中线") {
+                if (name==eye.side+"EyeMeridian") {
                     preservePoint(source.rigid(eye.center+eye.front*eye.radius));
                     for (int j:{5,6}) preservePoint(source.rigid(eye.landmarks[j]));
                     custom=true;
                 }
-                if (!eye.open && name.rfind(eye.side+"上睑",0)==0)
-                    name.replace(eye.side.size(),string("上睑").size(),"闭眼");
+                if (!eye.open && name.rfind(eye.side+"UpperLid",0)==0)
+                    name.replace(eye.side.size(),string("UpperLid").size(),"ClosedEye");
             }
             if (!custom) for (auto &value:entry.at(1)) {
                 if (value.is_number_integer()) preservePoint(path->at(value.get<size_t>()));
                 else preservePoint(attached?source.rigid(triple(value)):triple(value));
             }
             segment(name,r.layer,ink,*path);
-            for (auto &eye:source.eyes) if (name==eye.side+"视轴") arrow(eye,ink);
+            for (auto &eye:source.eyes) if (name==eye.side+"VisualAxis") arrow(eye,ink);
         };
         for (size_t i=0;i<count;++i) {
             auto custom=source.eyes.empty()?nullptr:jaw.pose.custom(i);
@@ -314,10 +282,9 @@ struct PrintGuides {
             } else draw(model.guides[i],!source.eyes.empty() && jaw.pose.rigid.at(i));
             if (replace) ++block;
         }
-        require(cursor==spec.at("lines").size() && before<=cursor,"打印数据不匹配");
-        if (cursor==before) marks();
+        require(cursor==spec.at("lines").size(),"Print data mismatch");
         require(std::any_of(page.lines.begin(),page.lines.end(),[](const Stroke &s){return s.layer==1;}),
-                "结构完全不可见，请检查镜头和人物位置");
+                "All structure is hidden. Check camera and subject position");
         return std::move(page);
     }
 };

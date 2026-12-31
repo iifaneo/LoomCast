@@ -36,7 +36,7 @@ def exercise(exe, root, native, size, scale, formats, transparent):
         assert state["size"] == size
         time.sleep(.5)
         session.phase = "export"
-        payload = dict(scale=scale, out_name="出版", transparent=transparent, formats=formats)
+        payload = dict(scale=scale, out_name="Print", transparent=transparent, formats=formats)
         start = time.perf_counter()
         result = client._request("POST", "/stage/export", payload, timeout=180)["result"]
         elapsed = (time.perf_counter()-start)*1000

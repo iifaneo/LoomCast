@@ -27,11 +27,12 @@ from ..services.presets_service import (
 )
 from ..stage.state import StageManager
 from ..workspace import Workspace
+from .i18n import caption, display, notice, placeholder, refresh_captions, refresh_choices, tooltip, tr
 
 SCOPE_LABELS = {
-    "camera_only": "仅镜头",
-    "camera_and_pose": "镜头+姿态",
-    "full": "完整方案",
+    "camera_only": "Camera only",
+    "camera_and_pose": "Camera + pose",
+    "full": "Full scene",
 }
 
 
@@ -55,14 +56,14 @@ class PresetsPanel(QWidget):
         s_lay = QVBoxLayout(save_box)
         s_lay.setContentsMargins(8, 8, 8, 8)
         s_lay.setSpacing(5)
-        title = QLabel("保存当前预设")
+        title = caption(QLabel("Save a preset"))
         title.setObjectName("SectionTitle")
         s_lay.addWidget(title)
 
         row1 = QHBoxLayout()
         row1.setSpacing(4)
         self.name_edit = QLineEdit()
-        self.name_edit.setPlaceholderText("预设名称（如：微仰3/4）")
+        placeholder(self.name_edit, "Preset name (e.g. Low 3/4)")
         self.scope_combo = QComboBox()
         for key, label in SCOPE_LABELS.items():
             self.scope_combo.addItem(label, key)
@@ -74,8 +75,8 @@ class PresetsPanel(QWidget):
         row2 = QHBoxLayout()
         row2.setSpacing(4)
         self.desc_edit = QLineEdit()
-        self.desc_edit.setPlaceholderText("备注（可选）")
-        self.save_btn = QPushButton("保存")
+        placeholder(self.desc_edit, "Note (optional)")
+        self.save_btn = caption(QPushButton("Save"))
         self.save_btn.setObjectName("PrimaryBtn")
         self.save_btn.clicked.connect(self._save_current)
         row2.addWidget(self.desc_edit, 1)
@@ -87,11 +88,11 @@ class PresetsPanel(QWidget):
         f_row = QHBoxLayout()
         f_row.setSpacing(4)
         self.filter_combo = QComboBox()
-        self.filter_combo.addItem("全部类型", "all")
+        self.filter_combo.addItem("All types", "all")
         for key, label in SCOPE_LABELS.items():
             self.filter_combo.addItem(label, key)
         self.filter_combo.currentIndexChanged.connect(self.refresh)
-        self.pinned_chk = QCheckBox("仅收藏")
+        self.pinned_chk = caption(QCheckBox("Favorites"))
         self.pinned_chk.toggled.connect(self.refresh)
         f_row.addWidget(self.filter_combo, 1)
         f_row.addWidget(self.pinned_chk)
@@ -110,6 +111,11 @@ class PresetsPanel(QWidget):
 
         self.refresh()
 
+    def refresh_language(self) -> None:
+        refresh_choices(self.scope_combo, SCOPE_LABELS)
+        refresh_choices(self.filter_combo, {"all": "All types", **SCOPE_LABELS})
+        self.refresh()
+
     def _clear_cards(self) -> None:
         while self.cards_layout.count() > 1:
             item = self.cards_layout.takeAt(0)
@@ -126,14 +132,17 @@ class PresetsPanel(QWidget):
         except Exception:
             items = []
         if not items:
-            empty = QLabel("暂无预设，调整好角度后在上方保存。")
+            empty = caption(QLabel("No presets yet. Set the camera and save a preset above."))
             empty.setObjectName("MutedText")
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
             empty.setWordWrap(True)
             self.cards_layout.insertWidget(0, empty)
+            refresh_captions(empty)
             return
         for idx, meta in enumerate(items):
-            self.cards_layout.insertWidget(idx, self._build_card(meta))
+            card = self._build_card(meta)
+            self.cards_layout.insertWidget(idx, card)
+            refresh_captions(card)
 
     def _build_card(self, meta: dict) -> QFrame:
         card = QFrame()
@@ -147,10 +156,10 @@ class PresetsPanel(QWidget):
             info.setSpacing(2)
             name_lbl = QLabel(f"⚠ {meta['name']}")
             name_lbl.setStyleSheet("font-weight: 600; color: #F59E0B;")
-            err_lbl = QLabel(meta.get("description", "预设文件已损坏"))
+            err_lbl = QLabel(meta.get("description", "Invalid preset file"))
             err_lbl.setObjectName("MutedText")
             err_lbl.setWordWrap(True)
-            del_btn = QPushButton("删")
+            del_btn = caption(QPushButton("Delete"))
             del_btn.setObjectName("DangerBtn")
             del_btn.setFixedHeight(22)
             del_btn.clicked.connect(lambda _, n=meta["name"]: self._delete_preset(n))
@@ -176,7 +185,7 @@ class PresetsPanel(QWidget):
                     )
                 )
         else:
-            thumb.setText("无图")
+            thumb.setText(tr(self, "No image"))
             thumb.setObjectName("MutedText")
         lay.addWidget(thumb)
 
@@ -186,9 +195,9 @@ class PresetsPanel(QWidget):
         name_lbl.setStyleSheet("font-weight: 600;")
         scope_txt = SCOPE_LABELS.get(meta["scope"], meta["scope"])
         summ = meta.get("summary", {})
-        parts = [scope_txt]
+        parts = [tr(self, scope_txt)]
         if summ.get("lens"):
-            parts.append(str(summ["lens"]))
+            parts.append(display(self, str(summ["lens"])))
         if summ.get("yaw") is not None:
             parts.append(f"Y{summ['yaw']:.0f}°")
         if summ.get("pitch") is not None:
@@ -198,38 +207,39 @@ class PresetsPanel(QWidget):
         info.addWidget(name_lbl)
         info.addWidget(sub_lbl)
 
-        btns = QHBoxLayout()
+        btns = QGridLayout()
         btns.setSpacing(3)
         pname = meta["name"]
         pscope = meta["scope"]
 
-        apply_btn = QPushButton("应用")
+        apply_btn = caption(QPushButton("Apply"))
         apply_btn.setObjectName("PrimaryBtn")
         apply_btn.setFixedHeight(22)
         apply_btn.clicked.connect(lambda _, n=pname: self._apply_preset(n))
 
-        pin_btn = QPushButton("取消星标" if meta.get("pinned") else "☆")
-        pin_btn.setToolTip("置顶收藏")
+        pin_btn = QPushButton(tr(self, "Unpin") if meta.get("pinned") else "☆")
+        tooltip(pin_btn, "Pin favorite")
         pin_btn.setFixedHeight(22)
         pin_btn.clicked.connect(lambda _, n=pname, cur=bool(meta.get("pinned")): self._toggle_pin(n, cur))
 
-        upd_btn = QPushButton("覆盖")
-        upd_btn.setToolTip("用当前状态覆盖此预设")
+        upd_btn = caption(QPushButton("Replace"))
+        tooltip(upd_btn, "Replace this preset with the current state")
         upd_btn.setFixedHeight(22)
         upd_btn.clicked.connect(lambda _, n=pname, sc=pscope: self._overwrite_preset(n, sc))
 
-        ren_btn = QPushButton("改名")
+        ren_btn = caption(QPushButton("Rename"))
         ren_btn.setFixedHeight(22)
         ren_btn.clicked.connect(lambda _, n=pname: self._rename_preset(n))
 
-        del_btn = QPushButton("删")
+        del_btn = caption(QPushButton("Delete"))
         del_btn.setObjectName("DangerBtn")
         del_btn.setFixedHeight(22)
         del_btn.clicked.connect(lambda _, n=pname: self._delete_preset(n))
 
-        for b in (apply_btn, pin_btn, upd_btn, ren_btn, del_btn):
-            btns.addWidget(b)
-        btns.addStretch(1)
+        for i, b in enumerate((apply_btn, pin_btn, upd_btn, ren_btn, del_btn)):
+            btns.addWidget(b, i // 3, i % 3)
+        name_lbl.setWordWrap(True)
+        sub_lbl.setWordWrap(True)
         info.addLayout(btns)
         lay.addLayout(info, 1)
         return card
@@ -237,7 +247,7 @@ class PresetsPanel(QWidget):
     def _save_current(self) -> None:
         name = self.name_edit.text().strip()
         if not name:
-            self.toastRequested.emit("请先输入预设名称")
+            self.toastRequested.emit("Enter a preset name first")
             return
         scope = self.scope_combo.currentData()
         try:
@@ -255,24 +265,24 @@ class PresetsPanel(QWidget):
             self.name_edit.clear()
             self.desc_edit.clear()
             self.refresh()
-            self.toastRequested.emit(f"已保存预设「{name}」")
+            self.toastRequested.emit(f"Saved preset “{name}”")
         except Exception as exc:
-            self.toastRequested.emit(f"保存失败: {exc}")
+            self.toastRequested.emit(f"Save failed. {exc}")
 
     def _apply_preset(self, name: str) -> None:
         try:
             rec = preset_get(self.workspace, name)
             self.manager.apply_preset(self.workspace, rec, source="preset")
-            self.toastRequested.emit(f"已应用预设「{name}」")
+            self.toastRequested.emit(f"Applied preset “{name}”")
         except Exception as exc:
-            self.toastRequested.emit(f"应用失败: {exc}")
+            self.toastRequested.emit(f"Cannot apply preset. {exc}")
 
     def _toggle_pin(self, name: str, current: bool) -> None:
         try:
             preset_update(self.workspace, name, pinned=not current)
             self.refresh()
         except Exception as exc:
-            self.toastRequested.emit(f"收藏更新失败: {exc}")
+            self.toastRequested.emit(f"Cannot update favorite. {exc}")
 
     def _overwrite_preset(self, name: str, scope: str) -> None:
         try:
@@ -280,33 +290,42 @@ class PresetsPanel(QWidget):
             thumb = self.manager.render_thumbnail_bytes(self.workspace)
             preset_save(self.workspace, name, scope, data, overwrite=True, thumbnail_bytes=thumb)
             self.refresh()
-            self.toastRequested.emit(f"已覆盖更新「{name}」")
+            self.toastRequested.emit(f"Replaced “{name}”")
         except Exception as exc:
-            self.toastRequested.emit(f"覆盖更新失败: {exc}")
+            self.toastRequested.emit(f"Cannot replace preset. {exc}")
 
     def _rename_preset(self, name: str) -> None:
-        new_name, ok = QInputDialog.getText(self, "重命名预设", "新名称：", text=name)
+        dialog = QInputDialog(self)
+        dialog.setWindowTitle(tr(self, "Rename preset"))
+        dialog.setLabelText(tr(self, "New name"))
+        dialog.setTextValue(name)
+        dialog.setOkButtonText(tr(self, "OK"))
+        dialog.setCancelButtonText(tr(self, "Cancel"))
+        ok = dialog.exec()
+        new_name = dialog.textValue()
         if not ok or not new_name.strip() or new_name.strip() == name:
             return
         try:
             preset_update(self.workspace, name, new_name=new_name.strip())
             self.refresh()
-            self.toastRequested.emit(f"已重命名为「{new_name.strip()}」")
+            self.toastRequested.emit(f"Renamed to “{new_name.strip()}”")
         except Exception as exc:
-            self.toastRequested.emit(f"重命名失败: {exc}")
+            self.toastRequested.emit(f"Rename failed. {exc}")
 
     def _delete_preset(self, name: str) -> None:
-        reply = QMessageBox.question(
-            self,
-            "删除预设",
-            f"确定删除预设「{name}」吗？",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-        )
-        if reply != QMessageBox.StandardButton.Yes:
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle(tr(self, "Delete preset"))
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
+        dialog.setText(notice(self, f"Delete preset “{name}”?"))
+        yes = dialog.addButton(tr(self, "Delete"), QMessageBox.ButtonRole.DestructiveRole)
+        cancel = dialog.addButton(tr(self, "Cancel"), QMessageBox.ButtonRole.RejectRole)
+        dialog.setDefaultButton(cancel)
+        dialog.exec()
+        if dialog.clickedButton() != yes:
             return
         try:
             preset_delete(self.workspace, name)
             self.refresh()
-            self.toastRequested.emit(f"已删除预设「{name}」")
+            self.toastRequested.emit(f"Deleted preset “{name}”")
         except Exception as exc:
-            self.toastRequested.emit(f"删除失败: {exc}")
+            self.toastRequested.emit(f"Delete failed. {exc}")

@@ -21,12 +21,12 @@ struct GazeSolver {
     string rejection;
     explicit GazeSolver(const output::Report &src):cam(src.cam),head(src.frame.basis.transpose()) {
         int i=0;
-        for (string side:{"左","右"}) {
+        for (string side:{"Left","Right"}) {
             auto &s=src.report.at("eyes").at("spheres").at(side);
             auto &b=balls[i++];
             b.center=triple(s.at("center"));
             b.radius=s.at("radius");
-            b.name=side+"虹膜心";
+            b.name=side+"IrisCenter";
         }
         mid=(balls[0].center+balls[1].center)*.5;
     }
@@ -62,7 +62,7 @@ struct GazeSolver {
                 outside=outside || miss>std::max(3.*ball.sigma,3.)+1.e-6;
             }
         }
-        if (outside) rejection=ball.name+" 落在当前眼球轮廓外或背向，请先复核配准、眼窝位置或眼球半径";
+        if (outside) rejection=ball.name+" lies outside the eye outline or faces away. Check registration, eye socket or radius";
         return disc>0 && facing>.020001;
     }
     V target(Triple p) const {
@@ -92,7 +92,7 @@ struct GazeSolver {
             auto &row=points.at(b.name);
             if (row.at("group")!="observed") continue;
             if (scene.contains("expression") &&
-                scene.at("expression").value(b.name.substr(0,3)+"眼开度",1.)==0.) continue;
+                scene.at("expression").value(b.name.rfind("Left",0)==0?"LeftEyeOpenness":"RightEyeOpenness",1.)==0.) continue;
             b.obs=output::pair(row.at("target"));
             b.sigma=row.at("sigma");
             if (b.sigma<.0001 || !direct(b)) return false;
@@ -100,7 +100,7 @@ struct GazeSolver {
             used.push_back(b.name);
         }
         if (used.empty()) {
-            rejection="需要未闭眼的左虹膜心或右虹膜心实测";
+            rejection="Measure LeftIrisCenter or RightIrisCenter on an open eye";
             return false;
         }
         auto d=output::preciseUnit(mean);
@@ -179,13 +179,13 @@ struct GazeTrial final:Inspection {
             if (solver.rejection.empty()) {accepted=false;return;}
             keys.clear();
             solutions.push_back({{"view",index+1},{"fitted",false},{"before",original},{"after",original},
-                {"status","证据不足，沿用输入视线"},{"evidence",Ordered::array()},{"reason",solver.rejection}});
+                {"status","Insufficient evidence. Kept the input gaze"},{"evidence",Ordered::array()},{"reason",solver.rejection}});
             return;
         }
         auto &x=solver.x;
         scene["gaze"]={{"target",output::xyz(solver.target(x))}};
         solutions.push_back({{"view",index+1},{"fitted",true},{"before",original},{"after",scene.at("gaze")},
-            {"status","已独立试算，待复核"},{"evidence",Ordered::array()},
+            {"status","Fitted independently. Review required"},{"evidence",Ordered::array()},
             {"head_angles_deg",{{"yaw",x[0]/rad},{"pitch",x[1]/rad}}},
             {"distance",1./x[2]},{"vergence_fitted",solver.stereo}});
     }
@@ -201,11 +201,11 @@ struct GazeTrial final:Inspection {
         auto &report=next.result.at("report");
         auto &fields=report.at("eye_calibration").at("fields");
         // The depth pass uses the original eyes, before target calibration.
-        report.at("lid_calibration").at("眼.外眦退深比")=
-            review.result.at("report").at("lid_calibration").at("眼.外眦退深比");
+        report.at("lid_calibration").at("Eye.OuterCanthusDepthRatio")=
+            review.result.at("report").at("lid_calibration").at("Eye.OuterCanthusDepthRatio");
         // Sphere size and depth must only use views with known gaze. None
         // of the submitted views are eligible in this independent solve.
-        for (auto k:{"眼.球半径比","眼.球心后退比"}) fields.at(k).at("evidence")=Ordered::array();
+        for (auto k:{"Eye.RadiusRatio","Eye.RecessionRatio"}) fields.at(k).at("evidence")=Ordered::array();
         Ordered warnings=Ordered::array(),gazes=Ordered::array();
         for (size_t i=0;i<views.size();++i) {
             auto &s=solutions.at(i);
@@ -214,25 +214,25 @@ struct GazeTrial final:Inspection {
             original["gaze_after"]=s.at("after");
             gazes.push_back({{"view",i+1},{"gaze",s.at("after")}});
             if (s.at("fitted")==false) {
-                warnings.push_back("视图 "+std::to_string(i+1)+" 视线方向未校准，"+s.at("reason").get<string>());
+                warnings.push_back("View "+std::to_string(i+1)+" gaze remains uncalibrated. "+s.at("reason").get<string>());
                 continue;
             }
             s["fixation"]=row.at("face").at("fixation");
-            for (string side:{"左","右"}) s["normals"][side]=row.at("irises").at(side).at("normal");
+            for (string side:{"Left","Right"}) s["normals"][side]=row.at("irises").at(side).at("normal");
             for (const auto &name:records.used.at(i)) {
                 auto &p=row.at("points").at(name);
                 if (!p.at("in_frame").get<bool>()) return false;
                 for (auto &reason:p.at("blocked_by")) {
-                    if (reason!="眼睑") return false;
-                    warnings.push_back("视图 "+std::to_string(i+1)+" 拟合视线后的 "+name+
-                                       " 被当前眼睑遮挡，请复核上下睑切面角或开度");
+                    if (reason!="Eyelids") return false;
+                    warnings.push_back("View "+std::to_string(i+1)+" has "+name+
+                                       " behind the eyelid after fitting gaze. Check lid plane angles and openness");
                 }
                 s.at("evidence").push_back({{"point",name},{"sigma_px",p.at("sigma")},
                     {"before_px",original.at("points").at(name).at("before_px")},{"after_px",p.at("after_px")}});
             }
             for (const auto &point:s.at("evidence")) if (point.at("after_px")>point.at("sigma_px")) {
-                warnings.push_back("视图 "+std::to_string(i+1)+
-                    " 视线方向拟合后虹膜心偏差仍超过读数误差，请复核配准、眼窝位置、眼球半径或双眼共同注视假设");
+                warnings.push_back("View "+std::to_string(i+1)+
+                    " still has an iris center residual above uncertainty. Check registration, eye socket, radius and shared fixation");
                 break;
             }
         }
@@ -245,7 +245,7 @@ struct GazeTrial final:Inspection {
         return true;
     }
     bool apply(const wstring &root,Stage &stage,Calibration &cal) {
-        if (stage.state.at("scene").at("model")!="头像" || !solve(root,stage.state,cal.views())) return false;
+        if (stage.state.at("scene").at("model")!="portrait" || !solve(root,stage.state,cal.views())) return false;
         for (const auto &view:updated) if (!view.at("scene").contains("gaze")) return false;
         auto &current=updated.at(cal.index()).at("scene");
         Json next=stage.state;

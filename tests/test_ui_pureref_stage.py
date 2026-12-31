@@ -43,25 +43,25 @@ def test_pureref_window_controls_and_drag_out(tmp_path):
         # Toggle HUD, layers, Alt-solo & restore
         win.toggle_hud()
         assert win.hud.isVisible()
-        win.toggle_layer("定位")
+        win.toggle_layer("Planes")
         _pump(20)
-        assert mgr.snapshot(ws)["layer_visibility"]["定位"] is False
+        assert mgr.snapshot(ws)["layer_visibility"]["Planes"] is False
 
-        win.hud.toggle_layer_solo("结构")
+        win.hud.toggle_layer_solo("Structure")
         _pump(20)
         lv = mgr.snapshot(ws)["layer_visibility"]
-        assert lv == {ly: (ly == "结构") for ly in GUIDE_LAYERS}
+        assert lv == {ly: (ly == "Structure") for ly in GUIDE_LAYERS}
 
-        win.hud.toggle_layer_solo("结构")
+        win.hud.toggle_layer_solo("Structure")
         _pump(20)
-        assert mgr.snapshot(ws)["layer_visibility"]["定位"] is False
-        assert mgr.snapshot(ws)["layer_visibility"]["结构"] is True
+        assert mgr.snapshot(ws)["layer_visibility"]["Planes"] is False
+        assert mgr.snapshot(ws)["layer_visibility"]["Structure"] is True
 
         # Restore all layers
-        win.toggle_layer("定位")
+        win.toggle_layer("Planes")
         _pump(20)
 
-        # 6 view profiles & 12 pens drawer
+        # 6 view profiles & 9 pens drawer
         assert len(win.hud.profile_btns) == 6
         assert set(win.hud.pen_btns.keys()) == GUIDE_PENS
         win.hud._on_profile_clicked("eye_study")
@@ -75,11 +75,11 @@ def test_pureref_window_controls_and_drag_out(tmp_path):
         assert win.hud.fov_slider.value() == pytest.approx(16.07, abs=0.5)
 
         # Preset save with auto thumbnail via panel
-        win.hud.presets_panel.name_edit.setText("窗口预设")
+        win.hud.presets_panel.name_edit.setText("Window preset")
         win.hud.presets_panel._save_current()
         _pump(20)
-        assert (ws.presets_dir / "窗口预设.json").is_file()
-        assert (ws.presets_dir / "窗口预设.png").is_file()
+        assert (ws.presets_dir / "Window preset.json").is_file()
+        assert (ws.presets_dir / "Window preset.png").is_file()
 
         # Window toggles: topmost, click-through overlay, opacity
         prev_top = win._always_on_top
@@ -92,7 +92,7 @@ def test_pureref_window_controls_and_drag_out(tmp_path):
         assert win._click_through is False
 
         # All 4 drag-out formats produce valid files
-        for fmt, expected_count in (("svg_layered", 1), ("svg_split", 4), ("psd", 1), ("png", 1)):
+        for fmt, expected_count in (("svg_layered", 1), ("svg_split", 3), ("psd", 1), ("png", 1)):
             win.drag_handle.set_drag_format(fmt)
             files = win.drag_handle.prepare_drag_files()
             assert len(files) == expected_count
@@ -140,7 +140,7 @@ def test_visual_calibration_mode_end_to_end(tmp_path):
 
     app = _get_app()
     ws = Workspace(tmp_path / "cal_ui_ws")
-    mgr = StageManager(dna="基础女", model="头像", lens="平行")
+    mgr = StageManager(dna="base_female", model="portrait", lens="orthographic")
     win = LoomCastWindow(ws, mgr)
     try:
         win.show()
@@ -156,46 +156,46 @@ def test_visual_calibration_mode_end_to_end(tmp_path):
         assert (w, h) == (960, 1200)
 
         # Synthesize target jaw turn pins across front + side views
-        target = deepcopy(load_builtin_dna("基础女"))
-        target["nodes"]["头.下颌角"] = [110.0, -0.63, 0.029]
+        target = deepcopy(load_builtin_dna("base_female"))
+        target["nodes"]["Head.JawAngle"] = [110.0, -0.63, 0.029]
 
         s_front = {
-            "version": 1, "model": "头像", "gaze": {},
-            "pose": {"头": {"position": [0, 0, 0]}, "颈": {"rotation": [0, 0, 0]}},
-            "camera": {"lens": "平行", "yaw": 0, "target": [0, -0.1, 0], "extent": 1.5},
+            "version": 1, "model": "portrait", "gaze": {},
+            "pose": {"Head": {"position": [0, 0, 0]}, "Neck": {"rotation": [0, 0, 0]}},
+            "camera": {"lens": "orthographic", "yaw": 0, "target": [0, -0.1, 0], "extent": 1.5},
         }
         s_side = deepcopy(s_front)
         s_side["camera"]["yaw"] = 90
         _, snap_f = compile_projection(960, 1200, s_front, target, measure_visibility=True)
         _, snap_s = compile_projection(960, 1200, s_side, target, measure_visibility=True)
-        pf = snap_f["projection"]["anchors"]["右下颌角"]["screen"]
-        ps = snap_s["projection"]["anchors"]["右下颌角"]["screen"]
+        pf = snap_f["projection"]["anchors"]["RightJawAngle"]["screen"]
+        ps = snap_s["projection"]["anchors"]["RightJawAngle"]["screen"]
 
         # View 1 (front)
         mgr.set_state(ws, scene=s_front, size=[960, 1200], source="ui", update_anchor=False)
         win.calibration_panel._set_pick_mode(True)
-        win.calibration_panel.add_pin("右下颌角", pf[0], pf[1], group="observed", sigma=0.2)
+        win.calibration_panel.add_pin("RightJawAngle", pf[0], pf[1], group="observed", sigma=0.2)
 
         # View 2 (side)
         win.calibration_panel.add_view_from_current_stage()
         mgr.set_state(ws, scene=s_side, size=[960, 1200], source="ui", update_anchor=False)
-        win.calibration_panel.add_pin("右下颌角", ps[0], ps[1], group="observed", sigma=0.2)
+        win.calibration_panel.add_pin("RightJawAngle", ps[0], ps[1], group="observed", sigma=0.2)
 
         chk = win.calibration_panel.run_check()
         assert chk["errors_px"]["observed"]["comparable"] == 2
 
         solved = win.calibration_panel.run_solve({
-            "头.下颌角[0]": 8.0, "头.下颌角[1]": 0.04, "头.下颌角[2]": 0.02,
+            "Head.JawAngle[0]": 8.0, "Head.JawAngle[1]": 0.04, "Head.JawAngle[2]": 0.02,
         })
-        assert set(solved["changes"]) == {"头.下颌角"}
+        assert set(solved["changes"]) == {"Head.JawAngle"}
         assert win.canvas._preview_dna_override is not None
         _pump(20)
 
         # Safe write-back creates workspace copy and switches StageManager to it
-        patch_res = win.calibration_panel.apply_changes_to_dna("画布校准副本")
+        patch_res = win.calibration_panel.apply_changes_to_dna("Calibrated canvas copy")
         assert patch_res["applied_count"] == 1
-        assert (ws.dna_dir / "画布校准副本.json").is_file()
-        assert mgr.snapshot(ws)["dna"] == "画布校准副本"
+        assert (ws.dna_dir / "Calibrated canvas copy.json").is_file()
+        assert mgr.snapshot(ws)["dna"] == "Calibrated canvas copy"
         assert win.canvas._preview_dna_override is None
     finally:
         win.close()
@@ -218,7 +218,7 @@ def test_ui_qa_regressions(tmp_path):
 
     # LC-26: partially corrupted .ui_settings.json falls back cleanly per field
     bad_ws = Workspace(tmp_path / "bad_cfg")
-    write_json(bad_ws.root / ".ui_settings.json", {"window_opacity": None, "geometry": [10, 20]})
+    write_json(bad_ws.root / ".ui_settings.json", {"window_opacity": None, "geometry": [10, 20], "language": "en"})
     mgr = StageManager()
     win = LoomCastWindow(bad_ws, mgr)
     try:
@@ -293,12 +293,12 @@ def test_ui_qa_regressions(tmp_path):
 
         # LC-06: failed retry after successful solve prevents writing stale fit
         p._ui_run_solve()
-        p.dest_edit.setText("不应写入")
+        p.dest_edit.setText("Do not save")
         p.adjust_edit.setPlainText("{")
         p._ui_run_solve()
-        assert "失败" in p.result_box.toPlainText()
+        assert "failed" in p.result_box.toPlainText()
         p._ui_apply_changes()
-        assert not (bad_ws.dna_dir / "不应写入.json").exists()
+        assert not (bad_ws.dna_dir / "Do not save.json").exists()
 
         # LC-08: step3 preserves fit_gaze dict & reloading image from disk works without warm cache
         imp(step3)
@@ -313,8 +313,8 @@ def test_ui_qa_regressions(tmp_path):
 
         # LC-09: deleting second view keeps first view's exact camera yaw
         p._views = [
-            {**p._make_view_entry("V1"), "scene": {**mgr.snapshot(bad_ws)["scene"], "camera": {"lens": "两点", "target": [0, 0, 0], "extent": 1.5, "yaw": 45.0, "pitch": 0.0, "roll": 0.0, "fov": 34.0}}},
-            {**p._make_view_entry("V2"), "scene": {**mgr.snapshot(bad_ws)["scene"], "camera": {"lens": "两点", "target": [0, 0, 0], "extent": 1.5, "yaw": 73.0, "pitch": 0.0, "roll": 0.0, "fov": 34.0}}},
+            {**p._make_view_entry("V1"), "scene": {**mgr.snapshot(bad_ws)["scene"], "camera": {"lens": "two_point", "target": [0, 0, 0], "extent": 1.5, "yaw": 45.0, "pitch": 0.0, "roll": 0.0, "fov": 34.0}}},
+            {**p._make_view_entry("V2"), "scene": {**mgr.snapshot(bad_ws)["scene"], "camera": {"lens": "two_point", "target": [0, 0, 0], "extent": 1.5, "yaw": 73.0, "pitch": 0.0, "roll": 0.0, "fov": 34.0}}},
         ]
         p._current_idx = 1
         p.select_view(1, sync_previous=False)
@@ -323,15 +323,15 @@ def test_ui_qa_regressions(tmp_path):
         assert p._raw_views_payload()[0]["scene"]["camera"]["yaw"] == pytest.approx(45.0, abs=1e-4)
 
         # LC-11: external patch to same-name workspace DNA refreshes canvas geometry automatically
-        dna_copy(bad_ws, "基础女", "ext_qa")
+        dna_copy(bad_ws, "base_female", "ext_qa")
         mgr.set_state(bad_ws, dna="ext_qa", source="ui", update_anchor=False)
         _pump(20)
-        old_half = dna_get(bad_ws, "ext_qa")["nodes"]["头.半轴"]
+        old_half = dna_get(bad_ws, "ext_qa")["nodes"]["Head.SemiAxes"]
         new_half = [old_half[0] * 1.15, old_half[1], old_half[2]]
-        dna_patch(bad_ws, "ext_qa", [{"key": "头.半轴", "expected_before": old_half, "after": new_half}])
+        dna_patch(bad_ws, "ext_qa", [{"key": "Head.SemiAxes", "expected_before": old_half, "after": new_half}])
         win.canvas.apply_stage_state(mgr.snapshot(bad_ws), interactive=False)
         displayed_half, _ = win.canvas._get_dna("ext_qa")
-        assert displayed_half["nodes"]["头.半轴"] == new_half
+        assert displayed_half["nodes"]["Head.SemiAxes"] == new_half
     finally:
         win.close()
         app.processEvents()
@@ -403,14 +403,16 @@ def test_click_through_exit_clears_transparent_flag_and_defers_hotkey(tmp_path):
         app.processEvents()
 
 
-def test_ui_calibration_crown_roundtrip_and_validation(tmp_path):
+def test_ui_calibration_crown_roundtrip_and_validation(tmp_path, monkeypatch):
+    from loomcast.ui.theme import DEFAULT_UI_SETTINGS
+    monkeypatch.setitem(DEFAULT_UI_SETTINGS, "language", "en")
     import json
     from unittest.mock import patch
     from PySide6.QtWidgets import QFileDialog
 
     app = _get_app()
     ws = Workspace(tmp_path / "crown_ui_ws")
-    mgr = StageManager(dna="基础女", model="头像", lens="平行")
+    mgr = StageManager(dna="base_female", model="portrait", lens="orthographic")
     win = LoomCastWindow(ws, mgr)
     try:
         win.show()
@@ -422,7 +424,7 @@ def test_ui_calibration_crown_roundtrip_and_validation(tmp_path):
             "outer": [480, 69],
             "inward": [0, 1],
             "range_px": [50, 62],
-            "basis": "同角色贴发参考内弧推定",
+            "basis": "Estimated from the same character's inner hair contour",
             "sigma_px": 6.0,
         }
         meas = {
@@ -430,16 +432,16 @@ def test_ui_calibration_crown_roundtrip_and_validation(tmp_path):
                 {
                     "size": [960, 1200],
                     "scene": {
-                        "version": 1, "model": "头像", "gaze": {},
-                        "pose": {"头": {"position": [0, 0, 0]}, "颈": {"rotation": [0, 0, 0]}},
-                        "camera": {"lens": "平行", "target": [0, -0.1, 0], "extent": 1.5},
+                        "version": 1, "model": "portrait", "gaze": {},
+                        "pose": {"Head": {"position": [0, 0, 0]}, "Neck": {"rotation": [0, 0, 0]}},
+                        "camera": {"lens": "orthographic", "target": [0, -0.1, 0], "extent": 1.5},
                     },
-                    "observed": {"左外眦": [299, 551, 1], "右外眦": [661, 551, 1]},
-                    "register": {"眉心": [480, 491], "颏点": [480, 899]},
+                    "observed": {"LeftOuterCanthus": [299, 551, 1], "RightOuterCanthus": [661, 551, 1]},
+                    "register": {"Glabella": [480, 491], "Chin": [480, 899]},
                     "crown": crown,
                 }
             ],
-            "adjust": {"头.半轴[1]": 0.08},
+            "adjust": {"Head.SemiAxes[1]": 0.08},
         }
         m_path = tmp_path / "crown_meas.json"
         m_path.write_text(json.dumps(meas, ensure_ascii=False), encoding="utf-8")
@@ -449,7 +451,7 @@ def test_ui_calibration_crown_roundtrip_and_validation(tmp_path):
         _pump(15)
 
         assert p._raw_views_payload()[0]["crown"] == crown
-        assert "[顶]" in p.view_combo.itemText(0)
+        assert "[crown]" in p.view_combo.itemText(0)
         assert json.loads(p.crown_edit.toPlainText()) == crown
 
         # Export preserves crown verbatim
@@ -462,11 +464,11 @@ def test_ui_calibration_crown_roundtrip_and_validation(tmp_path):
         # Check & solve produce crown metrics in report and summary box
         chk = p.run_check()
         assert "crown" in chk["report"]["views"][0]
-        assert "发厚区间(只复查)" in p.result_box.toPlainText()
+        assert "hair interval (Review only)" in p.result_box.toPlainText()
 
-        solved = p.run_solve({"头.半轴[1]": 0.08})
-        assert solved["report"]["views"][0]["crown"]["role"] == "推定区间试算"
-        assert "发厚区间(推定区间试算)" in p.result_box.toPlainText()
+        solved = p.run_solve({"Head.SemiAxes[1]": 0.08})
+        assert solved["report"]["views"][0]["crown"]["role"] == "Estimated interval fit"
+        assert "hair interval (Estimated interval fit)" in p.result_box.toPlainText()
 
         # Invalid crown import fails atomically without mutating current views
         bad_path = tmp_path / "bad_crown.json"
@@ -492,7 +494,7 @@ def test_ui_calibration_crown_roundtrip_and_validation(tmp_path):
         # Clearing crown_edit removes crown cleanly
         p.crown_edit.setPlainText("")
         assert "crown" not in p._raw_views_payload()[0]
-        assert "[顶]" not in p.view_combo.itemText(0)
+        assert "[crown]" not in p.view_combo.itemText(0)
         assert "crown" not in p.run_check()["report"]["views"][0]
     finally:
         win.close()
@@ -516,7 +518,9 @@ def test_hud_all_14_lens_presets_and_reselect(tmp_path):
             mgr.adjust(ws, {"yaw": 17.5, "pitch": -8.0, "roll": 9.0}, source="ui")
             _pump(10)
 
-            win.hud.lens_combo.textActivated.emit(name)
+            combo = win.hud.lens_combo
+            combo.setCurrentIndex(combo.findData(name))
+            combo.activated.emit(combo.currentIndex())
             _pump(15)
 
             cam = mgr.snapshot(ws)["scene"]["camera"]
@@ -524,19 +528,19 @@ def test_hud_all_14_lens_presets_and_reselect(tmp_path):
             assert cam["yaw"] == pytest.approx(yaw0, abs=1e-6)
             assert cam["pitch"] == pytest.approx(pitch0, abs=1e-6)
             assert cam["roll"] == pytest.approx(0.0, abs=1e-6)
-            assert win.hud.lens_combo.currentText() == name
+            assert win.hud.lens_combo.currentData() == name
             assert win.hud.yaw_slider.value() == pytest.approx(yaw0, abs=0.1)
             assert win.hud.pitch_slider.value() == pytest.approx(pitch0, abs=0.1)
             assert win.hud.roll_slider.value() == pytest.approx(0.0, abs=0.1)
 
         # Re-selecting the currently active lens after orbiting snaps back to defaults.
-        active = win.hud.lens_combo.currentText()
+        active = win.hud.lens_combo.currentData()
         yaw0, pitch0 = ANGLES[active]
         mgr.adjust(ws, {"yaw": 40.0, "pitch": 15.0, "roll": -12.0}, source="ui")
         _pump(10)
         assert mgr.snapshot(ws)["scene"]["camera"]["yaw"] != pytest.approx(yaw0, abs=1.0)
 
-        win.hud.lens_combo.textActivated.emit(active)
+        combo.activated.emit(combo.currentIndex())
         _pump(15)
         cam = mgr.snapshot(ws)["scene"]["camera"]
         assert cam["lens"] == active

@@ -77,7 +77,7 @@ def exercise(args, desktop, root):
         assert client.stage_get()["scene"]["camera"] == original
         report["zoom_reset"] = True
         layers = set()
-        for digit in "1234":
+        for digit in "123":
             send(con.WM_KEYDOWN, ord(digit))
             changed = client.stage_get()["layer_visibility"]
             diff = [k for k, v in first["layer_visibility"].items() if changed[k] != v]
@@ -85,7 +85,9 @@ def exercise(args, desktop, root):
             layers.add(diff[0])
             send(con.WM_KEYDOWN, ord(digit))
             assert client.stage_get()["layer_visibility"] == first["layer_visibility"]
-        assert len(layers) == 4
+        assert layers == {"Perspective", "Structure", "Planes"}
+        send(con.WM_KEYDOWN, ord("4"))
+        assert client.stage_get()["layer_visibility"] == first["layer_visibility"]
         report["layers"] = sorted(layers)
 
         dpi = ct.windll.user32.GetDpiForWindow(ct.c_void_p(window))

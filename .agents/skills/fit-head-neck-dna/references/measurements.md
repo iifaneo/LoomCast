@@ -1,50 +1,50 @@
-# 头颈量取、试算与复投（LoomCast）
+# Measure, fit and reproject head and neck DNA
 
-[最小调用](#最小调用) · [分项校眼](#眼球和虹膜分开求解) · [图谱](#查看头颈定位图谱) · [头面示例](#可复现实例) · [截面](#以截面量颈宽和颈深) · [发厚区间](#有独立发厚依据时试算头高) · [报告](#判读报告)
+[Quick start](#quick-start) · [Eye passes](#fit-the-globe-and-iris-separately) · [Atlas](#open-the-head-and-neck-atlas) · [Two views](#reproducible-two-view-example) · [Sections](#measure-neck-width-and-depth) · [Hair interval](#estimate-head-height-from-hair-thickness) · [Reports](#read-the-report)
 
-LoomCast 的拟合引擎（MCP `fit_check` / `fit_solve` / `fit_gaze` 与 CLI `loomcast-cli fit check|solve|gaze`）直接复用纯 Python 几何投影内核。先看原图，按[逐点表](landmarks.md)人工定位，固定各图的配准、姿势和镜头。工具只读指定的数据，能计算多个视图的同名点偏差、给一小组 DNA 分量建议值，并在显式给图且目录已授权时另存标点对照叠图。它不识别人脸，也不会自动修改 DNA 或参考图。
+The MCP tools `fit_check`, `fit_solve` and `fit_gaze` and CLI commands `loomcast-cli fit check|solve|gaze` reuse the same geometry kernel. Inspect authorized images, identify [landmarks](landmarks.md) manually and fix registration, pose and camera per view. The tools compare corresponding points, suggest changes to selected DNA components and optionally write overlays for explicitly supplied images. They perform no facial recognition and never edit source DNA or images automatically.
 
-## 最小调用
+## Quick start
 
-量取文件为 UTF-8 JSON，报告目录名 `out_name` 须是工作区 `reports/` 下的新名称（已存在返回 `CONFLICT_OR_EXISTS`）。
+Save UTF-8 JSON. Choose a new `out_name` under the workspace’s `reports/` directory for every run. Existing destinations return `CONFLICT_OR_EXISTS`.
 
 ```powershell
-# CLI 只读基准检查（源码环境可用 .\.venv\Scripts\python.exe -X utf8 -m loomcast.cli 替代 loomcast-cli）
-loomcast-cli fit check .work\量取.json --dna 基础女 --out-name check_01
-# 若视图包含工作区外的 image，追加 --allow-ref-dir 与 --render-overlay：
-loomcast-cli fit check .work\量取.json --dna 基础女 --out-name check_01 --render-overlay --allow-ref-dir D:\MyRefs
+# For a source checkout replace loomcast-cli with .\.venv\Scripts\python.exe -X utf8 -m loomcast.cli
+loomcast-cli fit check .work\measurements.json --dna base_female --out-name check_01
+# Allow an external reference directory and render overlays when image is present.
+loomcast-cli fit check .work\measurements.json --dna base_female --out-name check_02 --render-overlay --allow-ref-dir D:\MyRefs
 ```
 
-对应 MCP 工具：`fit_check(dna, views, out_name, render_overlay=False)`、`fit_solve(dna, views, adjust, out_name, render_overlay=False)`、`fit_gaze(dna, views, out_name, distance=None, vergence=None, render_overlay=False)`。
+The MCP equivalents are `fit_check(dna, views, out_name, render_overlay=False)`, `fit_solve(dna, views, adjust, out_name, render_overlay=False)` and `fit_gaze(dna, views, out_name, distance=None, vergence=None, render_overlay=False)`.
 
-- 每个视图都须显式提供 `scene`（完整场景对象或授权路径下的 JSON 文件）和正整数 `size: [宽, 高]`。`image` 可选，**只显式填本次授权的图片**；相对路径相对量取文件解析，并经工作区/白名单沙箱校验。图像按 EXIF 方向读取后须与 `size` 等大。保留原图，通过事先记录的等比变换准备工作图。
-- `observed` 每项写 `"定位名": [x, y, 预计读数误差像素]`，误差必须为正，越大影响越小。`register` 记录已经拿来对齐镜头的点，`check` 留给没参与配准或调参的独立复核点，两者都写 `"定位名": [x, y]`，只计算偏差，不参与求解。常规点取自 `anchors`，例如 `右外眦`，不能用 `头.外眦`。特殊的截面取样名见[量颈宽和颈深](#以截面量颈宽和颈深)。推定或遮挡点只作范围说明，不要虚构坐标。同一图不要重复计算同一特征。
-- `crown` 可选，`outer` 是主发团外顶，`inward` 是从外向内的屏幕方向（自动归一化），`range_px` 是有依据的厚度下限与上限。默认只检查。不能配对时省略，记录原因。发顶作为外发拟合目标时，另在 `observed` 里标 `发顶`。
-- **首轮用 `fit_check` / `fit check` 或省略 `adjust`。** `fit_check` 同时忽略文件里的 `adjust` 和 `fit_gaze`，不产生建议，仍会按显式 `image`（且 `render_overlay=True` 时）输出叠图。需要试算时改用 `fit_solve` / `fit solve`，换新 `out_name`。`adjust` 的键是当前头颈字段和从 0 开始的分量下标，值是本轮允许的最大绝对改量，须为正，按字段原单位填写。`头.外眦[0]` 用度，`头.截面[8][3]` 指第九行半宽，`眼.虹膜立体角` 用 sr。一次选同一部位少数可辨的分量。仅新版缺省的三项可选系数能从读取器生效值起算。
-- `fit_gaze` 是可选的视图级开关（与 DNA `adjust` 分开）：`true` 自动按单眼 2 自由度（固定距离）或双眼 3 自由度（含汇聚）拟合该图 `scene.gaze.target`；`{"distance": 25}` 指定固定目标距离；`{"vergence": false}` 双眼不拟合汇聚。
+- Each view needs `scene` as a complete object or an allowed JSON path, plus positive integer `size: [width, height]`. Include only authorized images in optional `image`. Relative paths resolve from the measurement file and must stay inside the workspace or an allowed directory. Dimensions after EXIF orientation must match `size`. Preserve originals and prepare working images using recorded uniform scaling.
+- Use `"RightOuterCanthus": [x, y, sigma_px]` in `observed`. Larger positive uncertainty reduces influence. Put points already used for camera alignment in `register` and independent holdouts in `check`, both as `[x, y]`. Neither group enters the solve. Select projection names from `anchors`. Reserve node keys such as `Head.OuterCanthus` for adjustments. Use `LeftMouthCorner` or `RightMouthCorner`. For an old ambiguous MouthCorner, choose the side when importing in Calibration. See [section samples](#measure-neck-width-and-depth). Record bounds for hidden or inferred features and avoid invented coordinates or duplicate measurements in a view.
+- Optional `crown` uses `outer` for the outer hair point, `inward` for the automatically normalized screen direction and `range_px` for supported thickness bounds. The default is review only. Omit unpaired readings and record why. For a separate hair fit, measure `HairTop` in `observed`.
+- **Start with `fit_check`.** It ignores `adjust` and `fit_gaze` and makes no suggestions. With `image` and `render_overlay=True` it still writes overlays. For a trial use `fit_solve` with a fresh name. Each `adjust` key is a current head or neck field with optional zero-based indices. Its value is a positive absolute change limit in native units. `Head.OuterCanthus[0]` uses degrees, `Head.Section[8][3]` selects the ninth row’s half-width and `Eye.IrisSolidAngle` uses sr. Select a few identifiable components of one region. Only three optional current coefficients can start from effective defaults.
+- Per-view `fit_gaze` is independent of DNA adjustments. Use `true` for two degrees of freedom with one eye or three with binocular convergence, `{"distance": 25}` for fixed distance or `{"vergence": false}` to disable convergence fitting.
 
-## 眼球和虹膜分开求解
+## Fit the globe and iris separately
 
-按[眼部六项分工](eyes.md#六项眼部拟合顺序与观测分工)选证据。下表每行是一轮示例，`adjust` 给出改量上限（视线方向用视图级 `fit_gaze`），幅度按实际读数确定。具体输入看[三视图示例](eyes.md#可复现的模拟观测)。
+Use the [six eye passes](eyes.md#six-eye-passes). Each row is an example pass with maximum changes. Set bounds from actual reading precision. See [synthetic observations](eyes.md#reproducible-synthetic-observations) for complete input.
 
-| 本轮参数示例 | 放入 `observed` 的点 | 判据 |
+| Example adjustment | Observed points | Conditions |
 |---|---|---|
-| `{"头.外眦[1]":0.02}` | 各图可见外眦 | 只量绑定点。球体、退深和视线固定 |
-| `{"眼.外眦退深比":0.2}` | 同侧可见的斜侧外眦 | 固定眦点参考、眼窝和球体，改后复量 `W` |
-| `{"头.眼窝[0]":2,"头.眼窝[1]":0.02}` | **视线已知**的正/斜视图 `虹膜心` | 定眼球基准位置；禁止与球体或退深同轮求解，禁止只靠 `fit_gaze` 视图 |
-| `{"眼.球半径比":0.1,"眼.球心后退比":0.08}` | **视线已知**的可见虹膜心 | 固定眼窝，至少两组独立投影，排除 `fit_gaze` 视图 |
-| 视图级 `"fit_gaze": true` / `{"distance": 25}` | 未闭眼的 `左虹膜心` / `右虹膜心` | 拟合该图 `scene.gaze.target`（偏航/俯仰/可选汇聚），不写入 DNA |
-| `{"眼.虹膜立体角":0.08}` | 同眼虹膜一对可见的对端，或单端与实测中心 | 依赖正确视线法向，按 sr 试算立体角 |
-| `{"眼.闭合切面角":5}` | 闭眼的 `右闭合点` 或 `左闭合点` | 主动开度为 0，单位 ° |
-| `{"眼.上睑切面角":6,"眼.下睑切面角":5}` | 正视全开上睑峰、下睑低点 | 根据各自定高交点单独拟合，不能同时解同一睑的随动 |
-| `{"眼.上睑随动比":0.25,"眼.下睑随动比":0.25}` | 各自同侧、同开度且不同视线俯仰的交点 | 参数独立。缺一项证据时继续求另一项 |
-| `{"眼.睑褶[0]":0.08,"眼.睑褶[1]":0.04}` | 可辨主睑褶 | 先固定上睑切面角与上睑随动比 |
+| `{"Head.OuterCanthus[1]":0.02}` | Visible outer corners | Measure the attached point. Fix globe, depth and gaze. |
+| `{"Eye.OuterCanthusDepthRatio":0.2}` | Same-side oblique outer canthus | Fix corner references, socket and globe. Recheck W. |
+| `{"Head.EyeSocket[0]":2,"Head.EyeSocket[1]":0.02}` | Frontal or oblique iris centers with known gaze | Separate from globe and outer depth. Exclude gaze-solving views. |
+| `{"Eye.RadiusRatio":0.1,"Eye.RecessionRatio":0.08}` | Visible iris centers with known gaze | Fix socket. Use at least two independent projections with `fit_gaze` off. |
+| Per-view `"fit_gaze": true` or `{"distance": 25}` | Open-eye `LeftIrisCenter` or `RightIrisCenter` | Fit yaw, pitch and optional convergence for `scene.gaze.target`. Keep DNA fixed. |
+| `{"Eye.IrisSolidAngle":0.08}` | Opposite visible endpoints of one iris or one endpoint and its measured center | Use the correct gaze normal and sr. |
+| `{"Eye.ClosedPlaneAngle":5}` | `RightClosedPoint` or `LeftClosedPoint` on a closed eye | Openness 0. Use degrees. |
+| `{"Eye.UpperLidPlaneAngle":6,"Eye.LowerLidPlaneAngle":5}` | Fully open straight-ahead upper peak and lower low point | Fit each height intersection independently. Freeze follow. |
+| `{"Eye.UpperLidFollowRatio":0.25,"Eye.LowerLidFollowRatio":0.25}` | Same eye and openness at different known gaze pitches | Independent controls. Continue with one if the other lacks evidence. |
+| `{"Eye.LidCrease[0]":0.08,"Eye.LidCrease[1]":0.04}` | Clear main crease | Fix the upper lid angle and follow ratio first. |
 
-脚本实际执行顺序：`geometry`（含下颌角、两眦、眼窝等）→ 外眦退深 → 球半径/后退（仅用非 `fit_gaze` 视图）→ `fit_gaze`（逐图求解视线）→ 虹膜立体角 → 闭合角 → 上下睑中性角 → 上下睑随动比。不能同轮释放眼窝与球体、退深与两眦/眼窝/球体、或 `眼.睑褶` 与上睑切面角/上睑随动比。每次试探都重新装配外眦。某项缺少证据时查 `reason`。旧档不能选调原三元组睑点，也不能用 `adjust` 添加新版角度。
+The solver proceeds through geometry (including jaw angle, canthi and socket), outer canthus depth, radius and recession from known-gaze views, per-view gaze, iris solid angle, closure, neutral lid angles and follow ratios. Separate socket from globe, depth from canthi/socket/globe, and crease from upper angle/follow. The solver reattaches the outer canthus for each probe. Check `reason` for missing evidence. Legacy lid triplets are read-only. An `adjust` entry cannot add current angles to an old archive.
 
-## 拟合下颌角与每图视线方向
+## Jaw angle and per-view gaze
 
-`头.下颌角` 取 `[经度°, 截面高度, 法线偏移]`。正面视图定高度，侧面与斜面定经度和外凸；`颊面分界落点` 由模板按 `cheek_split = 0.155` 自动推算，`fitting_service` 自动排除它（`excluded_before: "投影估计点"`）。以下模拟数据来自 `基础女`，目标为 `头.下颌角 = [110.0, -0.63, 0.029]`：
+`Head.JawAngle` uses `[longitude°, section height, normal offset]`. Take height from the front and longitude and protrusion from profile and oblique views. The template derives CheekSplit with `cheek_split = 0.155`. The fitter excludes this estimate with `excluded_before: "Estimated projection"`. The following `base_female` simulation targets `Head.JawAngle = [110.0, -0.63, 0.029]`.
 
 ```json
 {
@@ -52,55 +52,55 @@ loomcast-cli fit check .work\量取.json --dna 基础女 --out-name check_01 --r
     {
       "size": [960, 1200],
       "scene": {
-        "version": 1, "model": "头像", "gaze": {},
-        "pose": {"头":{"position":[0,0,0]},"颈":{"rotation":[0,0,0]}},
-        "camera": {"lens":"平行","target":[0,-0.1,0],"extent":1.5}
+        "version": 1, "model": "portrait", "gaze": {},
+        "pose": {"Head":{"position":[0,0,0]},"Neck":{"rotation":[0,0,0]}},
+        "camera": {"lens":"orthographic","target":[0,-0.1,0],"extent":1.5}
       },
-      "observed": {"右下颌角": [678.4233, 783.0103, 0.2]}
+      "observed": {"RightJawAngle": [678.4233, 783.0103, 0.2]}
     },
     {
       "size": [960, 1200],
       "scene": {
-        "version": 1, "model": "头像", "gaze": {},
-        "pose": {"头":{"position":[0,0,0]},"颈":{"rotation":[0,0,0]}},
-        "camera": {"lens":"平行","yaw":90,"target":[0,-0.1,0],"extent":1.5}
+        "version": 1, "model": "portrait", "gaze": {},
+        "pose": {"Head":{"position":[0,0,0]},"Neck":{"rotation":[0,0,0]}},
+        "camera": {"lens":"orthographic","yaw":90,"target":[0,-0.1,0],"extent":1.5}
       },
-      "observed": {"右下颌角": [502.0999, 783.0103, 0.2]}
+      "observed": {"RightJawAngle": [502.0999, 783.0103, 0.2]}
     },
     {
       "size": [960, 1200],
       "scene": {
-        "version": 1, "model": "头像", "gaze": {},
-        "pose": {"头":{"position":[0,0,0]},"颈":{"rotation":[0,0,0]}},
-        "camera": {"lens":"平行","yaw":40,"target":[0,-0.1,0],"extent":1.5}
+        "version": 1, "model": "portrait", "gaze": {},
+        "pose": {"Head":{"position":[0,0,0]},"Neck":{"rotation":[0,0,0]}},
+        "camera": {"lens":"orthographic","yaw":40,"target":[0,-0.1,0],"extent":1.5}
       },
-      "check": {"右下颌角": [646.2066, 783.0103]}
+      "check": {"RightJawAngle": [646.2066, 783.0103]}
     }
   ],
-  "adjust": {"头.下颌角[0]": 8, "头.下颌角[1]": 0.04, "头.下颌角[2]": 0.02}
+  "adjust": {"Head.JawAngle[0]": 8, "Head.JawAngle[1]": 0.04, "Head.JawAngle[2]": 0.02}
 }
 ```
 
-每图视线方向 `fit_gaze` 用法与串联示例见[视线方向拟合](eyes.md#视线方向拟合)。
+See [gaze direction](eyes.md#solve-gaze-direction) for per-view settings and the combined trial.
 
-## 查看头颈定位图谱
+## Open the head and neck atlas
 
-在本地生成可直接打开的离线单文件 HTML，不读取参考图、不访问网络。输出位于工作区 `atlas/` 下，文件已存在时换一个 `out_name`。
+Generate a self-contained HTML file under `atlas/`. This uses no images or network. Choose a fresh output name if the file exists.
 
 ```powershell
 loomcast-cli atlas --out-name head_neck_atlas
-loomcast-cli atlas --dna 基础女 --compare 青岚校准 --out-name compare_atlas
+loomcast-cli atlas --dna base_female --compare SkyFit --out-name compare_atlas
 ```
 
-对应 MCP 工具：`generate_atlas(dna_primary=None, dna_compare=None, out_name="head_neck_atlas")`。
+The MCP equivalent is `generate_atlas(dna_primary=None, dna_compare=None, out_name="head_neck_atlas")`.
 
-默认对照 `基础女` 与 `基础男`。第二视图可切斜面、侧面、后斜。搜索完整点名（如 `右外眦`、`左虹膜上`）直接定位，成组的点可在「全部定位点」下拉菜单里单看一个。选 `头.截面`、`颈.截面` 可切换每行高度。点「裸头顶截面」「颅顶」「发顶」比较三处投影。橙色菱形表示配对的发量或头皮基点。辅助线按原笔色画实线，图谱不判定遮挡。重合点可用下拉菜单分开查看，量取前仍需核对原图。
+The default compares `base_female` and `base_male`. Choose Oblique, Profile or RearOblique for the second view. Search for `RightOuterCanthus` or `LeftIrisTop` and use **All landmarks** to isolate one point. Select `Head.Section` or `Neck.Section` to inspect heights. Compare **top section**, **Crown** and **HairTop**. Orange diamonds pair hair and scalp. Guides keep their original colors and show full lines. The atlas does not determine occlusion. Separate coincident points in the selector and check the original image before measuring.
 
-选闭合角时切换到双眼开度为 0 的独立投影，其他字段使用正视全开、视线俯仰为零的正交投影。眼部面板列出左右 `W`、相对赤道高度、退深、随动和实际缺省值，随动效果需另用移视场景验证。旧档显示原键和兼容投影标记。搜索 `颏底` 或 `头面最低点` 可查当前视图的外形读数。图谱生成时会检查逐点表与投影读取的节点、派生锚点。正式拟合仍用同版场景与姿势复查。
+The closed angle selects a separate projection with both eyes closed. Other fields use fully open eyes and zero gaze pitch in orthographic projection. The eye panel reports W on both sides, equator heights, depth, follow and effective defaults. Verify follow in separate shifted-gaze scenes. Legacy archives show their original lid controls and a legacy indicator. Search for ChinBottom or LowestFacePoint to read the outline. Generation checks the landmark table against nodes and derived anchors. Always confirm the actual scene and pose for fitting.
 
-## 可复现实例
+## Reproducible two-view example
 
-以下为模拟数据，保存为 `.work/双视图量取.json`。正面量眼角，侧面量鼻尖并留出右外眦复核。发顶虽然可见，头颈阶段不使用它去调骨点。先用下面的完整例子试跑，实际工作把数值换成本次量取。
+Save these synthetic readings as `.work/two_views.json`. Measure frontal canthi and the profile nose tip. Hold out the right outer canthus in profile. The visible hair top stays outside the skull pass. Replace the numbers with current measurements for real use.
 
 ```json
 {
@@ -108,47 +108,47 @@ loomcast-cli atlas --dna 基础女 --compare 青岚校准 --out-name compare_atl
     {
       "size": [960, 1200],
       "scene": {
-        "version": 1, "model": "头像", "gaze": {},
-        "pose": {"头": {"position": [0,0,0]}, "颈": {"rotation": [0,0,0]}},
-        "camera": {"lens": "平行", "target": [0,-0.1,0], "extent": 1.5}
+        "version": 1, "model": "portrait", "gaze": {},
+        "pose": {"Head": {"position": [0,0,0]}, "Neck": {"rotation": [0,0,0]}},
+        "camera": {"lens": "orthographic", "target": [0,-0.1,0], "extent": 1.5}
       },
-      "observed": {"左外眦": [299,551,1], "右外眦": [661,551,1], "发顶": [480,69,2]},
-      "register": {"眉心": [480,491], "颏点": [480,899]},
+      "observed": {"LeftOuterCanthus": [299,551,1], "RightOuterCanthus": [661,551,1], "HairTop": [480,69,2]},
+      "register": {"Glabella": [480,491], "Chin": [480,899]},
       "crown": {"outer": [480,69], "inward": [0,1], "range_px": [50,62]}
     },
     {
       "size": [960, 1200],
       "scene": {
-        "version": 1, "model": "头像", "gaze": {},
-        "pose": {"头": {"position": [0,0,0]}, "颈": {"rotation": [0,0,0]}},
-        "camera": {"lens": "平行", "target": [0,-0.1,0], "extent": 1.5, "yaw": 90}
+        "version": 1, "model": "portrait", "gaze": {},
+        "pose": {"Head": {"position": [0,0,0]}, "Neck": {"rotation": [0,0,0]}},
+        "camera": {"lens": "orthographic", "target": [0,-0.1,0], "extent": 1.5, "yaw": 90}
       },
-      "observed": {"鼻尖": [57,663,1]},
-      "check": {"右外眦": [255,551]}
+      "observed": {"NoseTip": [57,663,1]},
+      "check": {"RightOuterCanthus": [255,551]}
     }
   ],
-  "adjust": {"头.外眦[0]": 4, "头.外眦[1]": 0.025, "头.鼻尖[2]": 0.08}
+  "adjust": {"Head.OuterCanthus[0]": 4, "Head.OuterCanthus[1]": 0.025, "Head.NoseTip[2]": 0.08}
 }
 ```
 
 ```powershell
-loomcast-cli fit solve .work\双视图量取.json --dna 基础女 --out-name two_view_01
+loomcast-cli fit solve .work\two_views.json --dna base_female --out-name two_view_01
 ```
 
-本例特意保留一组不通过的眼角读数。基础女的外眦经度触及 4° 上限，正面仍差约 6.92 px，侧视留出的右外眦从 51.47 降到 43.78 px，仍不能解释该图，暂不采纳。`W` 改变时另查眼内各项。主发团外顶仍偏约 10.65 px，颅顶投影 `y=124`，在预计的 119–131 之间。改成 `"adjust": {"发.顶量[1]": 0.05}` 并换 `out_name` 可试发量一轮。真实角色应先在副本接纳已核对的头颈改量，再单独拟合发量。
+This case intentionally contains an unacceptable corner measurement. The outer longitude reaches its 4° limit with about 6.92 px remaining frontally. Profile holdout error drops from 51.47 to 43.78 px, still too large to adopt. Recheck eye parameters if W changes. HairTop still misses by about 10.65 px while Crown y=124 lies in the expected range 119–131. To try a separate hair pass, change to `"adjust": {"Hair.CrownVolume[1]": 0.05}` and choose a new output name. Accept verified skull changes on a copy before fitting hair on a real character.
 
-鼻尖可以单独复投。只保留 `"adjust": {"头.鼻尖[2]": 0.08}` 时，前突从 `0.237 R` 试调至约 `0.278203 R`，侧面鼻尖误差从 15.15 降至 0.44 px，留出的外眦误差仍为 51.47 px。此时不能声称整个侧面已经拟合好。
+For an isolated nose trial, keep only `"adjust": {"Head.NoseTip[2]": 0.08}`. Protrusion changes from `0.237 R` to about `0.278203 R` and the profile nose error drops from 15.15 to 0.44 px. The held-out canthus still misses by 51.47 px. Only the nose is supported.
 
-## 以截面量颈宽和颈深
+## Measure neck width and depth
 
-颈前、枕下和颈根在中线上，不能单凭它们求出颈宽。取同一高度的两个皮肤边界。先在图谱或同镜头模板投影确认截面高度，固定颈轴、颈长、位置和镜头，在参考图对应行读两端。相机滚转时沿投影的截面方向量。多处同向偏窄或偏宽才整体改半轴，只一处不符则核该行半径。
+FrontNeck, Suboccipital and NeckRoot lie on the midline. Width needs two skin boundaries at the same height. Check section height in the atlas or matching projection. Fix neck axis, length, position and camera. Read endpoints along the projected section when the camera is rolled. Change semi-axes for consistent errors at several levels. Check an individual row radius for a single discrepancy.
 
-- 在 `observed`、`register` 或 `check` 中写 `颈截面[2]左端` 这样的名字。方括号从 0 计数，与 `颈.截面[2]` 同一行。两套基础模板第 2 号行为 `y=−0.28`，第 3 号行为 `y=0.372`。先以当前档案为准。首尾封口不用。这些名字只是工具临时定位，不能写进 DNA 或当作正式投影锚点。
-- **相对于颈本身**正交平视，正面或背面取左右端（−90°、+90°），正侧面取前后端（0°、180°）。以中性正面的纸面左右为准。转头而颈未转时仍能使用正面颈截面。斜视、俯仰、透视下，画面外缘通常来自不同经度，脚本拒绝这种直接配对。改用实测解剖点和投影复查。
-- 可用同一规则检查 `头截面[8]左端` 等裸头截面，要求中性下颌。**必须看见对应位置的裸露皮肤**。下颌、耳块等由简化模型检查遮挡，发束、衣领、围巾、面部额外隆起需逐图排除。头皮被发遮住时用推定区间，切勿把头发外缘写成截面端点。
-- 正面无滚转时，估计颈横半轴约为 `两端像素间距 ÷ (2 × 每单位像素数 × 该行半宽)`。侧面把半宽换成该行半深即得颈深半轴。不能同时放开半轴和仅有的一行对应半径，两者乘积相同就无法区分。用另一高度独立复核。
+- Use a temporary name such as `NeckSection[2]LeftEnd` in `observed`, `register` or `check`. This is row 2 of `Neck.Section`, using zero-based indices. Both current templates use y=−0.28 at row 2 and y=0.372 at row 3. Verify actual values. Avoid end caps. Keep temporary sample names out of DNA and permanent projection anchors.
+- Use a level orthographic view **relative to the neck itself**. In front and rear views use left and right ends (−90°, +90°). In strict profile use front and back (0°, 180°). Left and right follow the neutral front sheet. A turned head can still have a frontal neck. Oblique, pitched and perspective views usually show contours from different longitudes. The solver rejects those direct pairings. Use anatomical measurements and reproject.
+- Apply the same rule to bare head sections such as `HeadSection[8]LeftEnd` with a neutral jaw. **The matching skin must be visible.** The model checks simplified occlusion by jaw and ears. Exclude hair, collars, scarves and facial protrusions manually. Use a scalp interval when hair hides the skull.
+- With no roll, estimate the lateral semi-axis as `pixel span ÷ (2 × pixels per unit × row half-width)`. Use half-depth in profile for the depth semi-axis. With only one row, hold either the row radius or the corresponding semi-axis fixed because only their product is identifiable. Verify at another height.
 
-下例仍为模拟读数。第 2 号行量宽深，第 3 号行只复核。
+This simulation measures width and depth at row 2 and reserves row 3 for review.
 
 ```json
 {
@@ -156,60 +156,60 @@ loomcast-cli fit solve .work\双视图量取.json --dna 基础女 --out-name two
     {
       "size": [1000,1200],
       "scene": {
-        "version": 1, "model": "头像", "gaze": {},
-        "pose": {"头": {"position": [0,0,0]}, "颈": {"rotation": [0,0,0]}},
-        "camera": {"lens": "平行", "target": [0,-0.205,0], "extent": 1.78}
+        "version": 1, "model": "portrait", "gaze": {},
+        "pose": {"Head": {"position": [0,0,0]}, "Neck": {"rotation": [0,0,0]}},
+        "camera": {"lens": "orthographic", "target": [0,-0.205,0], "extent": 1.78}
       },
-      "observed": {"颈截面[2]左端": [380,955.31,1], "颈截面[2]右端": [620,955.31,1]},
-      "check": {"颈截面[3]左端": [366,786.96], "颈截面[3]右端": [634,786.96]}
+      "observed": {"NeckSection[2]LeftEnd": [380,955.31,1], "NeckSection[2]RightEnd": [620,955.31,1]},
+      "check": {"NeckSection[3]LeftEnd": [366,786.96], "NeckSection[3]RightEnd": [634,786.96]}
     },
     {
       "size": [1000,1200],
       "scene": {
-        "version": 1, "model": "头像", "gaze": {},
-        "pose": {"头": {"position": [0,0,0]}, "颈": {"rotation": [0,0,0]}},
-        "camera": {"lens": "平行", "target": [0,-0.205,0], "extent": 1.78, "yaw": 90}
+        "version": 1, "model": "portrait", "gaze": {},
+        "pose": {"Head": {"position": [0,0,0]}, "Neck": {"rotation": [0,0,0]}},
+        "camera": {"lens": "orthographic", "target": [0,-0.205,0], "extent": 1.78, "yaw": 90}
       },
-      "observed": {"颈截面[2]前端": [430,955.31,1], "颈截面[2]后端": [709,955.31,1]},
-      "check": {"颈截面[3]前端": [419,786.96], "颈截面[3]后端": [720,786.96]}
+      "observed": {"NeckSection[2]FrontEnd": [430,955.31,1], "NeckSection[2]BackEnd": [709,955.31,1]},
+      "check": {"NeckSection[3]FrontEnd": [419,786.96], "NeckSection[3]BackEnd": [720,786.96]}
     }
   ],
-  "adjust": {"颈.半轴[0]": 0.035, "颈.半轴[2]": 0.035}
+  "adjust": {"Neck.SemiAxes[0]": 0.035, "Neck.SemiAxes[2]": 0.035}
 }
 ```
 
-示例的 `颈.半轴` 建议值约为 `[0.22169, 0.383, 0.23252]`，保留中间的颈长分量。第 3 号行四个复核点误差都小于 0.13 px。实际读图的精度取决于画面和取点依据，不以这个数字作为验收阈值。
+The proposed `Neck.SemiAxes` are about `[0.22169, 0.383, 0.23252]`, preserving neck length. All four holdouts at row 3 have residuals below 0.13 px. Actual acceptance thresholds depend on image resolution and measurement confidence.
 
-## 有独立发厚依据时试算头高
+## Estimate head height from hair thickness
 
-只在能把外发点和去发后的颅轴顶端对应起来时试算。先按[去发厚步骤](fitting.md#先定裸头再放回发量)写清厚度依据，锁住取景与姿势。
+Proceed only if the outer hair point corresponds to the top of the bare cranial axis. Document [thickness evidence](fitting.md#fit-the-bare-skull-before-hair) and freeze pose and framing.
 
-1. 在有证据的视图给 `crown` 补上 `basis`（证据说明）和 `sigma_px`（对此头皮区间的定位不确定度，正数，单位 px）。例如 `"crown": {"outer":[480,69],"inward":[0,1],"range_px":[50,62],"basis":"另一张贴发参考按相同脸部尺度对齐后的内弧估计","sigma_px":6}`。证据越弱，误差应越大。不能确认时去掉这两项。
-2. 在 `adjust` 明确选择 `头.半轴[1]` 并给出这次的最大改量。没有这个分量时区间只作检查。另给 `observed` 可见的稳定面部点以约束脸部，不要把发顶或推定颅顶当面部实测。`头.颅顶` 保持不动（同轮改 `头.颅顶` 会触发 `COUPLING_VIOLATION`）。
-3. 工具用投影颅顶到推定线段的最短距离作软约束，落在线段上就不再向中点拉。它不会移动场景中心，也不会自动重分配面部高度。若横向偏差明显，先检查顶点身份与视角。比较 `crown_before` 和 `crown`，同时复核头截面顶行、眉眼、鼻唇、耳根和颏底。多图之间不一致时拒收改量，单图只有推定范围。
+1. Add `basis` and positive `sigma_px` to `crown` in supported views. For example, `"crown": {"outer":[480,69],"inward":[0,1],"range_px":[50,62],"basis":"Inner arc from a close-fitting hairstyle at the same facial scale","sigma_px":6}`. Give weaker evidence larger uncertainty. Omit both fields if uncertain.
+2. Select `Head.SemiAxes[1]` explicitly in `adjust` and set its limit. Otherwise the interval is review-only. Add visible stable facial measurements to `observed`. Exclude HairTop and inferred Crown as facial measurements. Freeze `Head.Crown` to avoid `COUPLING_VIOLATION`.
+3. The soft constraint uses the shortest distance to the estimated segment. A point on the segment has zero cost anywhere along it. The solver keeps scene center and facial height distribution fixed. For lateral drift, check point identity and view. Compare `crown_before` and `crown` and review the top section, eyes, brows, nose, lips, ear roots and chin bottom. Reject inconsistent changes across views. One view supports an estimate only.
 
-## 判读报告
+## Read the report
 
-先查输入和留出误差，再看建议。`report.json` 不会把 `calibration` 改成「已校准」。
+Check inputs and holdouts before suggestions. `report.json` leaves `calibration` unchanged.
 
-| 报告位置 | 核对内容 |
+| Location | What to check |
 |---|---|
-| `source`、`calibration`、`node_count`、`views[].scene` 和 `size` | 输入档案名、原校准状态、实际节点数、每张图的场景与像素尺寸。回放原始量取仍须保留对应输入文件 |
-| `adjust`、`errors_px` | 本轮实际试算上限，以及 `observed`、`register`、`check`、`used`（参与试算）各组总数、可比数量、最大位置误差及图号与点名。`fit_check` 时 `adjust` 为空，`used` 为零 |
-| `eye_calibration.before/after` | `model` 为 `angular` 或 `legacy`。比较 `width`、`ratios`、`lengths`、`solid_angle_sr`、`neutral_angles_deg`、`controls` 与 `defaulted` |
-| `eye_calibration.fields` 和 `lid_calibration` | 逐项看 `fitted`、`status`、`evidence` 和跳过原因。点位误差和两端向量误差各有用途。`fitted` 只表示完成一次计算 |
-| `gaze_calibration` 和 `views[].gaze_after` | 对开启 `fit_gaze` 的视图，列出改前/改后 `gaze.target`、`head_angles_deg`（`yaw`/`pitch`）、`distance`、`vergence_fitted`、`normals`、`fixation` 与 `evidence`（`before_px`/`after_px`）。采纳后回写对应视图的 `scene.gaze` |
-| `views[].canthi_before/canthi` | 比较同侧外眦的 `surface_world`、`reference_world` 与 `world`，观察退深和球面绑定各自造成的变化 |
-| `views[].irises_before/irises` 及 `face_before/face` | 查每眼法向与立体角、`openings`、`fixation`、`ears`、`nostrils` 和启用时的 `outline` |
-| `suggested_patches`（服务/MCP 摘要） | 已组装为可直接传入 `dna_patch` 的 `{key, expected_before, after}` 数组；仍须人工或复投确认后才选择性写回 |
+| `source`, `calibration`, `node_count`, `views[].scene` and `size` | Input archive, original status, actual node count and per-view scene and pixel size. Retain input files for replay. |
+| `adjust` and `errors_px` | Bounds, totals, comparable counts, maximum errors, view and point for `observed`, `register`, `check` and `used`. In `fit_check`, `adjust` is empty and `used` is zero. |
+| `eye_calibration.before/after` | Model `angular` or `legacy`. Compare `width`, `ratios`, `lengths`, `solid_angle_sr`, `neutral_angles_deg`, `controls` and `defaulted`. |
+| `eye_calibration.fields` and `lid_calibration` | Inspect `fitted`, `status`, `evidence` and skipped reasons. Distinguish point errors from endpoint-vector errors. A fitted value still needs review. |
+| `gaze_calibration` and `views[].gaze_after` | Compare target, `head_angles_deg` (yaw and pitch), `distance`, `vergence_fitted`, `normals`, `fixation` and evidence before and after. Save accepted gaze per scene. |
+| `views[].canthi_before/canthi` | Compare `surface_world`, `reference_world` and `world` to separate depth adjustment from spherical attachment. |
+| `views[].irises_before/irises` and `face_before/face` | Inspect normals, solid angles, `openings`, `fixation`, `ears`, `nostrils` and optional `outline`. |
+| `suggested_patches` in service and MCP summaries | Each `{key, expected_before, after}` can be passed to `dna_patch` after visual or reprojection review. |
 
-若新版缺省项被选调且有改量，`changes` 中 `before: null` 表示原档没有该键，`effective_before` 是改前生效值。只有采纳建议时才把 `after` 写到副本。证据不足或恰好符合缺省值时保持缺省。修改角度后，未显式设置的随动比也可能改变，另查 `controls`。
+A changed optional field with `before: null` was absent. `effective_before` is the previous active value. Write `after` only for accepted changes. Keep defaults omitted if evidence is weak or supports the default. Recheck `controls` because changed angles may alter implicit follow ratios.
 
-`errors_px` 在前后都可比的同一批点上计算，偏差为平面欧氏距离。出框、遮挡、睁闭状态不符、内部或估计点仍留在明细，排除原因见 `excluded_before` 和 `excluded_after`。没有可比点时最大值为 `null`，不能当成零误差。若有正视全开读数，脚本优先用这些交点定中性角，其余开度和视线的交点仍保留对照。`eye_calibration.width_changed` 要单独检查，即使 `warnings` 为空也要比较 `W`。
+`errors_px` compares the same points before and after using Euclidean screen distance. Details retain clipped, hidden, incompatible, internal and estimated points with `excluded_before` and `excluded_after`. A null maximum means no comparable points. Neutral lid fitting prioritizes forward fully open intersections and keeps other observations for comparison. Check `eye_calibration.width_changed` and W even with no warnings.
 
-- `changes` 按字段列出改前、建议改后的**整项值**。确认工作副本仍与 `before` 一致，再选择性采用 `after`。`views[].points` 保留量取、前后像素、`delta_px`、遮挡与用途。`used` 表明该点是否实际参与试算，`role` 说明参与或跳过原因。`warnings` 提醒留出点误差增大、颅顶偏离推定区间或可见性变化，`visibility_changed` 标出改量前后出框或遮挡状态的变化。只给 `check` 的图可专门做独立检验。
-- `crown.inward_px` 是投影颅顶离参考外顶的内收量，`outside_range_px` 表示它落在厚度区间外多少。另看 `lateral_px` 和 `distance_to_segment_px`，分别是带符号的横向错位和到推定线段的最短距离。`distance_world` 是模型自身三维发厚。不能因其中一项合适就确认颅顶。
-- `projected_cap` 为头截面顶行中心的投影，`projected_root` 是颅顶，`projected_hair` 是发顶。`cap_to_root_px` 是前两点的投影间距，`cap_distance_to_segment_px` 给出顶截面中心到头皮推定区间的距离。后者仅供独立复查。倾斜、前后错位或顶行未收成一点时，顶截面中心也未必是裸头轮廓最高点。
-- 给图且启用 `render_overlay` 时打开 `view-1.png` 等逐张检查。青圈与编号表示参考点，红方点是建议投影，灰紫方点表示模型遮挡。头顶另用青方点标外发实测、橙圈标推定端点、紫方点标投影颅顶、蓝圈标顶截面中心。图中只有稀疏标记，编号与报告的 `id` 对应。
-- 算法固定每个镜头，以读数误差归一化像素偏差，再约束改量靠近模板，按实际重投影作局部迭代。`limits_reached` 表示触及自定上限。先查误标、姿态和缺失视图，勿自动扩大上限。若变量无法独立确定，冻结弱项或补有依据的视角。正面正交图不能单独求出鼻尖的 `+Z` 前突。
-- 头颈和 `发.*` 不能混调。程序排除已知的投影遮挡、出框、部分内部点、颈部估计点和随视角改变的头面最低点。它无法知道照片中哪些地方被刘海、衣领挡住，也无法识别跨图画法差异。留出误差变大、关键可见性改变、体块变形或证据不足时，拒绝该建议，回到[配准与验收](fitting.md)。
+- `changes` contains whole fields. Confirm the copy matches `before` before adopting `after`. `views[].points` records measurements, pixels before and after, `delta_px`, occlusion, `used` and `role`. Check `warnings` for increasing holdout errors, crown drift and `visibility_changed`. An all-`check` view provides independent validation.
+- `crown.inward_px` measures projected inward travel from the reference hair top. `outside_range_px` gives the excess beyond the interval. `lateral_px` is signed lateral mismatch. `distance_to_segment_px` is the shortest distance to the estimated segment. `distance_world` is 3D hair thickness. Check all of them.
+- `projected_cap`, `projected_root` and `projected_hair` describe the top section center, Crown and HairTop. `cap_to_root_px` measures the first two. `cap_distance_to_segment_px` is an independent check on the section center. Tilt, depth shifts or an open cap may place another point higher.
+- Open each `view-1.png` and subsequent overlay when `render_overlay` is enabled with images. Cyan numbered circles identify references. Red squares indicate proposed projections and gray-purple squares model occlusion. For the crown, a cyan square marks observed hair, orange circles mark inferred endpoints, a purple square marks Crown and a blue circle marks the top section center. Sparse marker numbers match report `id`.
+- The solver fixes the camera, normalizes residuals by uncertainty, regularizes toward the template and iterates by reprojection. For `limits_reached`, check labels, pose and missing angles before increasing bounds. Freeze weak variables or add evidence. Frontal orthographic views alone cannot determine nose tip +Z protrusion.
+- Separate head and neck from `Hair.*`. The solver excludes known occlusions, points outside the frame, some internal points, neck estimates and the view-dependent lowest facial point. Check hair, collars and style differences manually. If holdout errors rise, key visibility changes, shapes distort or evidence is inadequate, reject the suggestion and return to [registration and verification](fitting.md).

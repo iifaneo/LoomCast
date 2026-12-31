@@ -1,0 +1,159 @@
+LoomCast 0.4.4 for Windows x64
+=============================
+
+Getting started
+---------------
+
+Open LoomCast.exe. The floating canvas, full editor, CLI and MCP server
+are included. The Windows bundle runs without a separate Python installation.
+
+On first launch, a Chinese system opens the Chinese interface. Other systems
+open in English. Click the language button at the left end of the toolbar
+or press Ctrl+Shift+L. The button shows the language you can switch to.
+The canvas and editor remember this choice in the current workspace.
+
+1. Press Tab and choose a character, a model and a camera.
+2. Drag the canvas to turn the head. Use the wheel to frame the drawing.
+3. Open Layers. Press 1, 2 or 3 to show or hide Perspective, Structure or
+   Planes. Alt-click a layer to isolate it and Alt-click again to restore.
+4. Right-click the blue Drag button to choose an export format. Drag it
+   into your art application, or press Ctrl+E and select Export.
+
+Planes is the top guide layer. The previous marker layer and its three pens
+have been retired. A full preset from an older version can still be opened.
+Loading it ignores retired settings and leaves the original file intact.
+Calibration points, reports and anchor data remain available.
+
+Installing and updating
+-----------------------
+
+Close the old version before updating. Keep a backup of your personal dna
+and presets folders. The installer puts the app in %LOCALAPPDATA%\LoomCast\app
+and normally adds that folder to PATH. For portable use, extract the whole
+archive. Keep LoomCastEditor.exe, loomcast-cli.exe, geometry and _internal
+next to LoomCast.exe. This build is unsigned. Obtain it from a trusted source
+and compare the result of this PowerShell command with the .sha256 file.
+
+    Get-FileHash .\LoomCast-0.4.4-win-x64.zip -Algorithm SHA256
+
+The default workspace is %LOCALAPPDATA%\LoomCast\workspace. It stores
+personal characters, presets, UI preferences and exports outside the app.
+Use --workspace <folder> or LOOMCAST_WORKSPACE to choose another location.
+Run only one canvas per workspace. Run loomcast-cli doctor for a health check
+and a ready-to-copy mcpServers configuration. With a portable extraction,
+run .\loomcast-cli.exe doctor from the application folder.
+
+The CLI and MCP server share the canvas through local IPC. The bundled MCP
+server detects the adjacent LoomCast.exe. Some clients close processes they
+started when the client exits. Open LoomCast.exe yourself before connecting
+if you want it to stay open. Save your preset or export before disconnecting.
+
+Mouse and keyboard
+------------------
+
+Left drag                  Orbit the camera (yaw and pitch)
+Shift + left / middle drag Pan the target
+Alt + left drag            Roll the camera
+Wheel                      Zoom, or dolly when subject size is unlocked
+Right drag                 Move the window. Edges snap near the screen edge
+Ctrl + wheel               Adjust window opacity from 20% to 100%
+Drag an edge               Resize the window
+
+Tab                        Toggle the Controls panel
+Ctrl+Shift+L               Switch between English and Simplified Chinese
+Ctrl+Shift+C               Toggle reference calibration
+1 / 2 / 3                  Toggle the three guide layers. Key 4 is unused
+Ctrl+C                     Copy a transparent image
+Ctrl+E                     Toggle the quick export bar
+Ctrl+Shift+T               Toggle always on top
+Ctrl+Shift+O               Toggle click-through. Use it again to regain control
+R                          Reset to the last preset or reset point
+
+If another app owns the click-through shortcut, LoomCast disables this mode
+so that you can always regain control of the window. Use the overlay for
+quick checks. It moves independently of zoom, rotation and mirroring in your
+drawing app. Import the guides into your document for longer drawing sessions.
+
+Choosing an export
+------------------
+
+* Layered PSD (guides.psd) has three editable transparent guide layers.
+  Choosing a paper background adds a separate layer below them.
+* Split SVG writes 01-Perspective.svg, 02-Structure.svg and 03-Planes.svg
+  under layers/. Import the files separately in Clip Studio Paint.
+* Layered SVG (guides.svg) preserves three named groups. Some applications
+  place all three groups in a single vector layer.
+* PNG (guides.png) provides a flattened reference with optional transparency.
+
+Krita 5.3.4.1 opens a transparent PSD with three editable layers. A single
+SVG opens with three groups on one vector layer. Other applications and
+versions may interpret SVG groups differently.
+
+Controls and presets
+--------------------
+
+With subject size locked, a 12–200 mm focal length change keeps the subject
+framed so you can compare wide-angle and telephoto perspective. Hold Shift
+while dragging a slider for 0.1× precision. Right-click to reset its value.
+Choose from six view profiles or control the nine pens individually. X-ray,
+Fade hidden and Visible only change how occluded strokes appear. The editor
+can use a faster preview during movement and refine occlusion on release.
+
+Save the camera alone, the camera and pose, or the full setup. Each preset
+gets a thumbnail. Use the Presets tab to star, filter, apply, update, rename
+or delete a saved preset.
+
+Calibrating a character
+-----------------------
+
+1. Select base_female or base_male. They are read-only starting templates.
+   Press Ctrl+Shift+C. Drag in a PNG, JPEG, WebP or BMP, or use Load reference.
+2. Use Align camera to match the pose and framing. Choose Mark points to
+   record measurements on the original image. Measured (observed) points
+   can affect a fit. Alignment (register) points test the camera. Holdout
+   (check) points evaluate the result independently.
+3. Select LeftMouthCorner or RightMouthCorner. The yellow ring marks the
+   projection. Left and right refer to the page in a neutral front view.
+   Names stay fixed as the head turns. Check mirrored images carefully.
+   Measurement overlays appear only during calibration.
+4. For an old MouthCorner measurement, choose its side. If the chosen side
+   already exists, compare the groups and coordinates and decide which to
+   keep. Canceling leaves the current draft intact.
+5. Select an adjustment preset or edit the maximum change for each field.
+   Presets cover eye sockets, lid angles and follow ratios, lid creases,
+   head height, neck width and depth, hair height and other features.
+   The full editor accepts an optional crown thickness interval in JSON.
+6. Use Check, Trial fit or Solve gaze. Review errors, warnings and the
+   fitted overlay. Seven fitting safeguards keep coupled parameters apart.
+   With register points, the summary shows alignment coverage and the
+   largest error. The sample step1_yaw86_register.json shows an 18.24 px
+   error at RightTragus in view 2. Check camera angles before changing DNA.
+7. Export measurements to save the scenes, image paths, points and limits.
+   Keep the reference images separately. Import the JSON to resume later
+   and verify each image against its points. Save before closing the app.
+8. Use Save copy and choose a new name. An existing file is protected.
+   Refit after editing the camera or measurements. To update an existing
+   workspace copy, open Full editor and verify the destination name first.
+
+English identifiers are used in files and APIs in either interface language.
+Older Chinese field names are recognized on input. Keep the original archives
+when sharing data with an older version. Run loomcast-cli atlas to generate
+an offline HTML guide to the 95 head and neck fields. Try the no-image example
+in docs/examples/synthetic_character_calibration/README.md.
+
+Performance and files
+---------------------
+
+The canvas decodes only the current image preview. Input and file dialogs
+release their helper process on close. Advanced fits, complex characters and
+diagnostics may start a worker or the Qt editor. Close panels and finish
+dragging to let a compatible scene return to the lightweight canvas.
+
+Large exports use bands and preserve the scene as it was when you started.
+You can keep editing. Closing normally waits for the write to finish.
+Leave the export folder in place until completion. Find saved guides under
+projections/ and drag files under .drag_cache/ in the workspace.
+
+See docs/PERFORMANCE.md, docs/DNA_LICENSE.md, THIRD-PARTY-NOTICES.txt and
+licenses/ for measurements, terms and attribution. The illustrated guide
+in Chinese is available at https://iifaneo.github.io/LoomCast/.

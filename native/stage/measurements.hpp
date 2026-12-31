@@ -7,9 +7,12 @@ inline wstring chooseMeasurements(HWND owner,bool save) {
     if (save) wcscpy_s(path.data(),path.size(),L"measurements.json");
     OPENFILENAMEW dlg{sizeof dlg};
     dlg.hwndOwner=owner;
-    dlg.lpstrFilter=L"量取 JSON (*.json)\0*.json\0";
+    constexpr char pattern[]="Measurements (*.json)\0*.json\0";
+    const auto filter=wide(language::tr(string(pattern,sizeof(pattern)-1)));
+    dlg.lpstrFilter=filter.c_str();
     dlg.lpstrDefExt=L"json";
-    dlg.lpstrTitle=save?L"导出量取 JSON":L"导入量取 JSON";
+    const auto title=language::translated(save?L"Export measurements":L"Import measurements");
+    dlg.lpstrTitle=title.c_str();
     dlg.lpstrFile=path.data();
     dlg.nMaxFile=DWORD(path.size());
     dlg.Flags=OFN_PATHMUSTEXIST|OFN_NOCHANGEDIR|OFN_EXPLORER|(save?OFN_OVERWRITEPROMPT:OFN_FILEMUSTEXIST);
@@ -25,11 +28,47 @@ inline void exportMeasurements(Stage &stage,Calibration &cal,const wstring &path
     // as the fit signature. Neither the trial result nor UI state is saved.
     Ordered packet={{"views",viewPayload(cal.views())},{"adjust",std::move(adjust)}};
     auto raw=packet.dump(2);
-    require(raw.size()<=maxMetadata,"文件过大，请用完整编辑器导出");
+    require(raw.size()<=maxMetadata,"File is too large. Use the full editor to export");
     presets::Paths::replace(path,raw.data(),raw.size(),overwrite);
 }
 
-inline bool importMeasurements(Stage &stage,Calibration &cal,const Options &opt,const wstring &path) {
+// Work only on the validated temporary draft. A dismissed menu cancels the
+// entire import, including any earlier choices in other views.
+template<typename Ask>
+bool resolveLegacyCorners(Ordered &views,Ask ask) {
+    int index=0;
+    for (auto &view:views) {
+        ++index;
+        for (auto group:groups) {
+            auto &pins=view.at(group);
+            if (!pins.contains("MouthCorner")) continue;
+            string old=language::name(group)+" "+pins.at("MouthCorner").dump();
+            string prefix=language::tr("View ")+std::to_string(index)+" · "+language::tr("Legacy MouthCorner")+" "+old;
+            int choice=ask({prefix+language::tr(" → LeftMouthCorner (front, paper left)"),
+                            prefix+language::tr(" → RightMouthCorner (front, paper right)"),"Cancel import"});
+            if (choice!=0 && choice!=1) return false;
+            string side=choice==0?"LeftMouthCorner":"RightMouthCorner";
+            for (auto g:groups) if (view.at(g).contains(side)) {
+                auto &other=view.at(g);
+                int keep=ask({prefix+language::tr(" → Keep as ")+language::tr(side),
+                              language::tr("Keep existing ")+language::tr(side)+" · "+language::name(g)+" "+other.at(side).dump(),"Cancel import"});
+                if (keep==0) other.erase(side);
+                else if (keep==1) pins.erase("MouthCorner");
+                else return false;
+                break;
+            }
+            if (pins.contains("MouthCorner")) {
+                Ordered renamed=Ordered::object();
+                for (auto &[key,xy]:pins.items()) renamed[key=="MouthCorner"?side:key]=xy;
+                pins=std::move(renamed);
+            }
+        }
+    }
+    return true;
+}
+
+template<typename Ask>
+bool importMeasurements(Stage &stage,Calibration &cal,const Options &opt,const wstring &path,Ask ask) {
     Handle input;
     input.open(path);
     LARGE_INTEGER size{};
@@ -38,7 +77,8 @@ inline bool importMeasurements(Stage &stage,Calibration &cal,const Options &opt,
     input.read(bytes.data(),size.LowPart);
     auto data=parseOrdered(bytes);
     require(data.is_object() && data.contains("views") && data.at("views").is_array() &&
-            !data.at("views").empty(),"量取 JSON 缺少非空 views 数组");
+            !data.at("views").empty(),"Measurements require a nonempty views array");
+    identifiers::settings(data);
     const auto &rows=data.at("views");
     // The editor also supports relative image paths, non-orbit cameras,
     // per-view custom rigs, very large files and legacy scene descriptions.
@@ -48,7 +88,7 @@ inline bool importMeasurements(Stage &stage,Calibration &cal,const Options &opt,
     next["index"]=0;
     if (data.contains("adjust")) {
         const auto &adjust=data.at("adjust");
-        require(adjust.is_object(),"adjust 须为 JSON 对象");
+        require(adjust.is_object(),"adjust must be a JSON object");
         next["adjust"]=adjust.dump();
         size_t selected=0;
         for (auto &item:cal.catalog.at("adjust")) {
@@ -71,9 +111,19 @@ inline bool importMeasurements(Stage &stage,Calibration &cal,const Options &opt,
         state["size"]=view.at("size");
         state["scene"]=view.at("scene");
         const auto &scene=state.at("scene");
-        if (!Controls::validSize(state.at("size")) || scene.at("model")!="头像") return false;
+        if (!Controls::validSize(state.at("size")) || scene.at("model")!="portrait") return false;
         auto &cam=state.at("scene").at("camera");
-        if (!cam.contains("lens")) return false;
+        if (!cam.contains("lens") || !cam.at("lens").is_string()) return false;
+        // Public measurements may omit orbit defaults. Expand them before
+        // validation so switching views and building a report use the same lens.
+        const auto lens=cam.at("lens").get<string>();
+        if (!controls.at("lens_angles").contains(lens)) return false;
+        const auto &angles=controls.at("lens_angles").at(lens);
+        if (!cam.contains("yaw")) cam["yaw"]=angles.at(0);
+        if (!cam.contains("pitch")) cam["pitch"]=angles.at(1);
+        if (!cam.contains("roll")) cam["roll"]=0.;
+        if (!Controls::ortho(cam) && !cam.contains("fov")) cam["fov"]=controls.at("lenses").at(lens);
+        view.at("scene")["camera"]=cam;
         if (!Controls::ortho(cam)) {
             if (locked) cam.erase("distance");
             else if (!cam.contains("distance")) cam["distance"]=Controls::distance(cam);
@@ -85,11 +135,13 @@ inline bool importMeasurements(Stage &stage,Calibration &cal,const Options &opt,
         checked.anchor=stage.anchor;
         checked.changed();
         checked.project();
+        std::set<string> seen;
         for (auto group:groups) if (row.contains(group)) {
             const auto &pins=row.at(group);
             if (!pins.is_object() || pins.size()>256) return false;
             for (auto &[name,xy]:pins.items()) {
-                if (name.empty() || name.size()>256 || !xy.is_array() || (xy.size()!=2 && xy.size()!=3)) return false;
+                if (presets::trim(name).empty() || name.size()>256 || !seen.insert(name).second ||
+                        !xy.is_array() || xy.size()!=(std::strcmp(group,"observed")==0?3:2)) return false;
                 for (auto &n:xy) if (!Controls::numeric(n,-1.e6,1.e6)) return false;
                 if (xy.size()==3 && xy.at(2).get<double>()<=0) return false;
             }
@@ -104,8 +156,10 @@ inline bool importMeasurements(Stage &stage,Calibration &cal,const Options &opt,
         next.at("views").push_back(std::move(view));
     }
     // Commit after every view, including the last camera, has validated.
-    next["summary"]="已导入 "+std::to_string(rows.size())+" 个视图";
+    next["summary"]="Imported "+std::to_string(rows.size())+" view(s)";
     if (next.dump().size()>maxMetadata/2) return false;
+    if (!resolveLegacyCorners(next.at("views"),ask))
+        throw std::runtime_error("Import canceled. Draft unchanged");
     stage=std::move(first);
     cal.draft=std::move(next);
     cal.invalidate();

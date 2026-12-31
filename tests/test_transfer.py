@@ -53,7 +53,7 @@ def test_control_handoff_honors_already_accepted_request(tmp_path):
             body = json.dumps({"delta": {"yaw": 2.5}}).encode()
             client.sendall(b"POST /stage/adjust HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer abc\r\n"
                            b"Content-Length: " + str(len(body)).encode() + b"\r\n\r\n" + body)
-            packet = {**manager.session(), "command": "controls", "action": {"model": "全身"},
+            packet = {**manager.session(), "command": "controls", "action": {"model": "full_body"},
                       "workspace": str(ws.root), "settings": {}, "listener": listener.dup().detach(),
                       "token": "abc", "peers": [peer.detach()]}
             stream = io.BytesIO()
@@ -63,7 +63,7 @@ def test_control_handoff_honors_already_accepted_request(tmp_path):
                 assert response.status == 200
                 result = json.loads(response.read())["result"]
     assert result["revision"] == expected
-    assert result["scene"]["model"] == "全身"
+    assert result["scene"]["model"] == "full_body"
     data = stream.getvalue()
     _, size, count = HEADER.unpack_from(data)
     assert count > 0

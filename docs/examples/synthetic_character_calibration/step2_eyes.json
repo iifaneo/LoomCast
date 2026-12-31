@@ -7,16 +7,16 @@
       ],
       "scene": {
         "version": 1,
-        "model": "头像",
+        "model": "portrait",
         "pose": {
-          "头": {
+          "Head": {
             "position": [
               0,
               0,
               0
             ]
           },
-          "颈": {
+          "Neck": {
             "rotation": [
               0,
               0,
@@ -25,7 +25,7 @@
           }
         },
         "camera": {
-          "lens": "平行",
+          "lens": "orthographic",
           "yaw": 40,
           "target": [
             0,
@@ -43,12 +43,12 @@
         }
       },
       "observed": {
-        "左虹膜心": [
+        "LeftIrisCenter": [
           199.9261,
           552.4266,
           0.2
         ],
-        "右虹膜心": [
+        "RightIrisCenter": [
           364.8337,
           552.4266,
           0.2
@@ -62,16 +62,16 @@
       ],
       "scene": {
         "version": 1,
-        "model": "头像",
+        "model": "portrait",
         "pose": {
-          "头": {
+          "Head": {
             "position": [
               0,
               0,
               0
             ]
           },
-          "颈": {
+          "Neck": {
             "rotation": [
               0,
               0,
@@ -80,7 +80,7 @@
           }
         },
         "camera": {
-          "lens": "平行",
+          "lens": "orthographic",
           "yaw": 0,
           "target": [
             0,
@@ -98,12 +98,12 @@
         }
       },
       "observed": {
-        "左虹膜心": [
+        "LeftIrisCenter": [
           403.8267,
           552.3047,
           0.2
         ],
-        "右虹膜心": [
+        "RightIrisCenter": [
           618.5413,
           552.3025,
           0.2
@@ -117,16 +117,16 @@
       ],
       "scene": {
         "version": 1,
-        "model": "头像",
+        "model": "portrait",
         "pose": {
-          "头": {
+          "Head": {
             "position": [
               0,
               0,
               0
             ]
           },
-          "颈": {
+          "Neck": {
             "rotation": [
               0,
               0,
@@ -135,7 +135,7 @@
           }
         },
         "camera": {
-          "lens": "平行",
+          "lens": "orthographic",
           "yaw": 20,
           "target": [
             0,
@@ -153,7 +153,7 @@
         }
       },
       "check": {
-        "右虹膜心": [
+        "RightIrisCenter": [
           465.065,
           548.4211
         ]
@@ -161,7 +161,7 @@
     }
   ],
   "adjust": {
-    "眼.球半径比": 0.1,
-    "眼.球心后退比": 0.08
+    "Eye.RadiusRatio": 0.1,
+    "Eye.RecessionRatio": 0.08
   }
 }

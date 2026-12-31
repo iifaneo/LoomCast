@@ -158,7 +158,7 @@ def resume_editor(stream, packet):
             # Reattempt after the next edit instead of repeatedly interrupting
             # IPC and showing the same warning for an unchanged transfer.
             blocked_revision = state["revision"]
-            window.show_toast(f"保留编辑器会话：{exc}")
+            window.show_toast(f"Keeping the editor session open. {exc}")
         if server:
             # An unsupported scene arrived during shutdown. Reuse a duplicate
             # of the parent's listener and keep the current editor active.

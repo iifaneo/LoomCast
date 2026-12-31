@@ -6,8 +6,10 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING
 
 from .._backend import native
+from . import identifiers
 from .construction import Construction
 from .details import DetailPoints
+from .eyes import eye_side
 from .guide_styles import EYE_PENS, GUIDE_LAYERS, OCCLUSION_MODES, GuideStyles
 from .models import Builder
 from .scene import camera_settings
@@ -21,7 +23,7 @@ if TYPE_CHECKING:
 
 def subdivide(pts, density):
     if len(pts) < 2:
-        raise ValueError("辅助线至少有两个端点")
+        raise ValueError("A guide needs at least two endpoints")
     count = max(1, ceil(density / (len(pts)-1)))
     yield pts[0]
     for a, b in zip(pts, pts[1:]):
@@ -76,7 +78,7 @@ def _run_indices(flags, start, stop):
 
 
 class Projector:
-    """Project 3D construction guides into a host-agnostic 4-layer vector IR."""
+    """Project 3D construction guides into a host-agnostic 3-layer vector IR."""
 
     def __init__(
         self,
@@ -103,7 +105,7 @@ class Projector:
         self.model = model
         self.tree = Construction(model["forms"], pose, self.nodes)
         self.report = {"anchors": {}, "directions": [], "paths": [], "forms": {}}
-        if "头" in self.tree.forms:
+        if "Head" in self.tree.forms:
             self.report["face"] = {"version": 2}
         self.neck = None
         if "neck" in model:
@@ -112,7 +114,7 @@ class Projector:
             delta = sub(self.nodes.point(ref["to"]), self.nodes.point(ref["from"]))
             offset = tuple(x*r for x, r in zip(delta, self.nodes.point(ref["radii"])))
             root = self.tree.anchors[ref["origin"]]["world"]
-            self.tree.anchors[ref["target"]] = dict(form="颈", world=add(root, offset),
+            self.tree.anchors[ref["target"]] = dict(form="Neck", world=add(root, offset),
                                                     surface=False, estimated=True)
             sections = {name: list(subdivide([vector(p) for p in nodes.value(path)], 96))
                         for name, path in model["neck"]["sections"].items()}
@@ -122,26 +124,21 @@ class Projector:
         if self.tree.joints:
             self.report["joints"] = self.tree.joints
         self.jaw = Jaw.from_tree(self.tree, compact=compact_preview)
-        self.marks = list(model["marks"])
         self.eyes = None
-        if "头" in self.tree.forms and "眼.球半径比" in nodes.values:
+        if "Head" in self.tree.forms and "Eye.RadiusRatio" in nodes.values:
             from .eyes import EyeStudy
             self.eyes = EyeStudy(self, gaze, expression or {})
-        elif gaze is not None or (nodes.details and "头" in self.tree.forms):
-            raise ValueError("请用带眼球比例的人物 DNA 重新投影")
+        elif gaze is not None or (nodes.details and "Head" in self.tree.forms):
+            raise ValueError("Project again with DNA that defines eye proportions")
         if nodes.details:
             groups = DetailPoints(self.tree, self.jaw, self.eyes).build()
             self.report["detail_groups"] = groups
             self.report["detail_marks"] = list(detail_marks)
             for group in detail_marks:
-                for name in groups[group]:
-                    if group == "眼睑":
-                        open_eye = (expression or {}).get(name[0]+"眼开度", 1) > 0
-                        if name[1:] not in model["eyelid_marks"]["open" if open_eye else "closed"]:
-                            continue
-                    self.marks.append(name)
+                if group not in groups:
+                    raise ValueError(f"Unknown detail group {group}")
         elif detail_marks or expression:
-            raise ValueError("当前 DNA 没有细节定位参数，无法启用 detail_marks 或 expression")
+            raise ValueError("This DNA lacks the detail parameters required by detail_marks and expression")
         if model.get("outline_metrics"):
             self.outline_metrics()
         self.strokes = []
@@ -152,38 +149,37 @@ class Projector:
         self._skip_2d_for_cache = False
         self._print_intersections = None
         self.world_strokes: list[dict] = []
-        self.world_marks: list[dict] = []
 
     def outline_metrics(self):
         from .solids import lowest_contact
-        head = self.tree.forms["头"]
-        result = self.report["face"]["outline"] = dict(front="颏点", base="颏底")
+        head = self.tree.forms["Head"]
+        result = self.report["face"]["outline"] = dict(front="Chin", base="ChinBottom")
 
         def pin(name, point):
             if name in self.tree.anchors:
-                raise ValueError("头面读数重名 "+name)
-            self.tree.anchors[name] = dict(form="头", world=tuple(map(float, point)),
-                                           surface=True, detail="头面读数", estimated=True)
+                raise ValueError("Duplicate head measurement "+name)
+            self.tree.anchors[name] = dict(form="Head", world=tuple(map(float, point)),
+                                           surface=True, detail="HeadMetrics", estimated=True)
 
         base = head.world((0., -1., 0.), "surface")
-        pin("颏底", self.jaw.move(base) if self.jaw else base)
+        pin("ChinBottom", self.jaw.move(base) if self.jaw else base)
         shell = lowest_contact(head, self.camera, self.jaw)
         if shell is not None:
             result["shell_lowest"] = dict(world=shell, **self.locate(shell))
-            source, lowest = "头.截面", shell
+            source, lowest = "Head.Section", shell
             bottom = result["shell_lowest"]["screen"][1]
             for key, anchor in self.tree.anchors.items():
-                if (anchor["form"] != "头" or anchor.get("detail") == "发量"
-                        or not (anchor["surface"] or key.endswith("耳根"))):
+                if (anchor["form"] != "Head" or anchor.get("detail") == "HairVolume"
+                        or not (anchor["surface"] or key.endswith("EarRoot"))):
                     continue
-                if (anchor.get("detail") == "眼睑" and key.endswith("闭合点")
-                        and self.eyes.openings[key[0]].openness):
+                if (anchor.get("detail") == "Eyelids" and key.endswith("ClosedPoint")
+                        and self.eyes.openings[eye_side(key)].openness):
                     continue
                 xy = self.locate(anchor["world"])["screen"]
                 if xy and xy[1] > bottom+EPS:
                     source, lowest, bottom = key, anchor["world"], xy[1]
-            result.update(lowest="头面最低点", lowest_source=source)
-            pin("头面最低点", lowest)
+            result.update(lowest="LowestFacePoint", lowest_source=source)
+            pin("LowestFacePoint", lowest)
 
     def locate(self, world):
         p = self.camera.camera(world)
@@ -212,9 +208,9 @@ class Projector:
         pts = np.array([a["world"] for a in visible])
         rays = self.camera.rays(pts)
         for name, form in self.tree.forms.items():
-            if name == "头":
+            if name == "Head":
                 from .aperture import bridge_occluded, skin_proxy
-                mask = [a.get("detail") == "眼睑" or a.get("attachment") == "眼球" for a in visible]
+                mask = [a.get("detail") == "Eyelids" or a.get("attachment") == "Eyeball" for a in visible]
                 skin = pts.copy()
                 skin[mask] = skin_proxy(form, pts[mask])
                 test = self.jaw.occluded if self.jaw else occluded
@@ -226,8 +222,8 @@ class Projector:
             for index in np.flatnonzero(hits):
                 item = visible[index]
                 own_socket = not item["surface"] and (
-                    (self.tree.joints and (item["form"] == name or item is data.get(name+"根")))
-                    or ("neck" in self.model and name == "颈" and item is data.get("头根")))
+                    (self.tree.joints and (item["form"] == name or item is data.get(name+"Root")))
+                    or ("neck" in self.model and name == "Neck" and item is data.get("HeadRoot")))
                 if not own_socket and (item["surface"] or item["form"] != name):
                     item["blocked_by"].append(name)
         for item in visible:
@@ -248,12 +244,12 @@ class Projector:
             requested.update(pins.get(name, {}).get("chord", ()))
         self.measure_landmarks(names=requested)
         drawings.check_wedge(requested)
-        if requested.intersection(("左耳根", "右耳根")):
+        if requested.intersection(("LeftEarRoot", "RightEarRoot")):
             drawings.measure_ear_roots()
-        if requested.intersection(("左鼻孔", "右鼻孔")):
+        if requested.intersection(("LeftNostril", "RightNostril")):
             drawings.nostrils()
-        if self.eyes and any(pins.get(k, {}).get("eye") or pins.get(k, {}).get("detail") == "眼睑"
-                             or k.endswith(("内眦", "外眦")) for k in requested):
+        if self.eyes and any(pins.get(k, {}).get("eye") or pins.get(k, {}).get("detail") == "Eyelids"
+                             or k.endswith(("InnerCanthus", "OuterCanthus")) for k in requested):
             self._ensure_bounds()
             self.eyes.guide(self, drawings, measurements_only=True)
             self.eyes.measure_visibility(self, names=requested)
@@ -274,10 +270,10 @@ class Projector:
         self._ensure_bounds()
         if native is not None:
             return self.bounds.mask(pts, role in EYE_PENS)
-        if role in EYE_PENS and "头" in self.tree.forms:
+        if role in EYE_PENS and "Head" in self.tree.forms:
             from .aperture import bridge_occluded, skin_proxy
-            head = self.tree.forms["头"]
-            hidden = self.obstructed(pts, ignore={"头"})
+            head = self.tree.forms["Head"]
+            hidden = self.obstructed(pts, ignore={"Head"})
             surface = skin_proxy(head, pts)
             test = self.jaw.occluded if self.jaw else occluded
             hidden |= test(head, self.camera.rays(surface), surface)
@@ -291,7 +287,7 @@ class Projector:
         return self._pens[role]
 
     def add_line(self, note, layer, points, role=None, *, through=(), is_occluded=False):
-        role = role or {"透视": "透视", "定位": "定位", "结构": "辅助", "切面": "切面"}[layer]
+        role = role or {"Perspective": "Perspective", "Structure": "Guides", "Planes": "Planes"}[layer]
         pen = self._pen(role)
         count = len(points)
         if count < 2:
@@ -348,8 +344,8 @@ class Projector:
             yield group
 
     def _emit_segment(self, note, layer, world, role=None, *, through=(), is_occluded=False):
-        if self._record_world and layer != "透视":
-            resolved_role = role or {"透视": "透视", "定位": "定位", "结构": "辅助", "切面": "切面"}[layer]
+        if self._record_world and layer != "Perspective":
+            resolved_role = role or {"Perspective": "Perspective", "Structure": "Guides", "Planes": "Planes"}[layer]
             pen = self._pen(resolved_role)
             # Cache construction already stacks the strokes in one pass. A
             # portable transfer can stream them without building that array.
@@ -392,11 +388,11 @@ class Projector:
 
     def emit(self, note, layer, world, role=None, *, through=()):
         """Project one guide with its assigned pen, optionally splitting by ray occlusion."""
-        resolved_role = role or {"透视": "透视", "定位": "定位", "结构": "辅助", "切面": "切面"}[layer]
+        resolved_role = role or {"Perspective": "Perspective", "Structure": "Guides", "Planes": "Planes"}[layer]
         if (
             self._occlusion_mode != "full"
             and not self._interactive
-            and layer in ("结构", "切面")
+            and layer in ("Structure", "Planes")
             and len(world) >= 2
         ):
             flags = self._test_points_occluded(world, resolved_role)
@@ -422,16 +418,16 @@ class Projector:
         size = form.profile.half if form.profile else (1., 1., 1.)
         corners = np.asarray(list(product((-1, 1), repeat=3)))*size*form.radii
         points = corners @ np.asarray(form.frame.rows).T + form.frame.origin
-        if name == "头" and self.jaw:
+        if name == "Head" and self.jaw:
             points = np.vstack((points, [self.jaw.move(p) for p in points]))
         return self.ray_box(points)
 
     def obstructed(self, points, *, ignore=()):
         import numpy as np
         ends = np.asarray(points)
-        if native is not None and not set(ignore) - {"头"}:
+        if native is not None and not set(ignore) - {"Head"}:
             self._ensure_bounds()
-            return self.bounds.mask(ends, False, "头" in ignore)
+            return self.bounds.mask(ends, False, "Head" in ignore)
         starts = self.camera.rays(ends)
         hidden = np.zeros(len(points), dtype=bool)
         left, top, right, bottom = self.ray_box(ends)
@@ -441,7 +437,7 @@ class Projector:
             x0, y0, x1, y1 = self.ray_bounds(name, form) if native is not None else self.bounds[name]
             if x1 < left or x0 > right or y1 < top or y0 > bottom:
                 continue
-            test = self.jaw.occluded if name == "头" and self.jaw else occluded
+            test = self.jaw.occluded if name == "Head" and self.jaw else occluded
             hidden |= test(form, starts, ends)
         return hidden
 
@@ -459,7 +455,7 @@ class Projector:
                 x1, x2 = (x0-b*length, y0+a*length), (x0+b*length, y0-a*length)
                 limits = screen_clip(x1, x2, self.w, self.h)
                 if limits:
-                    self.add_line("视平线", "透视", [mix(x1, x2, t) for t in limits])
+                    self.add_line("Horizon", "Perspective", [mix(x1, x2, t) for t in limits])
         z = cam.camera(self.target)[2]
         factor = z / cam.f if cam.perspective else 1 / cam.f
         radius = min(self.w, self.h)*factor
@@ -470,13 +466,13 @@ class Projector:
                 samples_n = 32 if cam.fisheye else 1
                 line = [add(origin, scale(axis, radius*(j/samples_n-.5)*.22))
                         for j in range(samples_n+1)]
-                self.emit("透视轴 " + "XYZ"[i], "透视", line)
+                self.emit("PerspectiveAxis " + "XYZ"[i], "Perspective", line)
 
     def guides(self, *, measure_visibility=False, interactive=False, occlusion_mode="full", record_world=False, skip_2d=False):
         if self.strokes:
-            raise ValueError("本次投影的辅助线已经建立")
+            raise ValueError("Guides have already been generated for this projection")
         if occlusion_mode not in OCCLUSION_MODES:
-            raise ValueError(f"occlusion_mode 需为 {OCCLUSION_MODES} 之一，收到 {occlusion_mode!r}")
+            raise ValueError(f"Expected an occlusion_mode from {OCCLUSION_MODES}, got {occlusion_mode!r}")
         self._interactive = bool(interactive)
         self._record_world = bool(record_world)
         self._skip_2d_for_cache = bool(skip_2d and record_world)
@@ -489,7 +485,7 @@ class Projector:
         drawings = ConstructionGuides(self)
         drawings.structure()
         self.landmarks()
-        if "头" in self.tree.forms:
+        if "Head" in self.tree.forms:
             drawings.ears()
         if self.neck:
             drawings.brow_cross()
@@ -500,14 +496,14 @@ class Projector:
             if self.neck and name in self.neck.sections:
                 world = [self.neck.world(p) for p in self.neck.sections[name]]
                 contacts = [a["world"] for a in self.tree.anchors.values() if a.get("section") == name]
-                self.emit(name, "结构", world, spec["pen"], through=contacts)
+                self.emit(name, "Structure", world, spec["pen"], through=contacts)
                 continue
             if self.neck and name in self.neck.muscles:
                 start, stations, end = self.neck.muscles[name]
                 skin = [self.neck.world(p) for p in subdivide(stations, 48)]
                 world = [*subdivide([start, skin[0]], 12), *skin[1:]]
                 world.extend(list(subdivide([skin[-1], end], 12))[1:])
-                self.emit(name, "结构", world, spec["pen"], through=[self.neck.world(p) for p in stations])
+                self.emit(name, "Structure", world, spec["pen"], through=[self.neck.world(p) for p in stations])
                 continue
             form, mapping, pts = self.tree.curve(spec)
             if "anchors" in spec:
@@ -515,66 +511,13 @@ class Projector:
                 continue
             density = 96 if mapping == "surface" else 48
             world = [form.world(p, mapping) if form else p for p in subdivide(pts, density)]
-            split = self.jaw and spec.get("path") == "头.中线"
+            split = self.jaw and spec.get("path") == "Head.Midline"
             for segment in self.jaw.split(world) if split else (world,):
-                self.emit(name, spec.get("layer", "结构"), segment, spec.get("pen"))
-        has_structure = any(s["layer"] == "结构" for s in (self.world_strokes if self._skip_2d_for_cache else self.strokes))
+                self.emit(name, spec.get("layer", "Structure"), segment, spec.get("pen"))
+        has_structure = any(s["layer"] == "Structure" for s in (self.world_strokes if self._skip_2d_for_cache else self.strokes))
         if not has_structure:
-            raise ValueError("结构完全不可见，请检查镜头和人物位置")
-        radius = max(2., min(self.w, self.h)*.005)
-        if self._skip_2d_for_cache:
-            for name in self.marks:
-                item = self.report["anchors"][name]
-                corner = name.endswith(("内眦", "外眦"))
-                detail = "detail" in item
-                role = "细节定位" if detail else "定位"
-                if corner:
-                    role = "眼角" if self.styles.has_pen("眼角") else "骨点"
-                pen = self._pen(role)
-                self.world_marks.append({
-                    "name": name,
-                    "part": "定位·" + name if detail else name,
-                    "pen": role,
-                    "color": pen["color"],
-                    "width": pen["size"],
-                    "opacity": pen["opacity"],
-                    "world": tuple(float(v) for v in item["world"]),
-                    "corner": corner,
-                    "detail": detail,
-                })
-        else:
-            for name in self.marks:
-                item = self.report["anchors"][name]
-                corner = name.endswith(("内眦", "外眦"))
-                detail = "detail" in item
-                role = "细节定位" if detail else "定位"
-                if corner:
-                    role = "眼角" if self.styles.has_pen("眼角") else "骨点"
-                if self._record_world:
-                    pen = self._pen(role)
-                    self.world_marks.append({
-                        "name": name,
-                        "part": "定位·" + name if detail else name,
-                        "pen": role,
-                        "color": pen["color"],
-                        "width": pen["size"],
-                        "opacity": pen["opacity"],
-                        "world": tuple(float(v) for v in item["world"]),
-                        "corner": corner,
-                        "detail": detail,
-                    })
-                if not item["in_frame"]:
-                    continue
-                x, y = item["screen"]
-                r = radius * .56 if detail else radius
-                delta = (.72 if corner else r, 0.)
-                a, b = sub((x, y), delta), add((x, y), delta)
-                limits = screen_clip(a, b, self.w, self.h)
-                if limits:
-                    start, end = (mix(a, b, t) for t in limits)
-                    self.add_line("定位·"+name if detail else name, "定位", [start, end], role)
-        if self._print_intersections is not None:
-            self._mark_insert = len(self.world_strokes)
+            raise ValueError("The entire structure is out of view. Check the camera and character positions")
+        # Landmarks remain in the measurement report, never in the guide strokes.
         drawings.planes()
         if self._skip_2d_for_cache:
             return {
@@ -602,7 +545,7 @@ class Projector:
     def _measure_guides(self, drawings, *, anchors_only=False):
         """Update landmarks. Field audits never consume the iris-area diagnostic grids."""
         self.measure_landmarks()
-        if "头" in self.tree.forms:
+        if "Head" in self.tree.forms:
             drawings.check_wedge()
             drawings.measure_ear_roots()
             drawings.nostrils()
@@ -619,8 +562,8 @@ def _make_projector(width, height, scene, dna, lens=None, guide_styles=None, *, 
     builder = Builder(dna, colored_guides=True)
     model, resolved = builder.build(
         scene["model"],
-        portrait_neck="颈" in scene["pose"],
-        head_marks=scene.get("head_marks", scene["model"] == "头像"),
+        portrait_neck="Neck" in scene["pose"],
+        head_marks=scene.get("head_marks", scene["model"] == "portrait"),
     )
     camera = camera_settings(scene, cfg, lens)
     projector = Projector(
@@ -646,6 +589,9 @@ def compile_projection(
     occlusion_mode: str = "full",
 ) -> tuple[dict, dict]:
     """Compile scene + DNA into a pure vector IR and structured projection snapshot."""
+    scene = identifiers.settings(scene)
+    lens = identifiers.identifier(lens)
+    dna = identifiers.archive(dna)
     projector, cfg, camera = _make_projector(width, height, scene, dna, lens, guide_styles)
     ir = projector.guides(
         measure_visibility=measure_visibility,
@@ -653,7 +599,7 @@ def compile_projection(
         occlusion_mode=occlusion_mode,
     )
     if used_nodes is not None:
-        used_nodes.update(k.removeprefix("镜像.") for k in projector.nodes.used)
+        used_nodes.update(k.removeprefix("Mirror.") for k in projector.nodes.used)
     proj_hash = fingerprint(ir)
     snap = {
         "config": cfg,
@@ -679,7 +625,6 @@ class _EyeCacheProxy:
         self.styles = styles
         self.colored_guides = True
         self.report = {"anchors": {}, "face": {"version": 2}}
-        self.marks: list[str] = []
         self.strokes_by_part: dict[str, np.ndarray] = {}
 
     def locate(self, world):
@@ -702,7 +647,6 @@ class WorldGuideCache:
         self,
         key: str,
         world_strokes: list[dict],
-        world_marks: list[dict],
         styles: GuideStyles,
         *,
         persp_pen: dict,
@@ -713,18 +657,11 @@ class WorldGuideCache:
         import numpy as np
         self.key = key
         self.world_strokes = world_strokes
-        self.world_marks = world_marks
         self.styles = styles
         self.persp_pen = persp_pen
         self._eye_ctx = eye_ctx
         self._forms = forms or {}
         self._jaw = jaw
-        # Pre-pack mark coordinates for one vectorized project_many() call per frame.
-        if world_marks:
-            self._mark_world = np.asarray([m["world"] for m in world_marks], dtype=float)
-        else:
-            self._mark_world = np.zeros((0, 3), dtype=float)
-        self._mark_index_by_name = {m["name"]: i for i, m in enumerate(world_marks)}
         # Pre-concatenate all stroke vertices for a single batched camera projection.
         self._stroke_offsets: list[tuple[int, int, dict]] = []
         self._stroke_slice_by_part: dict[str, tuple[int, int]] = {}
@@ -771,13 +708,13 @@ class WorldGuideCache:
             angles = neutral_angles(nodes.value, nodes.values)
             controls = eyes.controls
         motions = []
-        for side in ("左", "右"):
+        for side in ("Left", "Right"):
             sphere = eyes.spheres[side] if eyes else ctx["spheres"][side]
             lid = eyes.openings[side] if eyes else None
-            crease = sub(lid.crease, scale(lid.up, lid.shift["上睑峰"])) if lid else None
+            crease = sub(lid.crease, scale(lid.up, lid.shift["UpperLidPeak"])) if lid else None
             motions.append(native.EyeMotion(
                 side, sphere, lid, angles, controls, crease, self._stroke_slice_by_part,
-                self._mark_index_by_name, len(self._all_stroke_world), len(self._mark_world),
+                {}, len(self._all_stroke_world), 0,
             ))
         return tuple(motions)
 
@@ -794,7 +731,7 @@ class WorldGuideCache:
             "detail_marks": scene.get("detail_marks", []),
             "expression": scene.get("expression", {}),
             "gaze": gaze_key,
-            "head_marks": scene.get("head_marks", scene["model"] == "头像"),
+            "head_marks": scene.get("head_marks", scene["model"] == "portrait"),
         })
 
     @classmethod
@@ -828,7 +765,7 @@ class WorldGuideCache:
                 eye_ctx["base_anchors"] = {
                     k: dict(v)
                     for k, v in projector.tree.anchors.items()
-                    if not v.get("eye") and v.get("detail") != "眼睑"
+                    if not v.get("eye") and v.get("detail") != "Eyelids"
                 }
                 eye_ctx["forms"] = projector.tree.forms
                 eye_ctx["joints"] = projector.tree.joints
@@ -837,44 +774,40 @@ class WorldGuideCache:
                 eye_ctx["camera"] = projector.camera
                 eye_ctx["expression"] = dict(scene.get("expression", {}))
                 eye_ctx["gaze"] = {}
-                eye_ctx["detail_marks"] = list(scene.get("detail_marks", []))
         return cls(
             key=key,
             world_strokes=projector.world_strokes,
-            world_marks=projector.world_marks,
             styles=styles,
-            persp_pen=styles.pen("透视"),
+            persp_pen=styles.pen("Perspective"),
             eye_ctx=eye_ctx,
             forms=projector.tree.forms,
             jaw=projector.jaw,
         )
 
-    def _refresh_camera_dependent_eyes(self, cam: Camera) -> tuple[np.ndarray, np.ndarray]:
-        """Return (all_stroke_world, mark_world) with camera-dependent eye geometry updated."""
+    def _refresh_camera_dependent_eyes(self, cam: Camera) -> np.ndarray:
+        """Update camera-dependent eye curves without generating marker strokes."""
+        import numpy as np
         eye_ctx = self._eye_ctx
-        if eye_ctx is None:
-            return self._all_stroke_world, self._mark_world
-
         stroke_world = self._all_stroke_world
-        mark_world = self._mark_world
-
+        if eye_ctx is None:
+            return stroke_world
         if self._eye_motion:
             stroke_world = stroke_world.copy()
-            mark_world = mark_world.copy()
             projector = native.Project(cam, 1, 1)
+            # The accelerated extension also accepts an optional marker buffer.
+            empty = np.empty((0, 3), dtype=float)
             for motion in self._eye_motion:
-                motion.update(projector, stroke_world, mark_world)
-            return stroke_world, mark_world
+                motion.update(projector, stroke_world, empty)
+            return stroke_world
 
         if not eye_ctx["look_at_camera"]:
-            import numpy as np
             angles = np.linspace(0., 2. * np.pi, 65)
             cosines, sines = np.cos(angles)[:, None], np.sin(angles)[:, None]
             # Straight or fixed-target gaze: only the 2 silhouette circles depend on camera direction.
             stroke_world = stroke_world.copy()
             view_ortho = scale(cam.axes[2], -1)
             for side, spec in eye_ctx["spheres"].items():
-                part = side + "眼球截圈"
+                part = side + "EyeballRing"
                 sl = self._stroke_slice_by_part.get(part)
                 if sl is None:
                     continue
@@ -887,22 +820,16 @@ class WorldGuideCache:
                 v = unit(cross(view, h))
                 ring = center + spec["radius"] * (cosines * h + sines * v)
                 stroke_world[start:end] = ring
-            return stroke_world, mark_world
+            return stroke_world
 
-        # Look-at-camera gaze: recompute EyeStudy + Aperture guides + eye/eyelid marks on the base tree.
+        # Look-at-camera gaze: recompute EyeStudy and Aperture guides on the base tree.
         proxy = self._study(cam)
         anchors = proxy.tree.anchors
         eye_study = proxy.eyes
         proxy.report["anchors"] = {k: {**v, "screen": None} for k, v in anchors.items()}
         eye_study.guide(proxy, None)
-        for side in ("左", "右"):
+        for side in ("Left", "Right"):
             eye_study.apertures[side].frame_guides()
-
-        # Recompute eyelid detail marks if enabled.
-        if "眼睑" in eye_ctx["detail_marks"] and eye_ctx["nodes"].details:
-            for side, opening in eye_study.openings.items():
-                for name in opening.keys:
-                    anchors[side + name] = {"world": opening.point(name), "detail": "眼睑"}
 
         stroke_world = stroke_world.copy()
         for part, arr in proxy.strokes_by_part.items():
@@ -910,12 +837,7 @@ class WorldGuideCache:
             if sl is not None and len(arr) == sl[1] - sl[0]:
                 stroke_world[sl[0]:sl[1]] = arr
 
-        mark_world = mark_world.copy()
-        for name, item in anchors.items():
-            idx = self._mark_index_by_name.get(name)
-            if idx is not None and (item.get("eye") or item.get("detail") == "眼睑"):
-                mark_world[idx] = item["world"]
-        return stroke_world, mark_world
+        return stroke_world
 
     def _compute_ray_bounds(self, cam: Camera) -> dict[str, tuple[float, float, float, float]]:
         import numpy as np
@@ -924,7 +846,7 @@ class WorldGuideCache:
             size = form.profile.half if form.profile else (1., 1., 1.)
             corners = np.asarray(list(product((-1, 1), repeat=3))) * size * form.radii
             points = corners @ np.asarray(form.frame.rows).T + form.frame.origin
-            if name == "头" and self._jaw:
+            if name == "Head" and self._jaw:
                 points = np.vstack((points, [self._jaw.move(p) for p in points]))
             local = (points - cam.eye) @ np.asarray(cam.axes).T
             xy = local[:, :2]
@@ -941,10 +863,10 @@ class WorldGuideCache:
         pts = np.asarray(world, dtype=float)
         if len(pts) == 0 or not self._forms:
             return np.zeros(len(pts), dtype=bool)
-        if role in EYE_PENS and "头" in self._forms:
+        if role in EYE_PENS and "Head" in self._forms:
             from .aperture import bridge_occluded, skin_proxy
-            head = self._forms["头"]
-            hidden = self._obstructed(cam, bounds, pts, ignore={"头"})
+            head = self._forms["Head"]
+            hidden = self._obstructed(cam, bounds, pts, ignore={"Head"})
             surface = skin_proxy(head, pts)
             test = self._jaw.occluded if self._jaw else occluded
             hidden |= test(head, cam.rays(surface), surface)
@@ -959,7 +881,7 @@ class WorldGuideCache:
         begin = end = 0
         previous = None
         for start, stop, ws in self._meta:
-            if ws["layer"] not in ("结构", "切面"):
+            if ws["layer"] not in ("Structure", "Planes"):
                 continue
             role = ws["pen"]
             if end > begin and (end != start or stop-begin > 512 or
@@ -989,7 +911,7 @@ class WorldGuideCache:
         for name, form in self._forms.items():
             if name in ignore:
                 continue
-            test = self._jaw.occluded if name == "头" and self._jaw else occluded
+            test = self._jaw.occluded if name == "Head" and self._jaw else occluded
             if not projectable:
                 hidden |= test(form, starts, ends)
                 continue
@@ -1022,9 +944,9 @@ class WorldGuideCache:
                 if limits:
                     p0, p1 = (mix(x1, x2, t) for t in limits)
                     strokes.append({
-                        "part": "视平线",
-                        "layer": "透视",
-                        "pen": "透视",
+                        "part": "Horizon",
+                        "layer": "Perspective",
+                        "pen": "Perspective",
                         "color": pen["color"],
                         "width": pen["size"],
                         "opacity": pen["opacity"],
@@ -1036,7 +958,7 @@ class WorldGuideCache:
         radius = min(w, h) * factor
         samples_n = 32 if camera_obj.fisheye else 1
         for i, axis in enumerate(IDENTITY):
-            part = "透视轴 " + "XYZ"[i]
+            part = "PerspectiveAxis " + "XYZ"[i]
             for sign in (-1, 1):
                 origin = add(
                     target,
@@ -1052,7 +974,7 @@ class WorldGuideCache:
                 if kernel is not None:
                     for points in kernel.lines(line, (), 2):
                         strokes.append({
-                            "part": part, "layer": "透视", "pen": "透视",
+                            "part": part, "layer": "Perspective", "pen": "Perspective",
                             "color": pen["color"], "width": pen["size"],
                             "opacity": pen["opacity"], "points": points, "occluded": False,
                         })
@@ -1061,8 +983,8 @@ class WorldGuideCache:
                 if ok.all() and np.all(xy >= 0) and np.all(xy <= (w - 1, h - 1)):
                     strokes.append({
                         "part": part,
-                        "layer": "透视",
-                        "pen": "透视",
+                        "layer": "Perspective",
+                        "pen": "Perspective",
                         "color": pen["color"],
                         "width": pen["size"],
                         "opacity": pen["opacity"],
@@ -1080,7 +1002,7 @@ class WorldGuideCache:
                         if not iv:
                             if len(group) >= 2:
                                 strokes.append({
-                                    "part": part, "layer": "透视", "pen": "透视",
+                                    "part": part, "layer": "Perspective", "pen": "Perspective",
                                     "color": pen["color"], "width": pen["size"],
                                     "opacity": pen["opacity"], "points": group, "occluded": False,
                                 })
@@ -1090,7 +1012,7 @@ class WorldGuideCache:
                         if group and dist(group[-1], st) > 1e-4:
                             if len(group) >= 2:
                                 strokes.append({
-                                    "part": part, "layer": "透视", "pen": "透视",
+                                    "part": part, "layer": "Perspective", "pen": "Perspective",
                                     "color": pen["color"], "width": pen["size"],
                                     "opacity": pen["opacity"], "points": group, "occluded": False,
                                 })
@@ -1100,24 +1022,24 @@ class WorldGuideCache:
                         group.append(ed)
                     if len(group) >= 2:
                         strokes.append({
-                            "part": part, "layer": "透视", "pen": "透视",
+                            "part": part, "layer": "Perspective", "pen": "Perspective",
                             "color": pen["color"], "width": pen["size"],
                             "opacity": pen["opacity"], "points": group, "occluded": False,
                         })
 
     def project(self, camera_dict: dict, width: int, height: int, *, occlusion_mode: str = "full",
                 _packed: bool = False) -> dict:
-        """Re-project all cached 3D strokes and marks through a new Camera in one vectorized pass."""
+        """Re-project all cached 3D strokes through a new Camera in one vectorized pass."""
         import numpy as np
         if occlusion_mode not in OCCLUSION_MODES:
-            raise ValueError(f"occlusion_mode 需为 {OCCLUSION_MODES} 之一，收到 {occlusion_mode!r}")
+            raise ValueError(f"Expected an occlusion_mode from {OCCLUSION_MODES}, got {occlusion_mode!r}")
         w, h = int(width), int(height)
         cam = Camera.create(camera_dict, w, h)
         target = vector(camera_dict["target"])
         strokes: list[dict] = []
         self._emit_perspective_guides(cam, target, w, h, strokes)
 
-        stroke_world, mark_world = self._refresh_camera_dependent_eyes(cam)
+        stroke_world = self._refresh_camera_dependent_eyes(cam)
         bounds = None
         if occlusion_mode != "full":
             bounds = (native.Sight(cam, self._forms, self._jaw) if native is not None
@@ -1180,7 +1102,7 @@ class WorldGuideCache:
             if bounds is not None:
                 hidden = np.zeros(len(stroke_world), dtype=np.uint8)
                 for start, end, ws in self._meta:
-                    if ws["layer"] in ("结构", "切面"):
+                    if ws["layer"] in ("Structure", "Planes"):
                         hidden[start:end] = bounds.mask(stroke_world[start:end], ws["pen"] in EYE_PENS)
             native.Project(cam, w, h).cached(stroke_world, self._meta, hidden,
                                              occlusion_mode == "visible_only", strokes, _packed)
@@ -1211,37 +1133,12 @@ class WorldGuideCache:
                     _append_clipped(ws, first, last, hidden)
 
             for start, end, ws in self._stroke_offsets:
-                if flags is not None and ws["layer"] in ("结构", "切面") and end - start >= 2:
+                if flags is not None and ws["layer"] in ("Structure", "Planes") and end - start >= 2:
                     for is_hidden, pos, last in _run_indices(flags, start, end):
                         if not is_hidden or occlusion_mode != "visible_only":
                             append_run(ws, pos, last, bool(is_hidden))
                 else:
                     append_run(ws, start, end, False)
-
-        if len(mark_world) > 0:
-            m_xy, m_ok = cam.project_many(mark_world)
-            radius = max(2.0, min(w, h) * 0.005)
-            for idx, meta in enumerate(self.world_marks):
-                if not m_ok[idx]:
-                    continue
-                x, y = float(m_xy[idx, 0]), float(m_xy[idx, 1])
-                if not (0.0 <= x < w and 0.0 <= y < h):
-                    continue
-                r = radius * 0.56 if meta["detail"] else radius
-                half = 0.72 if meta["corner"] else r
-                x0 = max(0.0, x - half)
-                x1 = min(float(w - 1), x + half)
-                if x1 > x0:
-                    strokes.append({
-                        "part": meta["part"],
-                        "layer": "定位",
-                        "pen": meta["pen"],
-                        "color": meta["color"],
-                        "width": meta["width"],
-                        "opacity": meta["opacity"],
-                        "points": [[x0, y], [x1, y]],
-                        "occluded": False,
-                    })
 
         return {
             "version": 1,

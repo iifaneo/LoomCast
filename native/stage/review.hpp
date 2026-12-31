@@ -28,24 +28,24 @@ struct Review {
         return s.size()>=part.size() && !s.compare(s.size()-part.size(),part.size(),part);
     }
     static string reason(const string &name,const Json &pin,const Json &scene) {
-        if (pin.at("in_frame")==false) return "投影出框";
+        if (pin.at("in_frame")==false) return "Outside frame";
         if (!pin.at("blocked_by").empty()) {
             string blocked;
             for (auto &item:pin.at("blocked_by")) {
-                if (!blocked.empty()) blocked+="、";
+                if (!blocked.empty()) blocked+=", ";
                 blocked+=item.get<string>();
             }
-            return "遮挡 "+blocked;
+            return "Occluded by "+blocked;
         }
-        if (pin.contains("detail") && pin.at("detail")=="头面读数") return "投影极值只复查外形";
-        if (pin.value("estimated",false)) return "投影估计点";
-        double open=scene.contains("expression")?scene.at("expression").value(name.substr(0,3)+"眼开度",1.):1.;
-        if ((ends(name,"闭合点") && open) || ((ends(name,"上睑峰") || ends(name,"下睑低点")) && !open))
-            return "眼睑状态不符";
-        for (auto tail:{"基点","眼球心","颌枢","眼窝","耳根","顶侧点","耳后颅面"})
-            if (ends(name,tail)) return "内部点需由相关表面实测约束";
-        for (auto key:{"颅顶","颅心","颅底","头根","颈根","枕后点","枕底点","顶后点"})
-            if (name==key) return "内部点需由相关表面实测约束";
+        if (pin.contains("detail") && pin.at("detail")=="HeadMetrics") return "Use projected extrema only to review the silhouette";
+        if (pin.value("estimated",false)) return "Estimated projection";
+        double open=scene.contains("expression")?scene.at("expression").value(name.rfind("Left",0)==0?"LeftEyeOpenness":"RightEyeOpenness",1.):1.;
+        if ((ends(name,"ClosedPoint") && open) || ((ends(name,"UpperLidPeak") || ends(name,"LowerLidLow")) && !open))
+            return "Incompatible eyelid state";
+        for (auto tail:{"ScalpRoot","EyeballCenter","JawPivot","EyeSocket","EarRoot","CrownSide","SkullBehindEar"})
+            if (ends(name,tail)) return "Constrain internal points with measurements on the corresponding surface";
+        for (auto key:{"Crown","CranialCenter","SkullBase","HeadRoot","NeckRoot","Occiput","OcciputBase","RearCrown"})
+            if (name==key) return "Constrain internal points with measurements on the corresponding surface";
         return "";
     }
     void collectEyes(int n,const Ordered &points) {
@@ -69,23 +69,23 @@ struct Review {
             fields.at(key).at("evidence").push_back({{"view",n},{"points",std::move(list)},
                                                     {"sigma_px",sigma},{"before_px",error}});
         };
-        for (string side:{"左","右"}) {
-            string prefix=side+"虹膜",pole=prefix+"心";
+        for (string side:{"Left","Right"}) {
+            string prefix=side+"Iris",pole=prefix+"Center";
             if (present(pole)) {
-                evidence("眼.球半径比",pole);
-                evidence("眼.球心后退比",pole);
+                evidence("Eye.RadiusRatio",pole);
+                evidence("Eye.RecessionRatio",pole);
             }
-            for (auto pair:{std::pair{"左","右"},std::pair{"上","下"}}) {
+            for (auto pair:{std::pair{"Left","Right"},std::pair{"Top","Bottom"}}) {
                 string a=prefix+pair.first,b=prefix+pair.second;
-                if (present(a) && present(b)) evidence("眼.虹膜立体角",a,b);
+                if (present(a) && present(b)) evidence("Eye.IrisSolidAngle",a,b);
                 else if (present(pole) && (present(a) || present(b)))
-                    evidence("眼.虹膜立体角",present(a)?a:b,pole);
+                    evidence("Eye.IrisSolidAngle",present(a)?a:b,pole);
             }
         }
     }
     void collectLids() {
         auto &records=result.at("report").at("lid_calibration");
-        const char *keys[]={"眼.外眦退深比","眼.闭合切面角","眼.上睑切面角","眼.下睑切面角"};
+        const char *keys[]={"Eye.OuterCanthusDepthRatio","Eye.ClosedPlaneAngle","Eye.UpperLidPlaneAngle","Eye.LowerLidPlaneAngle"};
         for (int i=0;i<4;++i) {
             auto &rows=lids[i];
             auto neutral=[](const Sample &r){return r.open==1 && std::abs(r.pitch)<.00001;};
@@ -93,7 +93,7 @@ struct Review {
             for (auto &r:rows) if (!prefer || neutral(r))
                 records.at(keys[i]).at("evidence").push_back(r.record());
             if (i<2) continue;
-            auto &follow=records.at(i==2?"眼.上睑随动比":"眼.下睑随动比").at("evidence");
+            auto &follow=records.at(i==2?"Eye.UpperLidFollowRatio":"Eye.LowerLidFollowRatio").at("evidence");
             vector<std::pair<string,double>> seen;
             for (auto &first:rows) if (first.gaze) {
                 auto label=std::make_pair(first.side,first.open);
@@ -119,7 +119,7 @@ struct Review {
         state["size"]=v.at("size");
         state["occlusion_mode"]="dim_occluded";
         const auto &scene=state.at("scene");
-        if (scene.at("model")!="头像" || !view.catalogFor(root,state) || !presets::validRig(scene,view.model))
+        if (scene.at("model")!="portrait" || !view.catalogFor(root,state) || !presets::validRig(scene,view.model))
             return false;
         view.state=state;
         output::Report source(view);
@@ -137,7 +137,7 @@ struct Review {
             string skip=reason(key,pin,scene);
             auto &screen=pin.at("screen");
             auto reasonText=skip.empty()?Ordered(nullptr):Ordered(skip);
-            string role=g==1?"配准复查":g==2?"留出复核":skip.empty()?"实测对照":skip;
+            string role=g==1?"Registration check":g==2?"Holdout check":skip.empty()?"Measurement check":skip;
             Ordered delta=nullptr,err=nullptr,sigma=g?Ordered(nullptr):xy.at(2);
             if (!g && (!sigma.is_number() || !(sigma.get<double>()>0.))) return false;
             if (!screen.is_null()) {
@@ -151,8 +151,8 @@ struct Review {
                 if (screen.is_null()) return false;
                 if (!g) {
                     ++active;
-                    for (string side:{"左","右"}) {
-                        const char *names[]={"外眦","闭合点","上睑峰","下睑低点"};
+                    for (string side:{"Left","Right"}) {
+                        const char *names[]={"OuterCanthus","ClosedPoint","UpperLidPeak","LowerLidLow"};
                         for (int i=0;i<4;++i) if (key==side+names[i]) {
                             auto &eye=face.at("openings").at(side);
                             lids[i].push_back({n,key,side,eye.at("pitch_deg"),eye.at("openness"),err,sigma,scene.contains("gaze")});
@@ -165,7 +165,7 @@ struct Review {
                     big={{"view",n},{"point",key},{"error",err}};
                     stats["max_after_px"]=big;
                 }
-            } else if (g) notices.push_back("视图 "+std::to_string(n)+" "+key+" 无法作有效的"+role+"，"+skip);
+            } else if (g) notices.push_back("View "+std::to_string(n)+" cannot use "+key+" for "+role+". "+skip);
             int id=int(points.size())+1;
             points[key]={{"id",id},{"group",groups[g]},{"role",role},{"used",false},{"target",{x,y}},
                          {"sigma",sigma},{"excluded_before",reasonText},{"excluded_after",reasonText},
@@ -176,10 +176,10 @@ struct Review {
         if (inspection) inspection->observe(source,measurements,points);
         collectEyes(n,points);
         Ordered iris=Ordered::object(),canthi=Ordered::object();
-        for (string side:{"左","右"}) {
+        for (string side:{"Left","Right"}) {
             iris[side]=projection.at("eyes").at("spheres").at(side).at("iris");
             for (auto key:{"surface_world","reference_world","world"})
-                canthi[side][key]=anchors.at(side+"外眦").at(key);
+                canthi[side][key]=anchors.at(side+"OuterCanthus").at(key);
         }
         result.at("report").at("views").push_back({{"points",std::move(points)},{"size",v.at("size")},
             {"scene",v.at("scene")},{"face_before",face},{"face",face},{"irises_before",iris},{"irises",iris},
@@ -197,8 +197,8 @@ struct Review {
         for (const auto &view:views) if (!add(root,state,view,++n,inspection)) return false;
         collectLids();
         auto &warnings=report.at("warnings");
-        if (!report.at("eye_calibration").at("fields").at("眼.虹膜立体角").at("evidence").empty())
-            warnings.push_back("虹膜边缘本轮仅对照，校准时将眼.虹膜立体角列入 adjust");
+        if (!report.at("eye_calibration").at("fields").at("Eye.IrisSolidAngle").at("evidence").empty())
+            warnings.push_back("Iris edges were used for review only. Include Eye.IrisSolidAngle in adjust to calibrate them");
         for (auto &notice:notices) warnings.push_back(notice);
         report["active_points"]=active;
         report["errors_px"]=std::move(errors);
@@ -212,19 +212,25 @@ struct Review {
         return true;
     }
     string summary() const {
-        string msg="来源 DNA: "+result.at("source").get<string>()+" · 参与实测点: "+std::to_string(active);
-        const char *labels[]={"实测","参与","留出"};
+        string msg="Source DNA · "+result.at("source").get<string>()+" · Active points · "+std::to_string(active);
+        const char *labels[]={"Measured","Used","Holdout"};
         int i=0;
         for (auto key:{"observed","used","check"}) {
             auto &st=result.at("errors_px").at(key),&worst=st.at("max_after_px");
             string label=labels[i++];
             if (!st.at("total").get<int>()) continue;
-            string description=worst.is_null()?"无可比点":Panel::format(worst.at("error"),3)+" px ("+
+            string description=worst.is_null()?"No comparable points":Panel::format(worst.at("error"),3)+" px ("+
                 worst.at("point").get<string>()+")";
-            msg+="\n"+label+" "+st.at("comparable").dump()+"/"+st.at("total").dump()+" · 最大偏差: "+description;
+            msg+="\n"+label+" "+st.at("comparable").dump()+"/"+st.at("total").dump()+" · Max error "+description;
         }
-        msg+="\n建议修改:";
-        if (result.at("changes").empty()) msg+=" 无";
+        const auto &alignment=result.at("errors_px").at("register");
+        if (alignment.at("total").get<int>()) {
+            const auto &worst=alignment.at("max_after_px");
+            string detail=worst.is_null()?"No comparable points":"View "+worst.at("view").dump()+" · "+
+                worst.at("point").get<string>()+" off by "+Panel::format(worst.at("error"),2)+" px";
+            msg+="\nRegistration "+alignment.at("comparable").dump()+"/"+alignment.at("total").dump()+" · "+detail;
+        }
+        msg+=result.at("changes").empty()?"\nNo changes suggested":"\nSuggested changes";
         for (const auto &[key,value]:result.at("changes").items()) {
             auto display=[](const Ordered &v) {
                 if (!v.is_array()) return v.dump();
@@ -236,13 +242,51 @@ struct Review {
         }
         for (const auto &g:result.at("gaze_calibration")) if (g.at("fitted")==true) {
             auto &angles=g.at("head_angles_deg");
-            msg+="\n视图"+g.at("view").dump()+"视线: yaw="+Panel::format(angles.at("yaw"),2)+
-                 "° pitch="+Panel::format(angles.at("pitch"),2)+"°";
+            auto signedAngle=[](double value) {
+                return (std::signbit(value)?"":"+")+Panel::format(value,2)+"°";
+            };
+            msg+="\nView "+g.at("view").dump()+" gaze · yaw "+signedAngle(angles.at("yaw"))+
+                 " · pitch "+signedAngle(angles.at("pitch"));
         }
         auto &warnings=result.at("warnings");
-        if (!warnings.empty()) msg+="\n警告:";
+        if (!warnings.empty()) msg+="\nWarnings";
         for (size_t k=0;k<std::min<size_t>(5,warnings.size());++k) msg+="\n  • "+warnings.at(k).get<string>();
         return msg;
     }
 };
+
+// Compute once per selection/camera change, never in the normal canvas or export path.
+inline void updateLandmark(Stage &stage,Calibration &cal) {
+    string name=presets::trim(cal.draft.at("landmark"));
+    bool corner=name=="LeftMouthCorner" || name=="RightMouthCorner";
+    if (!cal.picking && !corner) name.clear();
+    int64_t revision=stage.state.at("revision");
+    if (name==cal.focusName && revision==cal.focusRevision) return;
+    cal.focusName=name;
+    cal.focusRevision=revision;
+    cal.hasFocus=false;
+    cal.focusHint.clear();
+    if (name.empty()) return;
+    if (name=="MouthCorner") {cal.focusHint="Choose LeftMouthCorner or RightMouthCorner";return;}
+    if (stage.state.at("scene").at("model")!="portrait") {cal.focusHint="Switch to the portrait model";return;}
+    try {
+        require(stage.model.bindSight(),"Missing occlusion data");
+        output::Report source(stage);
+        source.build();
+        auto &anchors=source.report.at("anchors");
+        if (!anchors.contains(name)) {cal.focusHint="Unknown landmark. Check the anchor name";return;}
+        const auto &pin=anchors.at(name);
+        if (!pin.at("in_frame").get<bool>()) {cal.focusHint="Outside frame";return;}
+        if (!source.mode)
+            source.model.sight.adjust(source.head,source.scene.at("pose"),source.model.jaw.pose.neck,source.angle);
+        output::Measurements(source).measure();
+        cal.focusPoint=output::pair(pin.at("screen"));
+        cal.hasFocus=true;
+        if (!pin.at("blocked_by").empty()) cal.focusHint="Occluded at this angle";
+        else if (!Review::reason(name,pin,source.scene).empty()) cal.focusHint="Reference only";
+        else cal.focusHint=corner?"Use the front view for left and right. Check mirrored images":"Ready to check";
+    } catch (const std::exception &) {
+        cal.focusHint="Cannot preview this point in the current view";
+    }
+}
 } // namespace lc::calibration

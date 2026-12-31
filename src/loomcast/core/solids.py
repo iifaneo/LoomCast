@@ -16,7 +16,7 @@ class Profile:
                 or any(a[0] >= b[0] for a, b in zip(table, table[1:]))
                 or any(min(r[3:]) < 0 for r in table)
                 or any(min(r[3:]) <= 0 for r in table[1:-1])):
-            raise ValueError("截面应自下而上从 -1 排到 1，内部截面半径为正")
+            raise ValueError("Order sections from -1 to 1, bottom to top. Interior radii must be positive")
         self._rows = table
         self._heights = [row[0] for row in table]
         slopes = [tuple((y-x)/(b[0]-a[0]) for x, y in zip(a[1:], b[1:]))
@@ -26,7 +26,7 @@ class Profile:
                for a, b in zip(slopes, slopes[1:])]
         self._tangents = [slopes[0], *mid, slopes[-1]]
         if rear_ratio <= 0 or base >= center:
-            raise ValueError("后颅深度比须为正，颅底须低于颅心")
+            raise ValueError("RearDepthRatio must be positive and SkullBase must lie below CranialCenter")
         self.rear_ratio, self.base, self.center = rear_ratio, base, center
         self._kernel = (native.Loft(self._heights, [r[1:] for r in table], self._tangents, rear_ratio, base, center)
                         if native is not None else None)
@@ -236,15 +236,15 @@ class Jaw:
     """Split the neutral loft at the two jaw pivots and the mouth seam."""
     @classmethod
     def from_tree(cls, tree, *, compact=False):
-        joint = tree.joints.get("下颌")
+        joint = tree.joints.get("Jaw")
         if not joint or not joint["rotation"][0]:
             return None
         return cls(tree, joint, compact=compact)
 
     def __init__(self, tree, joint, *, compact=False):
-        rows = tree.forms["头"].frame.rows
+        rows = tree.forms["Head"].frame.rows
         axis = rotate(rows, (1.,0.,0.))
-        lip = tree.anchors["唇心"]["world"]
+        lip = tree.anchors["LipCenter"]["world"]
         normal = unit(cross(sub(lip,joint["pivot"]), axis))
         # Validation and on-screen previews can avoid the numerical stack.
         # Exports retain the historical BLAS operation order, including the

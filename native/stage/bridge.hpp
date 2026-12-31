@@ -10,7 +10,7 @@ struct Inheritance {
     LPPROC_THREAD_ATTRIBUTE_LIST list=nullptr;
     uintptr_t share(HANDLE h) {
         require(SetHandleInformation(h,HANDLE_FLAG_INHERIT,HANDLE_FLAG_INHERIT)!=FALSE,
-                "无法传送窗口句柄");
+                "Cannot transfer the window handle");
         handles.push_back(h);
         return reinterpret_cast<uintptr_t>(h);
     }
@@ -19,10 +19,10 @@ struct Inheritance {
         InitializeProcThreadAttributeList(nullptr,1,0,&bytes);
         buffer.resize(bytes);
         auto attrs=reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(buffer.data());
-        require(InitializeProcThreadAttributeList(attrs,1,0,&bytes)!=FALSE,"初始化编辑器进程失败");
+        require(InitializeProcThreadAttributeList(attrs,1,0,&bytes)!=FALSE,"Cannot initialize the editor process");
         list=attrs;
         require(UpdateProcThreadAttribute(list,0,PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
-                handles.data(),handles.size()*sizeof(HANDLE),nullptr,nullptr)!=FALSE,"无法配置窗口句柄");
+                handles.data(),handles.size()*sizeof(HANDLE),nullptr,nullptr)!=FALSE,"Cannot configure window handles");
     }
     ~Inheritance() {
         for (HANDLE h:handles) SetHandleInformation(h,HANDLE_FLAG_INHERIT,0);
@@ -39,7 +39,7 @@ struct Bridge {
         packet.reset(CreateFileW(path.c_str(),GENERIC_READ|GENERIC_WRITE,0,nullptr,CREATE_NEW,
                                   FILE_ATTRIBUTE_TEMPORARY|FILE_FLAG_DELETE_ON_CLOSE,nullptr));
         ready.reset(CreateEventW(nullptr,TRUE,FALSE,nullptr));
-        require(packet.valid() && ready.valid(),"无法创建编辑会话");
+        require(packet.valid() && ready.valid(),"Cannot create an editing session");
         visible=false;
         Inheritance pass;
         auto cookie=pass.share(packet.h);
@@ -57,7 +57,7 @@ struct Bridge {
             }
         }
         auto raw=payload.dump();
-        require(raw.size()<=maxMetadata,"窗口状态过大");
+        require(raw.size()<=maxMetadata,"Window state is too large");
         Packet header{{'L','C','0','4'},uint32_t(raw.size()),0};
         packet.write(&header,sizeof header);
         packet.write(raw.data(),header.length);
@@ -70,7 +70,7 @@ struct Bridge {
         wstring exe=root+editorName;
         wstring cmd=L"\""+exe+L"\" --resume-handle "+std::to_wstring(cookie);
         require(CreateProcessW(exe.c_str(),cmd.data(),nullptr,nullptr,TRUE,EXTENDED_STARTUPINFO_PRESENT,
-                nullptr,nullptr,&start.StartupInfo,&child)!=FALSE,"无法启动编辑器");
+                nullptr,nullptr,&start.StartupInfo,&child)!=FALSE,"Cannot launch the editor");
         CloseHandle(child.hThread);
         process.reset(child.hProcess);
         for (auto &peer:ipc.peers) closeSocket(peer.socket);

@@ -8,7 +8,7 @@ inline void textFile(const wstring &path,const string &s,Checksums *sums=nullptr
     OutputFile file;
     create(file,path);
     file.track(sums,path);
-    require(s.size()<=16*1024*1024,"导出数据超过 16 MiB");
+    require(s.size()<=16*1024*1024,"Export data exceeds 16 MiB");
     file.write(s.data(),DWORD(s.size()));
 }
 inline string color(const Pen &pen) {
@@ -22,7 +22,7 @@ inline string color(const Pen &pen) {
 inline string number(double v,bool json=false) {
     char buf[48];
     auto result=std::to_chars(buf,buf+sizeof buf,v,std::chars_format::fixed,4);
-    require(result.ec==std::errc() && std::isfinite(v),"无效的输出坐标");
+    require(result.ec==std::errc() && std::isfinite(v),"Invalid output coordinates");
     auto end=result.ptr;
     while (end[-1]=='0') --end;
     if (end[-1]=='.') end+=json?1:-1;
@@ -88,8 +88,8 @@ inline void svg(const Page &page,const Json &filters,const wstring &folder,bool 
         create(all,path);all.track(sums,path);
         emit(svgHeader(page,"LoomCast Guides",transparent));
     }
-    if (split) require(CreateDirectoryW(layers.c_str(),nullptr)!=FALSE,"无法创建 SVG 图层目录");
-    for (int i=0;i<4;++i) {
+    if (split) require(CreateDirectoryW(layers.c_str(),nullptr)!=FALSE,"Cannot create SVG layer directory");
+    for (int i=0;i<layerCount;++i) {
         auto group=svgGroup(page,i,filters);
         if (layered) emit(group);
         if (split) textFile(layers+L"\\"+wide(splitName(i)),
@@ -100,7 +100,7 @@ inline void svg(const Page &page,const Json &filters,const wstring &folder,bool 
 // Exactly json.dumps(..., sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 // for the public v1 schema. Hashing is independent of indentation and file paths.
 inline string canonical(const Page &page) {
-    string data="{\"height\":"+std::to_string(page.h)+",\"layers\":[\"透视\",\"结构\",\"切面\",\"定位\"],"
+    string data="{\"height\":"+std::to_string(page.h)+",\"layers\":"+Json(layerNames).dump()+","
                 "\"occlusion_mode\":\""+modes[page.mode]+"\",\"paper\":true,\"strokes\":[";
     bool first=true;
     for (auto &line:page.lines) {

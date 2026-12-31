@@ -35,7 +35,7 @@ def dib(exe, root):
     return list(image.size)
 
 
-def run(exe, root, name, width, height, lens="两点"):
+def run(exe, root, name, width, height, lens="two_point"):
     ws = Workspace(root)
     ws.root.mkdir(parents=True, exist_ok=True)
     settings = {"geometry": [-20000, -20000, width, height], "hud_visible": name == "panel",
@@ -95,10 +95,10 @@ def run(exe, root, name, width, height, lens="两点"):
         elif name == "compact":
             assert files == ["guides.png", "guides.psd", "positions.json", "scene.json"]
             psd = PSDImage.open(directory / "guides.psd")
-            assert len(psd) == 5 and psd.size == im.size
+            assert len(psd) == 4 and psd.size == im.size
         else:
-            assert len(files) == 9 and len(list((directory / "layers").glob("*.svg"))) == 4
-        if lens == "两点":
+            assert len(files) == 8 and len(list((directory / "layers").glob("*.svg"))) == 3
+        if lens == "two_point":
             assert session.samples[name]["processes"] == 1
         session.phase = "after"
         time.sleep(.25)
@@ -137,7 +137,7 @@ def drag(exe, root, fmt, original):
         post(hwnd, 0x202, 0, point-round(15*dpi))
         report = wait_for(lambda: (root/"drag-check.json") if (root/"drag-check.json").exists() else None)
         ms = 1000*(time.perf_counter()-start)
-        count = 4 if fmt == "svg_split" else 1
+        count = 3 if fmt == "svg_split" else 1
         assert json.loads(report.read_bytes()) == {"ok": True, "count": count, "format": fmt}
         assert client.stage_get() == state and session.samples["drag"]["processes"] == 1
         out, = (root / ".drag_cache").iterdir()
@@ -152,7 +152,7 @@ def drag(exe, root, fmt, original):
                 with Image.open(file) as a, Image.open(dest) as b:
                     compare_image(a, b)
             elif fmt == "psd":
-                assert compare_psd(file, dest) == 4
+                assert compare_psd(file, dest) == 3
             else:
                 assert file.read_bytes() == dest.read_bytes()
         post(hwnd, 0x10)
@@ -180,7 +180,7 @@ def main():
         cases = [("all", 620, 760), ("panel", 620, 760), ("copy", 620, 760),
                  ("fallback_png", 420, 570), ("compact", 300, 340)]
         if args.compat:
-            cases.append(("orthographic", 620, 760, "等距"))
+            cases.append(("orthographic", 620, 760, "isometric"))
         for case in cases:
             name = case[0]
             test = data[name] = run(exe, root/name, *case)
@@ -189,7 +189,7 @@ def main():
         ws = Workspace(root / "reference")
         output = StageManager().export_current(ws)
         for fmt in ("svg_layered", "svg_split", "psd", "png"):
-            data["drag_" + fmt] = drag(exe, root / ("拖出 " + fmt), fmt, Path(output["out_dir"]))
+            data["drag_" + fmt] = drag(exe, root / ("Drag " + fmt), fmt, Path(output["out_dir"]))
             print(fmt, data["drag_" + fmt]["phases"]["drag"], flush=True)
         args.out.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
 

@@ -82,7 +82,7 @@ cdef class Loft:
                 return None  # a custom meridian needs the full surface normal
             y = samples[i,1]
             if not -1. <= y <= 1.:
-                raise ValueError("放样体截面高度必须在 [-1,1] 内")
+                raise ValueError("Loft section height must be in [-1, 1]")
             self.at(y, v)
             point = transform(rows, Vec(v[0]*size.x, size.y*y, (v[1]+v[3])*size.z))
             out[i,0] = origin.x + point.x

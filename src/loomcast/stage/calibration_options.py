@@ -1,32 +1,65 @@
 """Shared calibration choices for the desktop canvas and editor."""
 
+MOUTH_CORNERS = ("LeftMouthCorner", "RightMouthCorner")
+
 COMMON_LANDMARKS = [
-    "眉心", "鼻尖", "鼻底", "鼻根", "颏点", "嘴角", "唇心", "下唇心",
-    "左内眦", "右内眦", "左外眦", "右外眦",
-    "左虹膜心", "右虹膜心",
-    "左虹膜左", "左虹膜右", "左虹膜上", "左虹膜下",
-    "右虹膜左", "右虹膜右", "右虹膜上", "右虹膜下",
-    "左上睑峰", "右上睑峰", "左下睑低点", "右下睑低点",
-    "左闭合点", "右闭合点",
-    "左下颌角", "右下颌角", "左耳根", "右耳根",
-    "发顶", "颈前", "枕下", "颈根",
+    "Glabella", "NoseTip", "NoseBase", "NoseRoot", "Chin", *MOUTH_CORNERS, "LipCenter", "LowerLipCenter",
+    "LeftInnerCanthus", "RightInnerCanthus", "LeftOuterCanthus", "RightOuterCanthus",
+    "LeftIrisCenter", "RightIrisCenter",
+    "LeftIrisLeft", "LeftIrisRight", "LeftIrisTop", "LeftIrisBottom",
+    "RightIrisLeft", "RightIrisRight", "RightIrisTop", "RightIrisBottom",
+    "LeftUpperLidPeak", "RightUpperLidPeak", "LeftLowerLidLow", "RightLowerLidLow",
+    "LeftClosedPoint", "RightClosedPoint",
+    "LeftJawAngle", "RightJawAngle", "LeftEarRoot", "RightEarRoot",
+    "HairTop", "FrontNeck", "Suboccipital", "NeckRoot",
 ]
 
+POINT_GROUPS = ("observed", "register", "check")
+
+
+def resolve_legacy_corners(views, ask) -> bool:
+    """Only edit staged imports. Esc/Cancel discards the whole staged import."""
+    for index, view in enumerate(views, 1):
+        for group in POINT_GROUPS:
+            pins = view[group]
+            if "MouthCorner" not in pins:
+                continue
+            old = pins["MouthCorner"]
+            title = f"View {index} · {group} · MouthCorner {old}"
+            side = ask(title, "Left and right refer to the neutral front view on paper. They stay fixed as the head turns. Check mirrored images.", MOUTH_CORNERS)
+            if side not in MOUTH_CORNERS:
+                return False
+            existing = next((g for g in POINT_GROUPS if side in view[g]), None)
+            if existing:
+                options = ("Keep imported corner", f"Keep existing {side}")
+                choice = ask(title, f"{side} already has a point. Choose the record to keep.\n"
+                             f"Imported corner · {group} {old}\nExisting {side} · {existing} {view[existing][side]}", options)
+                if choice not in options:
+                    return False
+                if choice == options[1]:
+                    del pins["MouthCorner"]
+                    continue
+                del view[existing][side]
+            # Rename in place in the sequence. Do not pass through click rounding.
+            view[group] = {side if k == "MouthCorner" else k: xy for k, xy in pins.items()}
+    return True
+
+
 ADJUST_PRESETS: dict[str, dict[str, float]] = {
-    "仅检查（不改参）": {},
-    "下颌角 (头.下颌角)": {"头.下颌角[0]": 8.0, "头.下颌角[1]": 0.04, "头.下颌角[2]": 0.02},
-    "外眼角 (头.外眦)": {"头.外眦[0]": 4.0, "头.外眦[1]": 0.025},
-    "内眼角 (头.内眦)": {"头.内眦[0]": 3.0, "头.内眦[1]": 0.02},
-    "外眦退深 (眼.外眦退深比)": {"眼.外眦退深比": 0.25},
-    "鼻尖与眉心 (头.鼻尖 / 头.眉心)": {"头.鼻尖[2]": 0.08, "头.眉心[1]": 0.04},
-    "眼球大小与深度": {"眼.球半径比": 0.1, "眼.球心后退比": 0.08},
-    "虹膜立体角": {"眼.虹膜立体角": 0.12},
-    "上下睑切面角": {"眼.上睑切面角": 6.0, "眼.下睑切面角": 5.0},
-    "眼球位置 (头.眼窝)": {"头.眼窝[0]": 2.0, "头.眼窝[1]": 0.02},
-    "闭眼切面角 (眼.闭合切面角)": {"眼.闭合切面角": 5.0},
-    "上下睑随动比 (眼.上/下睑随动比)": {"眼.上睑随动比": 0.25, "眼.下睑随动比": 0.25},
-    "主睑褶 (眼.睑褶)": {"眼.睑褶[0]": 0.08, "眼.睑褶[1]": 0.04},
-    "头高 (头.半轴[1]，配合 crown 区间)": {"头.半轴[1]": 0.06},
-    "颈宽与颈深 (颈.半轴[0/2]，配合截面)": {"颈.半轴[0]": 0.035, "颈.半轴[2]": 0.035},
-    "发顶高度 (发.顶量[1]，独立发量轮次)": {"发.顶量[1]": 0.05},
+    "Check only": {},
+    "Jaw angle (Head.JawAngle)": {"Head.JawAngle[0]": 8.0, "Head.JawAngle[1]": 0.04, "Head.JawAngle[2]": 0.02},
+    "Outer canthus (Head.OuterCanthus)": {"Head.OuterCanthus[0]": 4.0, "Head.OuterCanthus[1]": 0.025},
+    "Inner canthus (Head.InnerCanthus)": {"Head.InnerCanthus[0]": 3.0, "Head.InnerCanthus[1]": 0.02},
+    "Outer canthus depth (Eye.OuterCanthusDepthRatio)": {"Eye.OuterCanthusDepthRatio": 0.25},
+    "Nose tip and glabella (Head.NoseTip / Head.Glabella)": {"Head.NoseTip[2]": 0.08, "Head.Glabella[1]": 0.04},
+    "Eye size and depth": {"Eye.RadiusRatio": 0.1, "Eye.RecessionRatio": 0.08},
+    "Iris solid angle": {"Eye.IrisSolidAngle": 0.12},
+    "Upper and lower lid angles": {"Eye.UpperLidPlaneAngle": 6.0, "Eye.LowerLidPlaneAngle": 5.0},
+    "Eye socket (Head.EyeSocket)": {"Head.EyeSocket[0]": 2.0, "Head.EyeSocket[1]": 0.02},
+    "Closed lid angle (Eye.ClosedPlaneAngle)": {"Eye.ClosedPlaneAngle": 5.0},
+    "Upper and lower lid follow ratios": {"Eye.UpperLidFollowRatio": 0.25, "Eye.LowerLidFollowRatio": 0.25},
+    "Lid crease (Eye.LidCrease)": {"Eye.LidCrease[0]": 0.08, "Eye.LidCrease[1]": 0.04},
+    "Head height (Head.SemiAxes[1] with crown)": {"Head.SemiAxes[1]": 0.06},
+    "Neck width and depth (Neck.SemiAxes[0/2] with sections)": {"Neck.SemiAxes[0]": 0.035, "Neck.SemiAxes[2]": 0.035},
+    "Hair height (Hair.CrownVolume[1], separate pass)": {"Hair.CrownVolume[1]": 0.05},
 }

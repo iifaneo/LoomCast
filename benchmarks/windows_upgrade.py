@@ -42,7 +42,7 @@ def launch(exe, ws, desktop, *, connected=True, custom=False, expect=None):
     env.pop("LOOMCAST_DESKTOP_EXE", None)
     args = [str(exe)]
     if custom:
-        args.extend(["--dna", "跨版 角色"])
+        args.extend(["--dna", "Cross-version character"])
     if connected:
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
@@ -105,7 +105,7 @@ def originals(ws):
 
 def exercise(args, ws, desktop):
     ws.root.mkdir(exist_ok=True)
-    dna_copy(ws, "基础女", "跨版 角色")
+    dna_copy(ws, "base_female", "Cross-version character")
     settings = {"geometry": [40, 50, 720, 600], "always_on_top": False,
                 "background_mode": "checker", "window_opacity": .76, "drag_format": "psd",
                 "hud_visible": True}
@@ -113,29 +113,29 @@ def exercise(args, ws, desktop):
     config.write_text(json.dumps(settings), encoding="utf-8")
     with launch(args.reference, ws, desktop, custom=True) as old:
         first = old.stage_adjust({"yaw": 13., "pitch": -2., "left_eye_open": .6, "jaw_angle": 4.2})
-        assert first["dna"] == "跨版 角色"
-        old.preset_save(name="原来 01", description="旧版收藏", pinned=True, scope="full")
+        assert first["dna"] == "Cross-version character"
+        old.preset_save(name="Original 01", description="Legacy favorite", pinned=True, scope="full")
     original = originals(ws)
     assert len(original) >= 3
     with launch(args.current, ws, desktop, expect="resident") as new:
-        restored = new.preset_apply("原来 01")
+        restored = new.preset_apply("Original 01")
         assert restored["dna"] == first["dna"]
         equal(first["scene"], restored["scene"])
-        assert preset_get(ws, "原来 01")["description"] == "旧版收藏"
+        assert preset_get(ws, "Original 01")["description"] == "Legacy favorite"
         second = new.stage_adjust({"yaw": -6., "roll": 4., "right_eye_open": .4})
-        new.preset_save(name="新增 02", description="新版收藏", pinned=True, scope="full")
+        new.preset_save(name="New 02", description="New favorite", pinned=True, scope="full")
     assert originals(ws).items() >= original.items()
     both = originals(ws)
     assert len(both) > len(original)
     with launch(args.reference, ws, desktop) as old:
-        restored = old.preset_apply("新增 02")
+        restored = old.preset_apply("New 02")
         assert restored["dna"] == second["dna"]
         equal(second["scene"], restored["scene"])
-        assert preset_get(ws, "新增 02")["description"] == "新版收藏"
+        assert preset_get(ws, "New 02")["description"] == "New favorite"
     with launch(args.current, ws, desktop, connected=False, custom=True) as usage:
         pass
     with launch(args.current, ws, desktop, expect="resident") as new:
-        for name, expected in [("原来 01", first), ("新增 02", second)]:
+        for name, expected in [("Original 01", first), ("New 02", second)]:
             equal(expected["scene"], new.preset_apply(name)["scene"])
     assert originals(ws) == both
     # Supplying a distinct, caller-owned preset payload requires the full
@@ -143,8 +143,8 @@ def exercise(args, ws, desktop):
     # normally finishes handing the session back to the resident window.
     with launch(args.current, ws, desktop, expect="helper") as new:
         data = {"camera": first["scene"]["camera"], "lock_subject_size": first["lock_subject_size"]}
-        new.preset_save(name="调用方 03", scope="camera_only", data=data)
-    equal(data, preset_get(ws, "调用方 03")["data"])
+        new.preset_save(name="Caller 03", scope="camera_only", data=data)
+    equal(data, preset_get(ws, "Caller 03")["data"])
     assert originals(ws).items() >= both.items()
     assert not list(ws.root.rglob("*.tmp"))
     final = json.loads(config.read_bytes())
@@ -170,7 +170,7 @@ def main():
     try:
         desktop.SetThreadDesktop()
         ct.windll.user32.SetThreadDpiAwarenessContext(ct.c_void_p(-4))
-        with tempfile.TemporaryDirectory(dir=args.out.parent, prefix="角色 升级-") as tmp:
+        with tempfile.TemporaryDirectory(dir=args.out.parent, prefix="Character upgrade-") as tmp:
             report = exercise(args, Workspace(Path(tmp).resolve()), name)
         args.out.write_text(json.dumps(report, indent=2), encoding="utf-8")
         print(report)

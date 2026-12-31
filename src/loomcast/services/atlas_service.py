@@ -1,4 +1,5 @@
 """Service wrapper for generating standalone offline HTML landmark atlases."""
+from ..core import identifiers
 from ..core.validation import slug
 from ..errors import VALIDATION_ERROR, LoomCastError
 from ..workspace import Workspace
@@ -14,7 +15,7 @@ def generate_atlas(
 ) -> dict:
     """Generate a single-file offline HTML landmark atlas into <workspace>/atlas/<out_name>.html."""
     if not isinstance(out_name, str) or not out_name.strip():
-        raise LoomCastError(VALIDATION_ERROR, "out_name 不能为空")
+        raise LoomCastError(VALIDATION_ERROR, "out_name cannot be empty")
     stem = out_name.strip()
     if stem.lower().endswith(".html"):
         stem = stem[:-5]
@@ -23,12 +24,14 @@ def generate_atlas(
     except ValueError as exc:
         raise LoomCastError(VALIDATION_ERROR, str(exc), details={"out_name": out_name}) from exc
 
+    dna_primary = identifiers.character(dna_primary)
+    dna_compare = identifiers.character(dna_compare)
     if dna_primary is None and dna_compare is None:
-        names = ["基础女", "基础男"]
+        names = ["base_female", "base_male"]
     elif dna_primary is not None and dna_compare is None:
         names = [dna_primary]
     elif dna_primary is None and dna_compare is not None:
-        names = ["基础女"] if dna_compare == "基础女" else ["基础女", dna_compare]
+        names = ["base_female"] if dna_compare == "base_female" else ["base_female", dna_compare]
     else:
         names = [dna_primary] if dna_compare == dna_primary else [dna_primary, dna_compare]
 

@@ -24,7 +24,7 @@ int runEditor(const Options &opt) {
     STARTUPINFOW startup{sizeof startup};
     PROCESS_INFORMATION info{};
     require(CreateProcessW(path.c_str(),command.data(),nullptr,nullptr,FALSE,0,nullptr,nullptr,
-                &startup,&info)!=FALSE,"无法启动 LoomCast 编辑器");
+                &startup,&info)!=FALSE,"Cannot launch the LoomCast editor");
     CloseHandle(info.hThread);
     WaitForSingleObject(info.hProcess,INFINITE);
     DWORD status;
@@ -74,7 +74,7 @@ struct Window {
     void invalidateFit() {
         if (!cal.draft.is_object()) return;
         cal.invalidate();
-        cal.draft["summary"]="角色已更新，请重新试算";
+        cal.draft["summary"]="Character changed. Fit again";
         cal.save(drafts);
     }
     bool reloadCharacter() {
@@ -100,7 +100,8 @@ struct Window {
         stage=std::move(next);
         return true;
     }
-    Json applyUpdate(bool adjust,const Json &data) {
+    Json applyUpdate(bool adjust,Json data) {
+        identifiers::settings(data);
         const auto &delta=adjust && data.contains("delta")?data.at("delta"):data;
         if (delta.contains("dna") && delta.at("dna").is_string() && delta.at("dna")!=stage.state.at("dna") &&
             (!delta.contains("model") || delta.at("model")==stage.state.at("scene").at("model")) &&
@@ -133,7 +134,7 @@ struct Window {
             bridge.packet.read(&header,sizeof header);
             throw std::runtime_error(bridge.packet.json(header.length).at("error").get<string>());
         }
-        require(code==42,"无法载入工作区角色");
+        require(code==42,"Cannot load workspace character");
         auto meta=stage.model.load(bridge.packet,true);
         stage.state=std::move(meta.at("state"));
         stage.anchor=std::move(meta.at("anchor"));
@@ -142,7 +143,7 @@ struct Window {
     }
     void clipMargins(int bg) {
         int x=integer(raster.ox),y=integer(raster.oy);
-        RECT next{x,y,surface.w-x,surface.h-y};
+        RECT next{x,y,raster.rightEdge,surface.h-y};
         int mode=!bg ? 0 : overlay ? 1 : 2+(toolbar.toast>=0?1:0)+(toolbar.hint>=0?2:0);
         if (panel.visible && mode>=2) mode+=4;
         if (quick.visible && mode>=2) mode+=8;
@@ -165,7 +166,7 @@ struct Window {
             if (panel.visible) include(panel.outer,toolbar.px(22));
             if (cal.ui.visible) include(cal.ui.outer,toolbar.px(22));
             if (quick.visible) include(quick.outer,toolbar.px(20));
-            if (toolbar.hint>=0) include(toolbar.messageRect(raster,toolbar.hint+15,
+            if (toolbar.hint>=0) include(toolbar.messageRect(raster,Toolbar::tooltip(toolbar.hint),
                 toolbar.outer.bottom+toolbar.px(6),toolbar.buttons[toolbar.hint].left),toolbar.px(14));
             if (toolbar.toast>=0) include(toolbar.messageRect(raster,toolbar.toast,
                 surface.h-toolbar.toastHeight),toolbar.px(14));
@@ -244,6 +245,7 @@ struct Window {
                 }
                 if (cal.ui.visible) {
                     if (w<toolbar.px(786) && settings.hud) {settings.hud=false;settings.save(opt);}
+                    calibration::updateLandmark(stage,cal);
                     cal.plan(toolbar,w,h);
                     orderReference(w,h);
                 }
@@ -255,10 +257,12 @@ struct Window {
                     if (panel.tab==3) gallery.plan(panel);
                 } else if (panel.visible) panel.hide();
                 if (gallery.ready && (!panel.visible || panel.tab!=3)) gallery.clear();
+                const int left=cal.ui.visible ? cal.ui.outer.right+toolbar.px(10) : 0;
+                const int right=cal.ui.visible && panel.visible ? w-panel.outer.left+toolbar.px(10) : 0;
                 if (cal.project(stage,rebuild))
-                    raster.plan(cal.preview->drawing,cal.preview->model,stage.state,w,h,toolbar.dpi);
+                    raster.plan(cal.preview->drawing,cal.preview->model,stage.state,w,h,toolbar.dpi,left,right);
                 else {
-                    raster.plan(stage.drawing,stage.model,stage.state,w,h,toolbar.dpi);
+                    raster.plan(stage.drawing,stage.model,stage.state,w,h,toolbar.dpi,left,right);
                     if (cal.showing() && !bridge.active()) PostMessageW(hwnd,switchEditor,1,0);
                 }
                 clipMargins(bg);
@@ -282,7 +286,7 @@ struct Window {
     void notice(const string &s) {
         TextMasks text;
         text.prepare(toolbar.px(12));
-        auto label=text.get(s);
+        auto label=text.get(language::message(s));
         if (!label) return;
         toolbar.notice=*label;
         toast(Toolbar::custom);
@@ -417,6 +421,7 @@ struct Window {
                 stage=std::move(next);
                 retryDna=0;
                 settings=updated;
+                language::chinese=settings.chinese;
                 drafts=std::move(saved);
                 if (!cal.ui.visible) {cal.draft=nullptr;cal.preview.reset();}
                 else if (meta.value("trial",false)) cal.received(drafts,std::move(trial));
@@ -464,15 +469,15 @@ struct Window {
         auto &result=answer["result"]["clipboard"];
         result={{"copied",ok},{"backend","win32"}};
         if (ok) result["bytes"]=size;
-        else result["error"]="剪贴板不可用";
+        else result["error"]="Clipboard unavailable";
     }
     void quickFeedback(const Json &answer,bool save) {
         auto &result=answer.at("result");
         if (save) {
             quick.hide();
-            notice("已导出到 projections/"+result.at("name").get<string>());
+            notice("Exported to projections/"+result.at("name").get<string>());
         } else notice(result.at("clipboard").at("copied").get<bool>()?
-                      "已复制到剪贴板":"剪贴板不可用（已保存 PNG）");
+                      "Copied to clipboard":"Clipboard unavailable (PNG saved)");
     }
     void finishPrint() {
         if (!writer.active()) return;
@@ -481,10 +486,10 @@ struct Window {
         auto answer=std::move(writer.answer);
         if (!writer.error.empty() || answer.is_null()) {
             writer.image=output::ClipboardImage{};
-            if (writer.error.empty()) writer.error="无法完成导出";
+            if (writer.error.empty()) writer.error="Cannot complete export";
             if (writer.sender==output::PrintWorker::Peer)
                 ipc.finishExport({{"ok",false},{"error",{{"code","VALIDATION_ERROR"},{"message",writer.error}}}});
-            else notice("导出失败 · "+writer.error);
+            else notice("Export failed · "+writer.error);
         } else {
             if (writer.copy) copyResult(answer,writer.image);
             if (writer.sender==output::PrintWorker::Peer) ipc.finishExport(answer);
@@ -529,7 +534,7 @@ struct Window {
             try {response=publish(data,sender);}
             catch (const std::exception &) {} // Reuse the editor's validation and errors.
             if (response.is_null()) {beginEdit("quick",std::move(data));return;}
-            if (response.is_discarded()) notice("正在导出…");
+            if (response.is_discarded()) notice("Exporting…");
             else quickFeedback(response,id==QuickExport::Save);
             return;
         }
@@ -599,6 +604,8 @@ struct Window {
         if (cal.ui.visible) return;
         try {
             if (cal.open(stage,opt.root,drafts,surface.w,surface.h)) {
+                if (surface.w<toolbar.px(500))
+                    SetWindowPos(hwnd,nullptr,0,0,toolbar.px(500),surface.h,SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOMOVE);
                 if (surface.w<toolbar.px(786) && settings.hud) {
                     settings.hud=false;
                     settings.save(opt);
@@ -616,7 +623,7 @@ struct Window {
             if (cal.ui.visible && cal.attach(stage,path,surface.w,surface.h)) {
                 auto &ref=cal.image;
                 render();
-                notice("已载入参考图 "+std::to_string(ref.originalW)+" × "+std::to_string(ref.originalH));
+                notice("Loaded reference "+std::to_string(ref.originalW)+" × "+std::to_string(ref.originalH));
                 return;
             }
         } catch (const std::exception &e) {
@@ -642,7 +649,7 @@ struct Window {
         HMENU menu=CreatePopupMenu();
         if (!menu) return -1;
         for (size_t i=0;i<options.size();++i) {
-            auto label=wide(options.at(i));
+            auto label=wide(language::name(options.at(i)));
             for (size_t p=0;(p=label.find(L'&',p))!=wstring::npos;p+=2) label.insert(p,1,L'&');
             AppendMenuW(menu,MF_STRING|(int(i)==current?MF_CHECKED:0),i+1,label.c_str());
         }
@@ -666,7 +673,7 @@ struct Window {
                 cal.invalidate();
             } else if (id==C::Visible) draft["visible"]=!draft.at("visible").get<bool>();
             else if (id==C::Add) {
-                if (stage.state.at("scene").at("model")!="头像") {beginEdit("calibration",{{"tool","add"}});return;}
+                if (stage.state.at("scene").at("model")!="portrait") {beginEdit("calibration",{{"tool","add"}});return;}
                 cal.add(stage);
             } else if (id==C::Views || id==C::Remove) {
                 int pick=cal.index();
@@ -690,23 +697,23 @@ struct Window {
                 if (chosen>=0) draft["landmark"]=choices.at(chosen);
             } else if (id==C::Custom) {
                 string key=draft.at("landmark");
-                if (dialogs::Entry(L"锚点名称",256,diagnostics()).run(hwnd,key)) draft["landmark"]=key;
+                if (dialogs::Entry(L"Anchor name",256,diagnostics()).run(hwnd,key)) draft["landmark"]=identifiers::identifier(key);
             } else if (id==C::Group) {
                 int chosen=calChoice({"observed","register","check"},draft.at("group"));
                 if (chosen>=0) draft["group"]=chosen;
             } else if (id==C::Sigma) {
                 string sigma=Panel::format(draft.at("sigma"),2);
-                if (dialogs::Entry(L"测量误差 σ（0.05–20 像素）",20,diagnostics()).run(hwnd,sigma)) {
+                if (dialogs::Entry(L"Measurement uncertainty σ (0.05–20 px)",20,diagnostics()).run(hwnd,sigma)) {
                     double value=0;
                     auto parsed=std::from_chars(sigma.data(),sigma.data()+sigma.size(),value);
                     require(parsed.ec==std::errc{} && parsed.ptr==sigma.data()+sigma.size() &&
-                            value>=.05 && value<=20.,"σ 需在 0.05–20 之间");
+                            value>=.05 && value<=20.,"σ must be between 0.05 and 20");
                     draft["sigma"]=Controls::decimal(value,2);
                 }
             } else if (id==C::PinList) {
                 vector<string> choices;
                 for (auto g:calibration::groups) for (auto &[name,xy]:cal.current().at(g).items()) {
-                    string label="["+string(g)+"] "+name+" ("+Panel::format(xy.at(0),1)+", "+
+                    string label="["+language::name(g)+"] "+language::tr(name)+" ("+Panel::format(xy.at(0),1)+", "+
                             Panel::format(xy.at(1),1)+")";
                     if (xy.size()>=3) label+=" σ="+Panel::format(xy.at(2),2);
                     choices.push_back(label);
@@ -737,13 +744,13 @@ struct Window {
                 auto &options=cal.catalog.at("adjust");
                 vector<string> choices;
                 for (auto &option:options) choices.push_back(option.at(0));
-                choices.push_back("自定义 adjust JSON");
+                choices.push_back("Custom adjust JSON");
                 int index=id==C::EditAdjust?int(options.size()):calChoice(choices,draft.at("preset"));
                 if (index<0) return;
                 string text;
                 if (index==int(options.size())) {
                     text=draft.at("adjust");
-                    if (!dialogs::Entry(L"自定义 adjust JSON · 参数与最大改变量",262144,diagnostics(),true)
+                    if (!dialogs::Entry(L"Custom adjust JSON · Fields and maximum changes",262144,diagnostics(),true)
                             .run(hwnd,text)) return;
                 } else text=options.at(index).at(1);
                 draft["preset"]=index;
@@ -755,16 +762,16 @@ struct Window {
             } else if (id==C::Preview) draft["preview"]=!draft.at("preview").get<bool>();
             else if (id==C::SaveCopy) {
                 if (!fileCurrent() && !reloadCharacter()) {beginEdit("reload");return;}
-                if (!draft.at("candidate").is_object()) {notice("请先完成有参数变化的试算");return;}
+                if (!draft.at("candidate").is_object()) {notice("Run a trial fit that changes at least one value");return;}
                 string name=draft.at("dest");
-                if (!dialogs::Entry(L"写入新副本 · 请输入未使用的名称",120,diagnostics()).run(hwnd,name)) return;
+                if (!dialogs::Entry(L"Save a new copy · Enter an unused name",120,diagnostics()).run(hwnd,name)) return;
                 draft["dest"]=name;
                 if (!workspace::saveCopy(stage,opt,cal,name)) {
                     beginEdit("calibration",{{"tool","advanced"}});
                     return;
                 }
                 render();
-                notice("已保存到 dna/"+name+".json");
+                notice("Saved to dna/"+name+".json");
                 return;
             } else if (id==C::Import || id==C::Export) {
                 bool save=id==C::Export;
@@ -772,10 +779,11 @@ struct Window {
                 if (path.empty()) return;
                 if (save) {
                     calibration::exportMeasurements(stage,cal,path,!diagnostics());
-                    notice("已导出量取 JSON");
+                    notice("Exported measurements");
                 } else {
-                    if (!calibration::importMeasurements(stage,cal,opt,path)) {
-                        if (diagnostics()) {notice("请在完整编辑器中导入");return;}
+                    auto ask=[&](const vector<string> &choices){return calChoice(choices,-1);};
+                    if (!calibration::importMeasurements(stage,cal,opt,path,ask)) {
+                        if (diagnostics()) {notice("Import this file in the full editor");return;}
                         beginEdit("calibration",{{"tool","import"},{"file",utf8(path)}});
                         return;
                     }
@@ -806,7 +814,7 @@ struct Window {
                 if (id==C::Check) {
                     for (auto &v:cal.views()) if (v.at("observed").empty() && v.at("register").empty() && v.at("check").empty()) {
                         cal.invalidate();
-                        string error="检查失败：需要 observed、register、check 或 crown 中至少一类量取依据";
+                        string error="Check failed. Supply observed, register, check or crown";
                         draft["summary"]=error;
                         notice(error);
                         return;
@@ -855,13 +863,22 @@ struct Window {
             stage.state["background_mode"]=backgrounds[settings.background];
             settings.save(opt); stage.changed(); render(false);break;
         case 6: SendMessageW(hwnd,WM_CLOSE,0,0);break;
+        case Toolbar::languageButton:
+            settings.chinese=!settings.chinese;
+            language::chinese=settings.chinese;
+            toolbar.load(opt.root+L"geometry\\",GetDpiForWindow(hwnd));
+            toolbar.hint=toolbar.toast=-1;
+            regionMode=-1;
+            settings.save(opt);
+            render(false);
+            break;
         }
     }
     void menu() {
         HMENU popup=CreatePopupMenu();
-        const wchar_t *captions[]={L"分层 SVG  ·  AI / Affinity / Inkscape",
-            L"拆分 4 个 SVG  ·  CSP",L"分层 PSD  ·  PS / Procreate",L"透明 PNG"};
-        for (int i=0;i<4;++i) AppendMenuW(popup,MF_STRING|(settings.format==i ? MF_CHECKED : 0),i+1,captions[i]);
+        const wchar_t *captions[]={L"Layered SVG  ·  AI / Affinity / Inkscape",
+            L"3 separate SVGs  ·  CSP",L"Layered PSD  ·  PS / Procreate",L"Transparent PNG"};
+        for (int i=0;i<4;++i) AppendMenuW(popup,MF_STRING|(settings.format==i ? MF_CHECKED : 0),i+1,language::translated(captions[i]).c_str());
         POINT p; GetCursorPos(&p);
         int selected=TrackPopupMenu(popup,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,hwnd,nullptr);
         DestroyMenu(popup);
@@ -879,7 +896,7 @@ struct Window {
             options=controls.spec.at("lens_names").get<vector<string>>();
         } else if (id==Panel::ModelChoice) {
             selected=stage.state.at("scene").at("model");
-            options={"头像","手部","半身","全身"};
+            options={"portrait","hand","half_body","full_body"};
         } else {
             selected=stage.state.at("dna");
             options=controls.spec.at("templates").get<vector<string>>();
@@ -895,7 +912,7 @@ struct Window {
                         if (name.size()<=5 || name.size()>125) continue;
                         try {
                             auto label=utf8(name.substr(0,name.size()-5));
-                            if (std::find(options.begin(),options.end(),label)==options.end()) options.push_back(label);
+                            if (std::find(options.begin(),options.end(),identifiers::character(label))==options.end()) options.push_back(label);
                         } catch (const std::exception &) {}
                     } while (FindNextFileW(search,&file));
                     FindClose(search);
@@ -905,7 +922,7 @@ struct Window {
         HMENU popup=CreatePopupMenu();
         if (!popup) return;
         for (size_t i=0;i<options.size();++i) {
-            auto label=wide(options[i]);
+            auto label=wide(id==Panel::Dna?language::character(options[i]):language::name(options[i]));
             for (size_t p=0;(p=label.find(L'&',p))!=wstring::npos;p+=2) label.insert(p,1,L'&');
             AppendMenuW(popup,MF_STRING|(options[i]==selected?MF_CHECKED:0),i+1,label.c_str());
         }
@@ -935,8 +952,8 @@ struct Window {
         HMENU menu=CreatePopupMenu();
         if (!menu) return current;
         for (int i=0;i<count;++i) {
-            auto label=filter && !i?wstring(L"全部类型"):wide(presets::captions[i-int(filter)]);
-            AppendMenuW(menu,MF_STRING|(i==current?MF_CHECKED:0),i+1,label.c_str());
+            auto label=filter && !i?wstring(L"All types"):wide(presets::captions[i-int(filter)]);
+            AppendMenuW(menu,MF_STRING|(i==current?MF_CHECKED:0),i+1,language::translated(label).c_str());
         }
         POINT p{};GetCursorPos(&p);
         int choice=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_RIGHTBUTTON,p.x,p.y,0,hwnd,nullptr);
@@ -948,8 +965,8 @@ struct Window {
         if (panel.tab!=3 || !gallery.ready) return;
         string feedback;
         try {
-            if (id==G::Name) dialogs::Entry(L"预设名称",120,diagnostics()).run(hwnd,gallery.name);
-            else if (id==G::Description) dialogs::Entry(L"备注（可选）",32767,diagnostics()).run(hwnd,gallery.description);
+            if (id==G::Name) dialogs::Entry(L"Preset name",120,diagnostics()).run(hwnd,gallery.name);
+            else if (id==G::Description) dialogs::Entry(L"Notes (optional)",32767,diagnostics()).run(hwnd,gallery.description);
             else if (id==G::Scope) gallery.selection=presetChoice(false,gallery.selection);
             else if (id==G::Filter || id==G::Pinned || id==G::Refresh) {
                 if (id==G::Filter) gallery.filter=presetChoice(true,gallery.filter);
@@ -958,10 +975,10 @@ struct Window {
                 if (id==G::Refresh || (!gallery.loading() && !gallery.watch.current())) gallery.clear();
                 else gallery.selectRows();
             } else if (id==G::Save) {
-                require(!gallery.name.empty(),"请先输入预设名称");
+                require(!gallery.name.empty(),"Enter a preset name");
                 if (!fileCurrent() && !reloadCharacter()) {beginEdit("reload");return;}
                 presets::Paths(opt.workspace,true).save(stage,gallery.name,gallery.selection,gallery.description,false);
-                feedback="已保存预设「"+gallery.name+"」";
+                feedback="Saved preset “"+gallery.name+"”";
                 gallery.name.clear();gallery.description.clear();
                 panel.scroll=0;gallery.clear();
             } else if (id>=G::First) {
@@ -973,22 +990,22 @@ struct Window {
                     try {applied=applyPreset(presets::Paths(opt.workspace).get(name));}
                     catch (const std::exception &) {}
                     if (!applied) {beginEdit("preset",{{"name",name}});return;}
-                    feedback="已应用预设「"+name+"」";
+                    feedback="Applied preset “"+name+"”";
                 } else if (key==G::Pin) presets::Paths(opt.workspace).pin(name,!card.pinned);
                 else if (key==G::Update) {
                     if (!fileCurrent() && !reloadCharacter()) {beginEdit("reload");return;}
                     presets::Paths(opt.workspace).save(stage,name,card.scopeId,nullptr,true);
-                    feedback="已覆盖预设「"+name+"」";
+                    feedback="Updated preset “"+name+"”";
                 } else if (key==G::Rename) {
                     string next=name;
-                    if (!dialogs::Entry(L"重命名预设",120,diagnostics()).run(hwnd,next) || next==name) return;
+                    if (!dialogs::Entry(L"Rename preset",120,diagnostics()).run(hwnd,next) || next==name) return;
                     presets::Paths(opt.workspace).rename(name,next);
-                    feedback="已重命名为「"+next+"」";
+                    feedback="Renamed to “"+next+"”";
                 } else if (key==G::Delete) {
-                    if (diagnostics() || MessageBoxW(hwnd,(L"确定删除预设「"+wide(name)+L"」及其缩略图吗？").c_str(),
-                                L"删除预设",MB_ICONWARNING|MB_YESNO|MB_DEFBUTTON2)!=IDYES) return;
+                    if (diagnostics() || MessageBoxW(hwnd,(language::translated(L"Delete preset “")+wide(name)+language::translated(L"” and its thumbnail?")).c_str(),
+                                language::translated(L"Delete preset").c_str(),MB_ICONWARNING|MB_YESNO|MB_DEFBUTTON2)!=IDYES) return;
                     presets::Paths(opt.workspace).erase(name);
-                    feedback="已删除预设「"+name+"」";
+                    feedback="Deleted preset “"+name+"”";
                 }
                 if (key!=G::Apply) gallery.clear();
             }
@@ -1020,8 +1037,8 @@ struct Window {
         } else if (id==Panel::Pens) panel.pens=!panel.pens;
         else if (id>=Panel::Profile && id<Panel::Layer)
             delta["view_profile"]=controls.spec.at("profile_labels").at(id-Panel::Profile).at(0);
-        else if (id>=Panel::Layer && id<Panel::PenChoice) panel.layer(stage,id-Panel::Layer,alt);
-        else if (id>=Panel::PenChoice && id<Panel::Occlusion) {
+        else if (id>=Panel::Layer && id<Panel::Layer+layerCount) panel.layer(stage,id-Panel::Layer,alt);
+        else if (id>=Panel::PenChoice && id<Panel::Occlusion && id-Panel::PenChoice<int(stage.model.pens.size())) {
             auto name=stage.model.pens.at(id-Panel::PenChoice).name;
             delta["pen_visibility"]={{name,!stage.state.at("pen_visibility").at(name).get<bool>()}};
         } else if (id>=Panel::Occlusion && id<Panel::Linked) {
@@ -1031,19 +1048,6 @@ struct Window {
         else if (id>=Panel::Gaze && id<Panel::Pad) {
             const char *modes[]={"straight","camera","target"};
             panel.adjustment(stage,{{"gaze_mode",modes[id-Panel::Gaze]}});
-            render();
-            return;
-        } else if (id>=Panel::Detail && id<Panel::Track) {
-            auto &scene=stage.state.at("scene");
-            auto &names=controls.spec.at("details").at(scene.at("model").get_ref<const string&>());
-            auto selected=scene.value("detail_marks",Json::array());
-            Json marked=Json::array();
-            for (int i=0;i<int(names.size());++i) {
-                auto &name=names[i];
-                bool on=std::find(selected.begin(),selected.end(),name)!=selected.end();
-                if (on!=(i==id-Panel::Detail)) marked.push_back(name);
-            }
-            panel.adjustment(stage,{{"detail_marks",marked}});
             render();
             return;
         } else if (id>=Panel::Numeric && id<Panel::Caption) panel.beginNumeric(id-Panel::Numeric);
@@ -1123,8 +1127,9 @@ struct Window {
         return true;
     }
     void keys(WPARAM k) {
-        if (panel.editing>=0) {panelKey(k);return;}
         bool ctrl=(GetKeyState(VK_CONTROL)&0x8000)!=0,shift=(GetKeyState(VK_SHIFT)&0x8000)!=0;
+        if (ctrl && shift && k=='L') {button(Toolbar::languageButton);return;}
+        if (panel.editing>=0) {panelKey(k);return;}
         if (ctrl && shift) {
             if (k=='C') button(2);
             if (k=='T' && !pinHot) togglePin();
@@ -1137,7 +1142,7 @@ struct Window {
             }
             if (k=='C') quickButton(-1);
         } else if (!shift) {
-            if (k>= '1' && k<='4') {stage.layer(int(k)-'1');render(false);}
+            if (k>='1' && k<'1'+layerCount) {stage.layer(int(k)-'1');render(false);}
             if (k==VK_TAB) button(1);
             if (k=='R') {
                 if (stage.restore(opt.root)) {render();toast(13);}
@@ -1213,16 +1218,16 @@ struct Window {
         try {paths=drag::prepare(stage,opt.workspace,settings.format);}
         catch (const std::exception &e) {
             if (!stage.model.editable()) beginEdit("drag");
-            else notice(string("拖出失败 · ")+e.what());
+            else notice(string("Drag failed · ")+e.what());
             return;
         }
         if (paths.empty()) {beginEdit("drag");return;}
-        notice("拖出 "+std::to_string(paths.size())+" 个文件 ("+formats[settings.format]+")");
+        notice("Dragged "+std::to_string(paths.size())+" file(s) ("+formats[settings.format]+")");
         dragging=true;
         bool ok=false;
         try {ok=drag::start(paths,diagnostics());} catch (const std::exception &) {}
         dragging=false;
-        if (!ok) notice("无法启动拖出，文件已保存到 .drag_cache");
+        if (!ok) notice("Cannot start drag. Files saved to .drag_cache");
         if (diagnostics()) writeJson(opt.workspace+L"\\drag-check.json",
             {{"ok",ok},{"count",paths.size()},{"format",formats[settings.format]}});
     }
@@ -1318,10 +1323,10 @@ struct Window {
             options.name=L"clipboard_sample";
             output::ClipboardImage image;
             auto result=output::publish(stage,opt.workspace,options,&image);
-            require(!result.is_null(),"此样本需要兼容计算");
+            require(!result.is_null(),"This sample requires the compatibility engine");
             for (bool alpha:{false,true}) {
                 output::Bytes dib(output::dibLength(image,alpha));
-                require(output::makeDib(image,alpha,dib.data()),"剪贴板格式转换失败");
+                require(output::makeDib(image,alpha,dib.data()),"Cannot convert clipboard format");
                 Handle file;
                 output::create(file,opt.workspace+(alpha?L"\\rgba.dib":L"\\rgb.dib"));
                 output::write(file,dib);
@@ -1377,7 +1382,7 @@ struct Window {
         case WM_DESTROY:hotkeys(false);PostQuitMessage(0);return 0;
         case WM_GETMINMAXINFO:{
             auto &mm=*reinterpret_cast<MINMAXINFO*>(l);
-            mm.ptMinTrackSize={toolbar.px(300),toolbar.px(340)};return 0;
+            mm.ptMinTrackSize={toolbar.px(cal.ui.visible?500:300),toolbar.px(340)};return 0;
         }
         case WM_SIZE:if (ready && w!=SIZE_MINIMIZED) render(false);return 0;
         case WM_DPICHANGED: {
@@ -1460,6 +1465,8 @@ struct Window {
                 state["decoded"]={cal.image.w,cal.image.h,cal.image.orientation};
                 state["origin"]={raster.ox,raster.oy,raster.scale};
                 state["picking"]=cal.picking;
+                state["landmark_hint"]=cal.focusHint;
+                state["landmark_xy"]=cal.hasFocus ? Json::array({cal.focusPoint.x,cal.focusPoint.y}) : Json(nullptr);
                 writeJson(opt.workspace+L"\\inspect-pins.json",state);
             }
             return 0;
@@ -1533,6 +1540,7 @@ struct Window {
         opt.parse(__argc,__wargv);
         if (opt.inspectTrial) {inspectTrial(opt);return 0;}
         settings.load(opt);
+        language::chinese=settings.chinese;
         quick.visible=opt.inspectExport;
         if (opt.inspectPanel>=0) {settings.hud=true;panel.tab=opt.inspectPanel;panel.pens=true;}
         if (opt.editor) return runEditor(opt);
@@ -1545,10 +1553,11 @@ struct Window {
         }
         if (opt.inspectControls) {
             auto updates=readJson(opt.workspace+L"\\inspect-update.json");
-            require(updates.is_array() && updates.size()<=256,"无效的画布操作");
+            require(updates.is_array() && updates.size()<=256,"Invalid canvas action");
             for (auto &delta:updates) {
+                identifiers::settings(delta);
                 auto result=controls.apply(stage,opt.root,true,{{"delta",delta}});
-                require(!result.is_null() && result.at("ok")==true,"画布操作无法执行");
+                require(!result.is_null() && result.at("ok")==true,"Cannot perform canvas action");
                 stage.project();
             }
         }
@@ -1556,11 +1565,11 @@ struct Window {
         wc.hInstance=instance; wc.lpfnWndProc=dispatch;wc.style=CS_DBLCLKS;
         wc.lpszClassName=L"LoomCastStage"; wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
         wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(101));
-        require(RegisterClassW(&wc)!=0,"无法注册窗口");
+        require(RegisterClassW(&wc)!=0,"Cannot register the window");
         RECT rect=settings.geometry(monitorScale({settings.x,settings.y}),diagnostics());
         require(CreateWindowExW(WS_EX_LAYERED|WS_EX_ACCEPTFILES|WS_EX_APPWINDOW,wc.lpszClassName,
                 L"LoomCast",WS_POPUP,rect.left,rect.top,rect.right-rect.left,rect.bottom-rect.top,
-                nullptr,nullptr,instance,this)!=nullptr,"无法创建窗口");
+                nullptr,nullptr,instance,this)!=nullptr,"Cannot create the window");
         adjustPosition(true);
         if (opt.enabled) ipc.start(hwnd,opt.workspace,opt.port);
         hotkeys(true);

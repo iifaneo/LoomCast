@@ -54,7 +54,7 @@ def exercise(exe, root, count):
             return json.loads(path.read_bytes())
 
         def image_test(suffix, size, turn, i):
-            file = root / f"标定 {i:02d}.{suffix}"
+            file = root / f"Calibration {i:02d}.{suffix}"
             write_image(file, size, turn, 120+i % 70)
             rev = client.stage_get()["revision"]
             drop(hwnd, file)

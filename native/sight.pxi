@@ -92,7 +92,7 @@ cdef class Sight:
 
     def __cinit__(self, cam, forms, jaw):
         self.camera = Project(cam,1,1)
-        self.bodies = [Body(form,name=="头",jaw) for name,form in forms.items()]
+        self.bodies = [Body(form,name=="Head",jaw) for name,form in forms.items()]
 
     @cython.cdivision(True)
     cdef inline Vec ray(self, Vec end) noexcept nogil:

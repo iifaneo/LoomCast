@@ -3,8 +3,9 @@ from pathlib import Path
 import shutil
 import uuid
 
+from ..core import identifiers
 from ..core.face_metrics import summary as face_summary
-from ..core.guide_styles import OCCLUSION_MODES, resolve_display_filters
+from ..core.guide_styles import OCCLUSION_MODES, current_display_settings, resolve_display_filters
 from ..core.projection import compile_projection
 from ..core.scene import camera_settings, make_scene
 from ..core.validation import file_sha256, fingerprint, number, read_json, slug, write_bytes_atomic, write_json
@@ -19,14 +20,14 @@ RESERVED_PREVIEW_NAMES = frozenset(("guides",))
 
 def _validate_size(size) -> tuple[int, int]:
     if not isinstance(size, (list, tuple)) or len(size) != 2:
-        raise LoomCastError(VALIDATION_ERROR, "size 须为 [width, height] 两个整数")
+        raise LoomCastError(VALIDATION_ERROR, "Supply two integers for size [width, height]")
     try:
         w = int(number(size[0], 1, 16384, "width", integer=True))
         h = int(number(size[1], 1, 16384, "height", integer=True))
     except ValueError as exc:
         raise LoomCastError(VALIDATION_ERROR, str(exc)) from exc
     if w * h > 40_000_000:
-        raise LoomCastError(VALIDATION_ERROR, "画布像素总数不能超过 4000 万")
+        raise LoomCastError(VALIDATION_ERROR, "The canvas cannot exceed 40 million pixels")
     return w, h
 
 
@@ -48,12 +49,12 @@ def scene_init(
     result = {"scene": scene, "size": [w, h]}
     if output_path is not None:
         if workspace is None:
-            raise LoomCastError(VALIDATION_ERROR, "写入 scene.json 需要指定 workspace")
+            raise LoomCastError(VALIDATION_ERROR, "Specify a workspace to write scene.json")
         raw = Path(output_path)
         target = raw.resolve() if raw.is_absolute() else workspace.safe_path(*raw.parts)
         if not target.is_relative_to(workspace.root):
             from ..errors import SANDBOX_VIOLATION
-            raise LoomCastError(SANDBOX_VIOLATION, f"output_path 位于工作区之外: {output_path}")
+            raise LoomCastError(SANDBOX_VIOLATION, f"output_path is outside the workspace at {output_path}")
         write_json(target, scene)
         result["output_path"] = str(target)
     return result
@@ -80,46 +81,49 @@ def project_guides(
 ) -> dict:
     w, h = _validate_size(size)
     if not formats or not isinstance(formats, (list, tuple)):
-        raise LoomCastError(VALIDATION_ERROR, "formats 须为非空数组")
+        raise LoomCastError(VALIDATION_ERROR, "formats must be a nonempty array")
     unknown_fmt = set(formats) - VALID_FORMATS
     if unknown_fmt:
         raise LoomCastError(
             VALIDATION_ERROR,
-            f"未知导出格式: {sorted(unknown_fmt)}",
-            hint=f"可选格式: {sorted(VALID_FORMATS)}",
+            f"Unknown export formats {sorted(unknown_fmt)}",
+            hint=f"Choose from {sorted(VALID_FORMATS)}",
         )
     if occlusion_mode not in OCCLUSION_MODES:
-        raise LoomCastError(VALIDATION_ERROR, f"occlusion_mode 须为 {OCCLUSION_MODES} 之一")
+        raise LoomCastError(VALIDATION_ERROR, f"Choose an occlusion_mode from {OCCLUSION_MODES}")
     if type(transparent) is not bool:
-        raise LoomCastError(VALIDATION_ERROR, "transparent 须为布尔值")
+        raise LoomCastError(VALIDATION_ERROR, "transparent must be a boolean")
     try:
         scale_i = int(number(scale, 1, 4, "scale", integer=True))
     except ValueError as exc:
         raise LoomCastError(VALIDATION_ERROR, str(exc)) from exc
     if not isinstance(scene, dict):
-        raise LoomCastError(VALIDATION_ERROR, "scene 须为 JSON 对象")
+        raise LoomCastError(VALIDATION_ERROR, "scene must be a JSON object")
     for req_key, expected_t in (("model", str), ("pose", dict), ("camera", dict)):
         if req_key not in scene or not isinstance(scene[req_key], expected_t):
-            raise LoomCastError(VALIDATION_ERROR, f"scene 缺少合法的 {req_key} 字段")
+            raise LoomCastError(VALIDATION_ERROR, f"scene requires a valid {req_key}")
     try:
         safe_name = slug(name)
     except ValueError as exc:
         raise LoomCastError(
             VALIDATION_ERROR,
             str(exc),
-            hint="目录名仅使用中英文、数字、空格、下划线或短横线，最长 60 字符。",
+            hint="Use up to 60 English letters, Chinese characters, digits, spaces, underscores or hyphens for directory names.",
             details={"name": name},
         ) from exc
     final_dir = workspace.safe_under(workspace.projections_dir, safe_name)
     if final_dir.exists():
         raise LoomCastError(
             CONFLICT_OR_EXISTS,
-            f"目标目录已存在: {safe_name}",
-            hint="请换一个输出名称，避免覆盖历史投影快照。",
+            f"Output directory {safe_name} already exists",
+            hint="Choose another output name to keep the existing projection.",
             details={"path": str(final_dir)},
         )
 
     try:
+        scene = identifiers.settings(scene)
+        dna = identifiers.character(dna)
+        lens_override = identifiers.identifier(lens_override)
         filters = resolve_display_filters(
             view_profile=view_profile,
             layer_visibility=layer_visibility,
@@ -233,8 +237,8 @@ def project_guides(
         if final_dir.exists():
             raise LoomCastError(
                 CONFLICT_OR_EXISTS,
-                f"目标目录已存在: {safe_name}",
-                hint="请换一个输出名称，避免覆盖历史投影快照。",
+                f"Output directory {safe_name} already exists",
+                hint="Choose another output name to keep the existing projection.",
                 details={"path": str(final_dir)},
             )
         staging_dir.rename(final_dir)
@@ -246,7 +250,7 @@ def project_guides(
 
     face_info = None
     pins = snap["projection"]["anchors"]
-    if "左上睑峰" in pins and "右上睑峰" in pins and "左耳根" in pins and "右耳根" in pins:
+    if "LeftUpperLidPeak" in pins and "RightUpperLidPeak" in pins and "LeftEarRoot" in pins and "RightEarRoot" in pins:
         try:
             face_info = face_summary(snap["projection"])
         except (KeyError, ValueError):
@@ -287,10 +291,14 @@ def query_landmarks(
     pdir = workspace.resolve_projection_dir(projection_dir)
     pos_path = pdir / "positions.json"
     if not pos_path.is_file():
-        raise LoomCastError(VALIDATION_ERROR, f"投影目录缺少 positions.json: {pdir}")
-    data = read_json(pos_path)
+        raise LoomCastError(VALIDATION_ERROR, f"Missing positions.json in {pdir}")
+    data = identifiers.settings(read_json(pos_path))
     proj = data["projection"]
-    raw_anchors = proj["anchors"]
+    raw_anchors = identifiers.anchors(proj["anchors"])
+    if parts:
+        parts = [identifiers.identifier(p) for p in parts]
+    if groups:
+        groups = [identifiers.identifier(g) for g in groups]
     selected: dict[str, dict] = {}
     for key, anchor in raw_anchors.items():
         if in_frame_only and not anchor.get("in_frame"):
@@ -332,11 +340,11 @@ def render_guide_preview(
     pdir = workspace.resolve_projection_dir(projection_dir)
     pos_path = pdir / "positions.json"
     if not pos_path.is_file():
-        raise LoomCastError(VALIDATION_ERROR, f"投影目录缺少 positions.json: {pdir}")
-    data = read_json(pos_path)
+        raise LoomCastError(VALIDATION_ERROR, f"Missing positions.json in {pdir}")
+    data = identifiers.settings(read_json(pos_path))
     ir_path = pdir / "guides_ir.json"
     if ir_path.is_file():
-        ir = read_json(ir_path)
+        ir = identifiers.guide_ir(read_json(ir_path))
     else:
         dna_snapshot = data.get("dna_snapshot")
         if isinstance(dna_snapshot, dict):
@@ -347,8 +355,8 @@ def render_guide_preview(
             if recorded_fp and fingerprint(dna_data) != recorded_fp:
                 raise LoomCastError(
                     CONFLICT_OR_EXISTS,
-                    "该投影目录未保存 guides_ir.json 且角色 DNA 已变更，无法复原原始预览。",
-                    hint="请重新导出（包含 ir 格式）后再生成预览。",
+                    "This projection lacks guides_ir.json and the DNA has changed. The original preview cannot be reconstructed.",
+                    hint="Export again with the ir format before rendering a preview.",
                 )
         w, h = data["size"]
         filters = data.get("display_filters", {})
@@ -367,7 +375,7 @@ def render_guide_preview(
         except ValueError as exc:
             raise LoomCastError(VALIDATION_ERROR, str(exc)) from exc
 
-    saved_filters = data.get("display_filters", {})
+    saved_filters = current_display_settings(data.get("display_filters", {}))
     eff_view_profile = view_profile if view_profile is not None else saved_filters.get("view_profile")
     if pen_visibility is not None:
         eff_pen_vis = pen_visibility
@@ -387,8 +395,8 @@ def render_guide_preview(
         if safe_out.lower() in RESERVED_PREVIEW_NAMES:
             raise LoomCastError(
                 CONFLICT_OR_EXISTS,
-                f"预览文件名 {safe_out!r} 与正式导出文件保留名冲突，禁止覆盖 guides.png。",
-                hint="请使用其他 out_name，或省略该参数以输出 preview.png。",
+                f"Preview name {safe_out!r} is reserved for guides.png",
+                hint="Use another out_name or omit it to write preview.png.",
                 details={"out_name": safe_out},
             )
         out_path = workspace.safe_under(pdir, safe_out + ".png")

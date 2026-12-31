@@ -1,84 +1,432 @@
 {
   "version": 1,
-  "description": "Shared Chinese/English camera, framing, expression, and display vocabulary for MCP Agents.",
+  "description": "Camera, framing, expression and display terms for LoomCast MCP clients. Angles are in degrees.",
   "sign_conventions": {
-    "yaw_deg": "正值向右转（观察者看到角色左侧面），负值向左转（观察者看到角色右侧面）",
-    "pitch_deg": "正值俯视（机位高于目标），负值仰视（机位低于目标）",
-    "roll_deg": "正值逆时针滚转画面，负值顺时针滚转画面",
-    "focal_35mm_formula": "f_35mm = 12 / tan(fov_y / 2)（按 35mm 全画幅竖向高度 24mm 换算）"
+    "yaw_deg": "Positive turns right to reveal the character's left side. Negative turns left to reveal the right side.",
+    "pitch_deg": "Positive looks down from above the target. Negative looks up from below it.",
+    "roll_deg": "Positive rolls the image counterclockwise. Negative rolls clockwise.",
+    "focal_35mm_formula": "f_35mm = 12 / tan(fov_y / 2) for a 24 mm full-frame sensor height. Convert degrees to radians before evaluating tan."
   },
   "yaw_presets": {
-    "正面": {"yaw": 0, "aliases": ["front", "正视", "平正"]},
-    "微侧脸": {"yaw": 15, "aliases": ["slight_turn", "轻侧", "微转"]},
-    "四分之三侧脸": {"yaw": 35, "aliases": ["three_quarter", "3/4侧脸", "3/4", "半侧脸", "斜侧"]},
-    "大侧脸": {"yaw": 60, "aliases": ["steep_three_quarter", "大半侧"]},
-    "正侧面": {"yaw": 90, "aliases": ["profile", "侧脸", "正侧", "侧视"]},
-    "背斜": {"yaw": 145, "aliases": ["back_three_quarter", "背侧", "后斜"]},
-    "背面": {"yaw": 180, "aliases": ["back", "正背", "后视"]}
+    "front": {
+      "yaw": 0,
+      "aliases": [
+        "front",
+        "straight on"
+      ]
+    },
+    "slight_turn": {
+      "yaw": 15,
+      "aliases": [
+        "slight_turn",
+        "slight turn"
+      ]
+    },
+    "three_quarter": {
+      "yaw": 35,
+      "aliases": [
+        "three_quarter",
+        "3/4 view",
+        "3/4"
+      ]
+    },
+    "steep_three_quarter": {
+      "yaw": 60,
+      "aliases": [
+        "steep_three_quarter",
+        "steep turn"
+      ]
+    },
+    "profile": {
+      "yaw": 90,
+      "aliases": [
+        "profile",
+        "side view"
+      ]
+    },
+    "back_three_quarter": {
+      "yaw": 145,
+      "aliases": [
+        "back_three_quarter",
+        "rear oblique"
+      ]
+    },
+    "back": {
+      "yaw": 180,
+      "aliases": [
+        "back",
+        "rear view"
+      ]
+    }
   },
   "pitch_presets": {
-    "平视": {"pitch": 0, "aliases": ["eye_level", "水平"]},
-    "微俯拍": {"pitch": 15, "aliases": ["slight_high", "微俯视", "轻俯"]},
-    "俯视": {"pitch": 40, "aliases": ["high_angle", "高俯视", "俯拍"]},
-    "鸟瞰": {"pitch": 68, "aliases": ["birds_eye", "高空俯拍"]},
-    "正上方": {"pitch": 90, "aliases": ["top_down", "顶视"]},
-    "微仰视": {"pitch": -15, "aliases": ["slight_low", "微仰拍", "轻仰"]},
-    "仰视": {"pitch": -32, "aliases": ["low_angle", "低机位仰视", "仰拍"]},
-    "虫视": {"pitch": -60, "aliases": ["worms_eye", "极端仰视"]},
-    "正下方": {"pitch": -90, "aliases": ["bottom_up", "底视"]}
+    "eye_level": {
+      "pitch": 0,
+      "aliases": [
+        "eye_level",
+        "level"
+      ]
+    },
+    "slight_high": {
+      "pitch": 15,
+      "aliases": [
+        "slight_high",
+        "slightly above"
+      ]
+    },
+    "high_angle": {
+      "pitch": 40,
+      "aliases": [
+        "high_angle",
+        "looking down"
+      ]
+    },
+    "birds_eye": {
+      "pitch": 68,
+      "aliases": [
+        "birds_eye",
+        "bird’s-eye view"
+      ]
+    },
+    "top_down": {
+      "pitch": 90,
+      "aliases": [
+        "top_down",
+        "overhead"
+      ]
+    },
+    "slight_low": {
+      "pitch": -15,
+      "aliases": [
+        "slight_low",
+        "slightly below"
+      ]
+    },
+    "low_angle": {
+      "pitch": -32,
+      "aliases": [
+        "low_angle",
+        "looking up"
+      ]
+    },
+    "worms_eye": {
+      "pitch": -60,
+      "aliases": [
+        "worms_eye",
+        "worm’s-eye view"
+      ]
+    },
+    "bottom_up": {
+      "pitch": -90,
+      "aliases": [
+        "bottom_up",
+        "from below"
+      ]
+    }
   },
   "focal_presets": {
-    "长焦": {"lens": "长焦", "focal_mm": 85, "fov_y": 16, "aliases": ["人像压缩", "特写压缩", "telephoto"]},
-    "标准": {"lens": "两点", "focal_mm": 39, "fov_y": 34, "aliases": ["normal", "standard", "自然"]},
-    "广角": {"lens": "广角", "focal_mm": 15, "fov_y": 78, "aliases": ["强透视", "冲击感", "wide"]},
-    "鱼眼": {"lens": "鱼眼", "fov_y": 118, "aliases": ["夸张畸变", "fisheye"]},
-    "平行": {"lens": "平行", "aliases": ["正交", "三视图", "设定稿", "无透视", "ortho", "orthographic"]},
-    "等距": {"lens": "等距", "aliases": ["轴测", "isometric", "iso"]}
+    "telephoto": {
+      "lens": "telephoto",
+      "focal_mm": 85,
+      "fov_y": 16,
+      "aliases": [
+        "telephoto",
+        "portrait compression"
+      ]
+    },
+    "standard": {
+      "lens": "two_point",
+      "focal_mm": 39,
+      "fov_y": 34,
+      "aliases": [
+        "standard",
+        "natural view",
+        "normal"
+      ]
+    },
+    "wide": {
+      "lens": "wide",
+      "focal_mm": 15,
+      "fov_y": 78,
+      "aliases": [
+        "wide",
+        "wide angle"
+      ]
+    },
+    "fisheye": {
+      "lens": "fisheye",
+      "fov_y": 118,
+      "aliases": [
+        "fisheye",
+        "extreme distortion"
+      ]
+    },
+    "orthographic": {
+      "lens": "orthographic",
+      "aliases": [
+        "orthographic",
+        "model sheet",
+        "ortho"
+      ]
+    },
+    "isometric": {
+      "lens": "isometric",
+      "aliases": [
+        "isometric",
+        "axonometric",
+        "iso"
+      ]
+    }
   },
   "focal_mm_anchors": [
-    {"focal_mm": 16, "fov_y": 73.74, "feel": "强烈近大远小，动态冲击感"},
-    {"focal_mm": 24, "fov_y": 53.13, "feel": "明显透视张力，适合构图草图"},
-    {"focal_mm": 35, "fov_y": 37.85, "feel": "略带广角感，自然叙事"},
-    {"focal_mm": 50, "fov_y": 26.99, "feel": "接近人眼自然观察"},
-    {"focal_mm": 85, "fov_y": 16.07, "feel": "柔和肖像压缩"},
-    {"focal_mm": 135, "fov_y": 10.16, "feel": "强压缩，趋近正交"}
+    {
+      "focal_mm": 16,
+      "fov_y": 73.74,
+      "feel": "Strong foreshortening for dynamic views"
+    },
+    {
+      "focal_mm": 24,
+      "fov_y": 53.13,
+      "feel": "Pronounced perspective for composition sketches"
+    },
+    {
+      "focal_mm": 35,
+      "fov_y": 37.85,
+      "feel": "Slightly wide for narrative scenes"
+    },
+    {
+      "focal_mm": 50,
+      "fov_y": 26.99,
+      "feel": "Natural-looking perspective"
+    },
+    {
+      "focal_mm": 85,
+      "fov_y": 16.07,
+      "feel": "Gentle portrait compression"
+    },
+    {
+      "focal_mm": 135,
+      "fov_y": 10.16,
+      "feel": "Strong compression approaching an orthographic view"
+    }
   ],
   "framing_presets": {
-    "面部特写": {"model": "头像", "extent_scale": 0.72, "aliases": ["特写", "closeup", "close-up"]},
-    "头像": {"model": "头像", "extent_scale": 1.0, "aliases": ["胸像", "portrait", "head"]},
-    "半身": {"model": "半身", "extent_scale": 1.0, "aliases": ["half_body", "bust_up", "torso"]},
-    "全身": {"model": "全身", "extent_scale": 1.0, "aliases": ["full_body", "standing"]},
-    "手部": {"model": "手部", "extent_scale": 1.0, "aliases": ["hand", "手"]}
+    "close_up": {
+      "model": "portrait",
+      "extent_scale": 0.72,
+      "aliases": [
+        "close_up",
+        "close up",
+        "closeup",
+        "close-up"
+      ]
+    },
+    "portrait": {
+      "model": "portrait",
+      "extent_scale": 1.0,
+      "aliases": [
+        "portrait",
+        "head study",
+        "head"
+      ]
+    },
+    "half_body": {
+      "model": "half_body",
+      "extent_scale": 1.0,
+      "aliases": [
+        "half_body",
+        "waist up",
+        "bust_up",
+        "torso"
+      ]
+    },
+    "full_body": {
+      "model": "full_body",
+      "extent_scale": 1.0,
+      "aliases": [
+        "full_body",
+        "standing figure",
+        "standing"
+      ]
+    },
+    "hand": {
+      "model": "hand",
+      "extent_scale": 1.0,
+      "aliases": [
+        "hand",
+        "hand study"
+      ]
+    }
   },
   "expression_presets": {
-    "闭眼": {"expression": {"左眼开度": 0.0, "右眼开度": 0.0}, "aliases": ["closed_eyes"]},
-    "半睁": {"expression": {"左眼开度": 0.5, "右眼开度": 0.5}, "aliases": ["half_open", "微眯"]},
-    "微张口": {"pose": {"下颌": {"rotation": [10, 0, 0]}}, "aliases": ["slightly_open_mouth"]},
-    "张口": {"pose": {"下颌": {"rotation": [20, 0, 0]}}, "aliases": ["open_mouth"]},
-    "看向镜头": {"gaze": {}, "aliases": ["look_at_camera"]},
-    "看正前方": {"gaze": null, "aliases": ["look_straight"]},
-    "看左上方": {"gaze_offset": [-1.2, 0.8, 2.5], "aliases": ["look_up_left"]},
-    "看右上方": {"gaze_offset": [1.2, 0.8, 2.5], "aliases": ["look_up_right"]},
-    "看左下方": {"gaze_offset": [-1.2, -0.7, 2.5], "aliases": ["look_down_left"]},
-    "看右下方": {"gaze_offset": [1.2, -0.7, 2.5], "aliases": ["look_down_right"]}
+    "closed_eyes": {
+      "expression": {
+        "LeftEyeOpenness": 0.0,
+        "RightEyeOpenness": 0.0
+      },
+      "aliases": [
+        "closed_eyes",
+        "eyes shut"
+      ]
+    },
+    "half_open": {
+      "expression": {
+        "LeftEyeOpenness": 0.5,
+        "RightEyeOpenness": 0.5
+      },
+      "aliases": [
+        "half_open",
+        "half-open eyes"
+      ]
+    },
+    "slightly_open_mouth": {
+      "pose": {
+        "Jaw": {
+          "rotation": [
+            10,
+            0,
+            0
+          ]
+        }
+      },
+      "aliases": [
+        "slightly_open_mouth",
+        "lips parted"
+      ]
+    },
+    "open_mouth": {
+      "pose": {
+        "Jaw": {
+          "rotation": [
+            20,
+            0,
+            0
+          ]
+        }
+      },
+      "aliases": [
+        "open_mouth",
+        "mouth open"
+      ]
+    },
+    "look_at_camera": {
+      "gaze": {},
+      "aliases": [
+        "look_at_camera",
+        "look at viewer"
+      ]
+    },
+    "look_straight": {
+      "gaze": null,
+      "aliases": [
+        "look_straight",
+        "straight ahead"
+      ]
+    },
+    "look_up_left": {
+      "gaze_offset": [
+        -1.2,
+        0.8,
+        2.5
+      ],
+      "aliases": [
+        "look_up_left",
+        "up left"
+      ]
+    },
+    "look_up_right": {
+      "gaze_offset": [
+        1.2,
+        0.8,
+        2.5
+      ],
+      "aliases": [
+        "look_up_right",
+        "up right"
+      ]
+    },
+    "look_down_left": {
+      "gaze_offset": [
+        -1.2,
+        -0.7,
+        2.5
+      ],
+      "aliases": [
+        "look_down_left",
+        "down left"
+      ]
+    },
+    "look_down_right": {
+      "gaze_offset": [
+        1.2,
+        -0.7,
+        2.5
+      ],
+      "aliases": [
+        "look_down_right",
+        "down right"
+      ]
+    }
   },
   "layer_aliases": {
-    "透视": ["perspective", "视平线", "网格"],
-    "结构": ["structure", "辅助线", "骨构"],
-    "切面": ["planes", "面块", "转折"],
-    "定位": ["landmarks", "定位标", "标记"]
+    "Perspective": [
+      "perspective",
+      "horizon",
+      "grid"
+    ],
+    "Structure": [
+      "structure",
+      "construction",
+      "skeleton"
+    ],
+    "Planes": [
+      "planes",
+      "facets",
+      "plane changes"
+    ]
   },
   "view_profile_aliases": {
-    "minimal_sketch": ["极简起稿", "起稿", "极简"],
-    "head_planes": ["头部体块", "体块", "切面研究"],
-    "eye_study": ["眼部研究", "眼睛", "眼部"],
-    "landmarks_only": ["五官定位", "定位点"],
-    "perspective_grid": ["透视分析", "透视"],
-    "full_structure": ["完整结构", "完整", "全部"]
+    "minimal_sketch": [
+      "minimal sketch",
+      "sketch",
+      "axes"
+    ],
+    "head_planes": [
+      "head planes",
+      "forms",
+      "planes study"
+    ],
+    "eye_study": [
+      "eye study",
+      "eyes"
+    ],
+    "landmarks_only": [
+      "bony landmarks",
+      "facial features",
+      "landmarks"
+    ],
+    "perspective_grid": [
+      "perspective grid",
+      "perspective analysis"
+    ],
+    "full_structure": [
+      "full structure",
+      "complete",
+      "all"
+    ]
   },
   "occlusion_mode_aliases": {
-    "full": ["完整透视", "全透视", "全实线"],
-    "dim_occluded": ["弱化遮挡", "半透遮挡", "虚化背面"],
-    "visible_only": ["仅可见结构", "仅可见", "隐藏背面"]
+    "full": [
+      "all strokes",
+      "solid lines"
+    ],
+    "dim_occluded": [
+      "dim occluded",
+      "fade back lines"
+    ],
+    "visible_only": [
+      "visible only",
+      "hide back lines"
+    ]
   }
 }

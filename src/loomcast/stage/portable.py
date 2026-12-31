@@ -10,6 +10,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from ..core.dna import builtin_catalog, load_builtin_dna
+from ..core.eyes import eye_side
 from ..core.guide_styles import GUIDE_LAYERS, VIEW_PROFILES, load_guide_styles, resolve_display_filters
 from ..core.projection import _make_projector
 from ..core.space import ANGLES
@@ -33,7 +34,7 @@ def canvas_geometry(state, dna):
     projector.guides(interactive=True, occlusion_mode="full", record_world=True, skip_2d=True)
     eyes = {"spheres": projector.eyes.spheres} if projector.eyes else None
     return SimpleNamespace(styles=projector.styles, world_strokes=projector.world_strokes,
-                           world_marks=projector.world_marks, _eye_ctx=eyes,
+                           _eye_ctx=eyes,
                            motion=_eye_motion(projector) if eyes else [])
 
 
@@ -43,10 +44,10 @@ def _eye_motion(projector):
     from ..core.projection import _EyeCacheProxy
     base = projector.tree
     anchors = {name: dict(a) for name, a in base.anchors.items()
-               if not a.get("eye") and a.get("detail") != "眼睑"}
+               if not a.get("eye") and a.get("detail") != "Eyelids"}
     tree = SimpleNamespace(forms=base.forms, joints=base.joints, anchors=anchors, nodes=base.nodes)
     proxy = _EyeCacheProxy(projector.camera, tree, projector.jaw, base.nodes, projector.styles)
-    expression = {side + "眼开度": lid.openness for side, lid in projector.eyes.openings.items()}
+    expression = {side + "EyeOpenness": lid.openness for side, lid in projector.eyes.openings.items()}
     follow = EyeStudy(proxy, {}, expression)
     specs = _attachment(projector, projector.eyes)
     for item, other in zip(specs, _attachment(projector, follow), strict=True):
@@ -60,16 +61,13 @@ def _attachment(projector, eyes):
     from ..core.space import add, mix, scale
     nodes = projector.nodes
     angles = neutral_angles(nodes.value, nodes.values)
-    count = len(projector.world_strokes)
     curves = {item["part"]: i for i, item in enumerate(projector.world_strokes)}
-    marks = {item["name"]: count + i for i, item in enumerate(projector.world_marks)}
     motion = []
     for side, lid in eyes.openings.items():
-        lids = ["上睑", "下睑"] if lid.openness else ["闭眼", "闭眼"]
-        names = ["虹膜截圈", "视轴", "眼球垂直中线"]
-        names.extend(name + suffix for name in lids for suffix in ("定高弧", "内直线", "外球弧"))
-        pins = ("虹膜心", "虹膜左", "虹膜右", "虹膜上", "虹膜下", "上睑峰", "下睑低点", "闭合点", "睑褶")
-        pos, height, depth = nodes.point("眼.睑褶")
+        lids = ["UpperLid", "LowerLid"] if lid.openness else ["ClosedEye", "ClosedEye"]
+        names = ["IrisRing", "VisualAxis", "EyeMeridian"]
+        names.extend(name + suffix for name in lids for suffix in ("HeightArc", "InnerLine", "OuterArc"))
+        pos, height, depth = nodes.point("Eye.LidCrease")
         crease = add(mix(lid.inner, lid.outer, pos),
                      add(scale(lid.up, height*lid.width), scale(lid.front, depth*lid.width)))
         motion.append(dict(
@@ -77,9 +75,8 @@ def _attachment(projector, eyes):
             across=lid.across, up=lid.up, front=lid.front, inner=lid.inner, outer=lid.outer,
             outer_ray=lid.outer_ray, crease=crease,
             angles=angles, gain=list(eyes.controls[1:]), openness=lid.openness,
-            equator=curves.get(side+"眼球赤道", -1), ring=curves.get(side+"眼球截圈", -1),
+            equator=curves.get(side+"EyeballEquator", -1), ring=curves.get(side+"EyeballRing", -1),
             strokes=[curves.get(side+name, -1) for name in names],
-            marks=[marks.get(side+name, -1) for name in pins],
         ))
     return motion
 
@@ -100,10 +97,10 @@ def write_packet(stream, payload, cache=None):
             "layers": list(GUIDE_LAYERS),
             "motion": getattr(cache, "motion", []),
         }
-        count = len(cache.world_strokes) + len(cache.world_marks)
+        count = len(cache.world_strokes)
     meta = encode(payload)
     if len(meta) > MAX_META or count > MAX_RECORDS:
-        raise ValueError("画布数据过大")
+        raise ValueError("Canvas data is too large")
     stream.write(HEADER.pack(MAGIC, len(meta), count))
     stream.write(meta)
     if cache is None:
@@ -114,36 +111,33 @@ def write_packet(stream, payload, cache=None):
         nonlocal total
         total += 65 if kind == 4 else len(points)
         if total > MAX_POINTS or (kind == 0 and len(points) < 2):
-            raise ValueError("无效的画布点数")
+            raise ValueError("Invalid canvas point count")
         pts = array("d", chain.from_iterable(points))
         if len(pts) != 3 * len(points) or not all(-1e15 < v < 1e15 for v in pts):
-            raise ValueError("无效的画布点坐标")
+            raise ValueError("Invalid canvas coordinates")
         if sys.byteorder != "little":
             pts.byteswap()
         stream.write(RECORD.pack(len(points), GUIDE_LAYERS.index(layer), names.index(item["pen"]), kind, 0))
         stream.write(pts)
 
     for s in cache.world_strokes:
-        if s["part"] in ("左眼球截圈", "右眼球截圈") and len(s["world"]) == 65 and cache._eye_ctx:
-            eye = cache._eye_ctx["spheres"][s["part"][0]]
+        if s["part"] in ("LeftEyeballRing", "RightEyeballRing") and len(s["world"]) == 65 and cache._eye_ctx:
+            eye = cache._eye_ctx["spheres"][eye_side(s["part"])]
             record(s, s["layer"], 4, [eye["center"], (eye["radius"], 0., 0.)])
         else:
             record(s, s["layer"], 0, s["world"])
-    for m in cache.world_marks:
-        kind = 3 if m["corner"] else 2 if m["detail"] else 1
-        record(m, "定位", kind, [m["world"]])
 
 
 def read_request(stream):
     head = stream.read(HEADER.size)
     if len(head) != HEADER.size:
-        raise ValueError("窗口状态不完整")
+        raise ValueError("Incomplete window state")
     magic, length, count = HEADER.unpack(head)
     if magic != MAGIC or length > MAX_META or count:
-        raise ValueError("无效的窗口状态")
+        raise ValueError("Invalid window state")
     raw = stream.read(length)
     if len(raw) != length or stream.read(1):
-        raise ValueError("窗口状态不完整")
+        raise ValueError("Incomplete window state")
     try:
         request = json.loads(raw.decode("utf-8"))
         # Reject non-finite numbers (including overflow), unpaired surrogates
@@ -153,14 +147,14 @@ def read_request(stream):
         while stack:
             item, depth = stack.pop()
             if depth >= 64:
-                raise ValueError("窗口状态嵌套过深")
+                raise ValueError("Window state exceeds the nesting limit")
             if isinstance(item, (dict, list)):
                 values = item.values() if isinstance(item, dict) else item
                 stack.extend((v, depth + 1) for v in values if isinstance(v, (list, dict)))
     except RecursionError as exc:
-        raise ValueError("窗口状态嵌套过深") from exc
+        raise ValueError("Window state exceeds the nesting limit") from exc
     if not isinstance(request, dict):
-        raise ValueError("无效的窗口状态")
+        raise ValueError("Invalid window state")
     return request
 
 
@@ -201,7 +195,7 @@ def check_templates():
     result = {}
     for name in builtin_catalog():
         state = StageManager(dna=name).snapshot()
-        view = dict(scene=state["scene"], size=state["size"], observed={"鼻尖": [0, 0, 1]})
+        view = dict(scene=state["scene"], size=state["size"], observed={"NoseTip": [0, 0, 1]})
         template = fit_check(Workspace(Path.cwd()), name, [view], "check", write_output=False)
         report = template["report"]
         for field in ("active_points", "errors_px", "warnings", "eye_calibration", "lid_calibration"):
@@ -209,6 +203,28 @@ def check_templates():
         del report["active_points"], report["errors_px"], report["views"]
         result[name] = template
     return result
+
+
+def validate_calibration_catalog(directory):
+    """Reject stale/mistyped menu entries, including a mismatched packaged catalog."""
+    from .calibration_options import COMMON_LANDMARKS
+    from ..core.details import available
+
+    choices = json.loads((Path(directory) / "calibration.json").read_text("utf-8"))["landmarks"]
+    if choices != COMMON_LANDMARKS or len(set(choices)) != len(choices):
+        raise ValueError("Calibration menu differs from the shared catalog or has duplicate names")
+    for template in builtin_catalog():
+        dna = load_builtin_dna(template)
+        state = StageManager(dna=template, lens="orthographic").snapshot()
+        scene = state["scene"]
+        scene["camera"]["yaw"] = 0
+        for details in ([], available("portrait")):
+            scene["detail_marks"] = details
+            projector, _, _ = _make_projector(*state["size"], scene, dna)
+            anchors = projector.fitting_pins(choices)["anchors"]
+            missing = set(choices).difference(anchors)
+            if missing:
+                raise ValueError(f"Unknown calibration landmarks in {template} · {sorted(missing)}")
 
 
 def build_catalog(directory):
@@ -227,9 +243,8 @@ def build_catalog(directory):
     number = 0
     for name in builtin_catalog():
         dna = load_builtin_dna(name)
-        for model in ("头像", "手部", "半身", "全身"):
-            # Share identical geometry, keeping the build-camera dependent
-            # chin marker when it changes. No rounding of the world positions.
+        for model in ("portrait", "hand", "half_body", "full_body"):
+            # Share identical geometry without rounding world positions.
             blobs = {}
             for lens in ANGLES:
                 stage = StageManager(dna=name, model=model, lens=lens)
@@ -265,11 +280,12 @@ def build_catalog(directory):
         "landmarks": COMMON_LANDMARKS,
         "adjust": [[k, json.dumps(v, ensure_ascii=False)] for k, v in ADJUST_PRESETS.items()],
     })
+    validate_calibration_catalog(directory)
     write_catalog("word.json", word_ranges())
     write_catalog("index.json", index)
     write_catalog("controls.json", {
         "templates": list(index),
-        "details": {name: available(name) for name in ("头像", "手部", "半身", "全身")},
+        "details": {name: available(name) for name in ("portrait", "hand", "half_body", "full_body")},
         "lens_names": list(ANGLES),
         "lens_angles": {name: [float(yaw), float(pitch)] for name, (yaw, pitch) in ANGLES.items()},
         "profile_labels": [[k, v["label"]] for k, v in load_guide_styles()["view_profiles"].items()],

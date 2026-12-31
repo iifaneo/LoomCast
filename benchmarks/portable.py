@@ -82,7 +82,7 @@ def main():
             assert not (Path(tmp) / ".stage_ipc.json").exists()
             log["measurements"].append(data)
             print(data["mib"]["idle"], data["mib"]["end"], data["frame_ms_median"], flush=True)
-    cases = [(d, m, lens) for d in builtin_catalog() for m in ("头像", "手部", "半身", "全身") for lens in ANGLES]
+    cases = [(d, m, lens) for d in builtin_catalog() for m in ("portrait", "hand", "half_body", "full_body") for lens in ANGLES]
     if not args.all:
         cases = cases[1::15]
     for idx, (dna, model, lens) in enumerate(cases):

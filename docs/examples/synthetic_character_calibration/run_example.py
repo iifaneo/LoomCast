@@ -1,4 +1,4 @@
-"""Generate the synthetic StarMist (星岚) inputs if missing and run the full end-to-end calibration workflow."""
+"""Generate the synthetic StarMist (StarMist) inputs if missing and run the full end-to-end calibration workflow."""
 import argparse
 from copy import deepcopy
 import json
@@ -29,10 +29,10 @@ def _read_json(path: Path) -> dict:
 
 def run_workflow(out_root: Path) -> dict:
     ws = Workspace(out_root)
-    char = "星岚示例"
+    char = "StarMist example"
 
     # 1. Copy read-only built-in template into an isolated workspace copy
-    dna_copy(ws, "基础女", char, description="公开原创合成校准示例（星岚 / StarMist）")
+    dna_copy(ws, "base_female", char, description="Original public synthetic calibration example (StarMist)")
 
     # 2. Step 1: baseline check + jaw turn & nose tip solve + safe patch
     s1 = _read_json(EXAMPLE_DIR / "step1_jaw_and_nose.json")
@@ -55,18 +55,18 @@ def run_workflow(out_root: Path) -> dict:
         ws,
         char,
         r3["suggested_patches"],
-        calibration="已校准",
+        calibration="calibrated",
         references=["synthetic://starmist/step1-3"],
     )
 
     # 5. Cross-view comparison & full-field audit
-    scene = scene_init("头像", "两点", width=960, height=1200)["scene"]
-    cmp_res = dna_compare(ws, "基础女", char, scene, [960, 1200])
+    scene = scene_init("portrait", "two_point", width=960, height=1200)["scene"]
+    cmp_res = dna_compare(ws, "base_female", char, scene, [960, 1200])
     audit_res = dna_audit(ws, char)
     assert audit_res["unverified"] == [], f"Unverified fields: {audit_res['unverified']}"
 
     # 6. Offline HTML landmark atlas & multi-format guide exports
-    atlas_res = generate_atlas(ws, dna_primary="基础女", dna_compare=char, out_name="starmist_atlas")
+    atlas_res = generate_atlas(ws, dna_primary="base_female", dna_compare=char, out_name="starmist_atlas")
     export_res = project_guides(
         ws,
         char,
@@ -91,16 +91,16 @@ def run_workflow(out_root: Path) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run LoomCast synthetic calibration example (StarMist / 星岚)")
+    parser = argparse.ArgumentParser(description="Run LoomCast synthetic calibration example (StarMist / StarMist)")
     parser.add_argument("--out", default=None, help="Output workspace directory (default: temporary directory)")
     args = parser.parse_args(argv)
     if args.out is not None:
         out_path = Path(args.out).resolve()
         if out_path.exists():
             if not out_path.is_dir():
-                raise FileExistsError(f"输出路径已存在且不是目录，已中止以免覆盖已有文件: {out_path}。请指定新的 --out 目录。")
+                raise FileExistsError(f"The output path is a file. Use --out to choose a new directory to protect existing data. Path = {out_path}")
             if any(out_path.iterdir()):
-                raise FileExistsError(f"输出目录已存在且非空，已中止以免覆盖已有文件: {out_path}。请指定新的 --out 目录。")
+                raise FileExistsError(f"The output directory is not empty. Use --out to choose a new directory to protect existing data. Path = {out_path}")
         summary = run_workflow(out_path)
     else:
         with tempfile.TemporaryDirectory() as tmp:

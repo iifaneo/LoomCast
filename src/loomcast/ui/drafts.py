@@ -6,6 +6,9 @@ the underlay nor any widget or thumbnail is retained by the resident window.
 """
 from __future__ import annotations
 
+from ..stage.calculation import format_summary
+from .i18n import select, selection
+
 
 def collect(window) -> dict:
     drafts = dict(window._drafts)
@@ -31,10 +34,10 @@ def collect(window) -> dict:
             views=panel._views, index=panel._current_idx, last_result=panel._last_result,
             signature=panel._last_fit_sig, candidate=panel._candidate_dna,
             visible=panel.ref_vis_chk.isChecked(), opacity=panel.ref_op_slider.value(),
-            landmark=panel.pin_name_combo.currentText(), group=panel.pin_group_combo.currentIndex(),
+            landmark=selection(panel.pin_name_combo), group=panel.pin_group_combo.currentIndex(),
             sigma=panel.sigma_spin.value(), row=panel.pins_list.currentRow(),
             preset=panel.adjust_preset_combo.currentIndex(), adjust=panel.adjust_edit.toPlainText(),
-            preview=panel.preview_chk.isChecked(), summary=panel.result_box.toPlainText(),
+            preview=panel.preview_chk.isChecked(), summary=(format_summary(panel._last_result) if panel._last_result else panel.result_box.toPlainText()),
             dest=panel.dest_edit.text(), suggestion=panel._suggestion,
         )
     return drafts
@@ -68,7 +71,7 @@ def restore_calibration(panel, data):
     panel._refresh_pins_list()
     panel.ref_vis_chk.setChecked(data["visible"])
     panel.ref_op_slider.setValue(data["opacity"])
-    panel.pin_name_combo.setCurrentText(data["landmark"])
+    select(panel.pin_name_combo, data["landmark"])
     panel.pin_group_combo.setCurrentIndex(data["group"])
     panel.sigma_spin.setValue(data["sigma"])
     panel.pins_list.setCurrentRow(data["row"])

@@ -29,7 +29,7 @@ def check_preview(path, bounds, original, *, tolerance=1):
 @pytest.mark.parametrize("orientation", range(1, 9))
 @pytest.mark.parametrize("fmt", ["PNG", "JPEG"])
 def test_scaled_orientation(tmp_path, orientation, fmt):
-    path = tmp_path / f"带方向 空格 🧭.{fmt}"
+    path = tmp_path / f"Oriented image 🧭.{fmt}"
     source = Image.new("RGB", (1440, 800), "red")
     for x, y, color in [(0, 400, "green"), (720, 0, "blue"), (720, 400, "yellow")]:
         source.paste(color, (x, y, x + 720, y + 400))
@@ -47,7 +47,7 @@ def test_scaled_orientation(tmp_path, orientation, fmt):
     ("RGB", "BMP"), ("RGB", "PNG"), ("RGBA", "PNG"), ("P", "PNG"), ("L", "PNG"), ("LA", "PNG")
 ])
 def test_preview_does_not_materialize_full_image(tmp_path, mode, fmt):
-    path = tmp_path / f"底图.{fmt}"
+    path = tmp_path / f"Reference.{fmt}"
     source = Image.new("RGBA", (1280, 960), (123, 45, 67, 210)).convert(mode)
     source.save(path)
     with Image.open(path) as raw:
@@ -93,7 +93,7 @@ def test_full_size_exact_and_decoder_fallback(tmp_path):
 def test_corrupt_and_oversized_header(tmp_path):
     path = tmp_path / "bad.png"
     Image.new("RGB", (16385, 1)).save(path)
-    with pytest.raises(ValueError, match="16384"):
+    with pytest.raises(ValueError, match="16,?384"):
         refs.load_reference(path, (128, 100))
     Image.new("RGB", (1456, 1024), "cyan").save(path)
     path.write_bytes(path.read_bytes()[:128])
@@ -117,7 +117,7 @@ def test_native_preview_validation(tmp_path):
 @pytest.mark.parametrize("lossless", [True, False])
 @pytest.mark.parametrize("orientation", [1, 5, 6, 8])
 def test_webp_preview(tmp_path, lossless, orientation):
-    path = tmp_path / "非标准后缀.img"
+    path = tmp_path / "Unusual extension.img"
     source = Image.new("RGBA", (1440, 800), (24, 50, 100, 140))
     source.paste((80, 125, 40, 188), (0, 0, 720, 800))
     source.paste((0, 0, 100, 255), (0, 400, 1440, 800))

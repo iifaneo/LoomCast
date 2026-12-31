@@ -1,124 +1,124 @@
 {
   "version": 1,
   "paper": true,
-  "layers": ["透视", "结构", "切面", "定位"],
+  "layers": [
+    "Perspective",
+    "Structure",
+    "Planes"
+  ],
   "pens": {
-    "透视": {
+    "Perspective": {
       "color": "#986021",
       "size": 2.2,
       "opacity": 0.42,
-      "default_layer": "透视"
+      "default_layer": "Perspective"
     },
-    "辅助": {
+    "Guides": {
       "color": "#2056CC",
       "size": 2.7,
       "opacity": 0.64,
-      "default_layer": "结构"
+      "default_layer": "Structure"
     },
-    "截面": {
+    "Section": {
       "color": "#00897B",
       "size": 2.5,
       "opacity": 0.63,
-      "default_layer": "结构"
+      "default_layer": "Structure"
     },
-    "背线": {
+    "BackLines": {
       "color": "#78828E",
       "size": 2.1,
       "opacity": 0.32,
-      "default_layer": "结构"
+      "default_layer": "Structure"
     },
-    "骨点": {
+    "BonePoints": {
       "color": "#DC5413",
       "size": 3.0,
       "opacity": 0.69,
-      "default_layer": "结构"
+      "default_layer": "Structure"
     },
-    "眼球经纬": {
+    "EyeGrid": {
       "color": "#4286A1",
       "size": 2.1,
       "opacity": 0.54,
-      "default_layer": "结构"
+      "default_layer": "Structure"
     },
-    "球冠": {
+    "IrisCap": {
       "color": "#2459AD",
       "size": 2.5,
       "opacity": 0.76,
-      "default_layer": "结构"
+      "default_layer": "Structure"
     },
-    "眼裂": {
+    "EyeOpening": {
       "color": "#DB9D00",
       "size": 3.1,
       "opacity": 0.83,
-      "default_layer": "结构"
+      "default_layer": "Structure"
     },
-    "切面": {
+    "Planes": {
       "color": "#873ABB",
       "size": 2.6,
       "opacity": 0.57,
-      "default_layer": "切面"
-    },
-    "定位": {
-      "color": "#397B12",
-      "size": 4.6,
-      "opacity": 0.92,
-      "default_layer": "定位"
-    },
-    "眼角": {
-      "color": "#B85B00",
-      "size": 5.6,
-      "opacity": 0.97,
-      "default_layer": "定位"
-    },
-    "细节定位": {
-      "color": "#C00078",
-      "size": 3.8,
-      "opacity": 0.95,
-      "default_layer": "定位"
+      "default_layer": "Planes"
     }
   },
   "view_profiles": {
     "minimal_sketch": {
-      "label": "极简起稿",
-      "pens": ["辅助", "定位", "眼角"],
-      "description": "保留主轴线、五官基础骨点与眼角，隐藏繁密截环与切面。"
+      "label": "Minimal sketch",
+      "pens": [
+        "Guides"
+      ],
+      "description": "Keep only the main axes and construction guides."
     },
     "head_planes": {
-      "label": "头部体块",
-      "pens": ["截面", "切面", "背线", "辅助"],
-      "description": "保留侧削圆、截面环、切面转折与主轴线，用于确定朝向与明暗分面。"
+      "label": "Head planes",
+      "pens": [
+        "Section",
+        "Planes",
+        "BackLines",
+        "Guides"
+      ],
+      "description": "Use side cuts, section rings, plane changes and axes to judge orientation and light."
     },
     "eye_study": {
-      "label": "眼部研究",
-      "pens": ["眼球经纬", "球冠", "眼裂", "眼角"],
-      "description": "仅保留眼球经纬、虹膜球冠、视轴、眼裂与眼角定位。"
+      "label": "Eye study",
+      "pens": [
+        "EyeGrid",
+        "IrisCap",
+        "EyeOpening"
+      ],
+      "description": "Show eye grids, iris caps, visual axes and lid openings."
     },
     "landmarks_only": {
-      "label": "五官定位",
-      "pens": ["定位", "眼角", "细节定位", "骨点"],
-      "description": "核对眉眼鼻口耳及骨性特征点的相对位置。"
+      "label": "Bony landmarks",
+      "pens": [
+        "BonePoints"
+      ],
+      "description": "Inspect the eye sockets, nose bridge, muzzle and bony transitions."
     },
     "perspective_grid": {
-      "label": "透视分析",
-      "pens": ["透视", "辅助", "截面"],
-      "description": "保留视平线、坐标参考轴、主轴与主要截面环，用于检查透视压缩。"
+      "label": "Perspective grid",
+      "pens": [
+        "Perspective",
+        "Guides",
+        "Section"
+      ],
+      "description": "Check foreshortening with the horizon, reference axes and section rings."
     },
     "full_structure": {
-      "label": "完整结构",
+      "label": "Full structure",
       "pens": [
-        "透视",
-        "辅助",
-        "截面",
-        "背线",
-        "骨点",
-        "眼球经纬",
-        "球冠",
-        "眼裂",
-        "切面",
-        "定位",
-        "眼角",
-        "细节定位"
+        "Perspective",
+        "Guides",
+        "Section",
+        "BackLines",
+        "BonePoints",
+        "EyeGrid",
+        "IrisCap",
+        "EyeOpening",
+        "Planes"
       ],
-      "description": "显示全部 4 层 12 支辅助笔，用于深入解剖研究与参数审计。"
+      "description": "Show all three layers and nine pens for anatomy study and parameter audits."
     }
   }
 }
