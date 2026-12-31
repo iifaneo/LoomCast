@@ -568,7 +568,7 @@ class FloatingHUD(QFrame):
         g.addWidget(QLabel("镜头"), 2, 0)
         self.lens_combo = QComboBox()
         self.lens_combo.addItems(list(ANGLES.keys()))
-        self.lens_combo.currentTextChanged.connect(self._on_lens_changed)
+        self.lens_combo.textActivated.connect(self._on_lens_changed)
         g.addWidget(self.lens_combo, 2, 1)
 
         g.addWidget(QLabel("背景"), 3, 0)

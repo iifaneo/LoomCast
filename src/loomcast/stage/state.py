@@ -559,13 +559,15 @@ class StageManager:
                 fresh_cam = make_scene(scene["model"], new_lens, self._size[0], self._size[1])["camera"]
                 cam = normalize_orbit_camera(fresh_cam, lock_subject_size=new_lock)
             else:
-                prev_target = cam["target"]
-                prev_extent = cam["extent"]
-                prev_yaw = cam.get("yaw", ANGLES[new_lens][0])
-                prev_pitch = cam.get("pitch", ANGLES[new_lens][1])
-                prev_roll = cam.get("roll", 0.0)
-                cam = {"lens": new_lens, "target": prev_target, "extent": prev_extent,
-                       "yaw": prev_yaw, "pitch": prev_pitch, "roll": prev_roll}
+                yaw0, pitch0 = ANGLES[new_lens]
+                cam = {
+                    "lens": new_lens,
+                    "target": cam["target"],
+                    "extent": cam["extent"],
+                    "yaw": float(yaw0),
+                    "pitch": float(pitch0),
+                    "roll": 0.0,
+                }
                 cam = normalize_orbit_camera(cam, lock_subject_size=new_lock)
 
         if "lens" in cam:

@@ -271,6 +271,7 @@ def build_catalog(directory):
         "templates": list(index),
         "details": {name: available(name) for name in ("头像", "手部", "半身", "全身")},
         "lens_names": list(ANGLES),
+        "lens_angles": {name: [float(yaw), float(pitch)] for name, (yaw, pitch) in ANGLES.items()},
         "profile_labels": [[k, v["label"]] for k, v in load_guide_styles()["view_profiles"].items()],
         "lenses": {name: DEFAULT_FOV.get(name, 34.) for name in ANGLES},
         "profiles": {name: resolve_display_filters(view_profile=name)["pen_visibility"]

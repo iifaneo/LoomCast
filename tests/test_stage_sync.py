@@ -293,3 +293,72 @@ def test_stage_concurrency_validation_and_presets(tmp_path):
     yaw_before = mgr.snapshot(ws)["scene"]["camera"]["yaw"]
     adj_ok = mgr.adjust(ws, {"yaw": 1.0})
     assert adj_ok["scene"]["camera"]["yaw"] == pytest.approx(yaw_before + 1.0, abs=1e-4)
+
+
+def test_stage_adjust_all_14_lens_presets(tmp_path):
+    from loomcast.core.space import ANGLES
+
+    ws = Workspace(tmp_path / "lens_ws")
+    mgr = StageManager()
+    assert len(ANGLES) == 14
+
+    base_target = [0.25, -0.15, 0.3]
+    base_extent = 2.1
+    perturbed = {
+        "lens": "两点",
+        "target": base_target,
+        "extent": base_extent,
+        "yaw": 63.5,
+        "pitch": -22.0,
+        "roll": 14.5,
+        "fov": 52.0,
+    }
+    scene = mgr.snapshot(ws)["scene"]
+    scene["camera"] = perturbed
+    mgr.set_state(ws, scene=scene, lock_subject_size=True, source="ui")
+
+    expected_fov = {"鱼眼": 118.0, "广角": 78.0, "长焦": 16.0}
+    for name, (yaw0, pitch0) in ANGLES.items():
+        # Re-perturb before each preset switch to ensure every switch resets yaw/pitch/roll.
+        s = mgr.snapshot(ws)["scene"]
+        s["camera"] = dict(perturbed)
+        mgr.set_state(ws, scene=s, lock_subject_size=True, source="ui")
+
+        res = mgr.adjust(ws, {"lens": name}, source="ui")
+        cam = res["scene"]["camera"]
+        assert cam["lens"] == name
+        assert cam["yaw"] == pytest.approx(yaw0, abs=1e-9)
+        assert cam["pitch"] == pytest.approx(pitch0, abs=1e-9)
+        assert cam["roll"] == pytest.approx(0.0, abs=1e-9)
+        assert cam["target"] == base_target
+        assert cam["extent"] == pytest.approx(base_extent, abs=1e-9)
+        if name in ("平行", "等距"):
+            assert "fov" not in cam
+            assert "distance" not in cam
+        else:
+            assert cam["fov"] == pytest.approx(expected_fov.get(name, 34.0), abs=1e-9)
+            assert "distance" not in cam
+
+    # Combined delta: lens preset defaults applied first, then relative deltas overlaid.
+    combined = mgr.adjust(ws, {"lens": "仰视", "yaw": 20.0}, source="mcp")
+    assert combined["scene"]["camera"]["lens"] == "仰视"
+    assert combined["scene"]["camera"]["yaw"] == pytest.approx(20.0, abs=1e-9)
+    assert combined["scene"]["camera"]["pitch"] == pytest.approx(-32.0, abs=1e-9)
+    assert combined["scene"]["camera"]["roll"] == pytest.approx(0.0, abs=1e-9)
+
+    # Unlocked Dolly Zoom mode recomputes distance cleanly on preset switch.
+    mgr.set_state(ws, lock_subject_size=False, source="ui")
+    unlocked = mgr.adjust(ws, {"lens": "广角"}, source="ui")
+    ucam = unlocked["scene"]["camera"]
+    assert ucam["yaw"] == pytest.approx(17.0, abs=1e-9)
+    assert ucam["pitch"] == pytest.approx(12.0, abs=1e-9)
+    assert ucam["roll"] == pytest.approx(0.0, abs=1e-9)
+    assert ucam["fov"] == pytest.approx(78.0, abs=1e-9)
+    assert ucam["distance"] > 0
+
+    ortho_unlocked = mgr.adjust(ws, {"lens": "等距"}, source="ui")
+    ocam = ortho_unlocked["scene"]["camera"]
+    assert ocam["yaw"] == pytest.approx(45.0, abs=1e-9)
+    assert ocam["pitch"] == pytest.approx(ANGLES["等距"][1], abs=1e-9)
+    assert "fov" not in ocam
+    assert "distance" not in ocam

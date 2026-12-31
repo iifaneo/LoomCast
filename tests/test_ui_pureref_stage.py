@@ -497,3 +497,52 @@ def test_ui_calibration_crown_roundtrip_and_validation(tmp_path):
     finally:
         win.close()
         app.processEvents()
+
+
+def test_hud_all_14_lens_presets_and_reselect(tmp_path):
+    from loomcast.core.space import ANGLES
+
+    app = _get_app()
+    ws = Workspace(tmp_path / "hud_lens_ws")
+    mgr = StageManager()
+    win = LoomCastWindow(ws, mgr)
+    try:
+        win.show()
+        win.toggle_hud()
+        _pump(30)
+
+        for name, (yaw0, pitch0) in ANGLES.items():
+            # Perturb angle before selecting each preset via the combobox signal.
+            mgr.adjust(ws, {"yaw": 17.5, "pitch": -8.0, "roll": 9.0}, source="ui")
+            _pump(10)
+
+            win.hud.lens_combo.textActivated.emit(name)
+            _pump(15)
+
+            cam = mgr.snapshot(ws)["scene"]["camera"]
+            assert cam["lens"] == name
+            assert cam["yaw"] == pytest.approx(yaw0, abs=1e-6)
+            assert cam["pitch"] == pytest.approx(pitch0, abs=1e-6)
+            assert cam["roll"] == pytest.approx(0.0, abs=1e-6)
+            assert win.hud.lens_combo.currentText() == name
+            assert win.hud.yaw_slider.value() == pytest.approx(yaw0, abs=0.1)
+            assert win.hud.pitch_slider.value() == pytest.approx(pitch0, abs=0.1)
+            assert win.hud.roll_slider.value() == pytest.approx(0.0, abs=0.1)
+
+        # Re-selecting the currently active lens after orbiting snaps back to defaults.
+        active = win.hud.lens_combo.currentText()
+        yaw0, pitch0 = ANGLES[active]
+        mgr.adjust(ws, {"yaw": 40.0, "pitch": 15.0, "roll": -12.0}, source="ui")
+        _pump(10)
+        assert mgr.snapshot(ws)["scene"]["camera"]["yaw"] != pytest.approx(yaw0, abs=1.0)
+
+        win.hud.lens_combo.textActivated.emit(active)
+        _pump(15)
+        cam = mgr.snapshot(ws)["scene"]["camera"]
+        assert cam["lens"] == active
+        assert cam["yaw"] == pytest.approx(yaw0, abs=1e-6)
+        assert cam["pitch"] == pytest.approx(pitch0, abs=1e-6)
+        assert cam["roll"] == pytest.approx(0.0, abs=1e-6)
+    finally:
+        win.close()
+        app.processEvents()

@@ -58,6 +58,14 @@ struct Controls {
             string lens=d.at("lens");
             if (!spec.at("lenses").contains(lens)) return false;
             cam["lens"]=lens;
+            if (spec.contains("lens_angles") && spec.at("lens_angles").contains(lens)) {
+                auto &ang=spec.at("lens_angles").at(lens);
+                if (ang.is_array() && ang.size()==2) {
+                    cam["yaw"]=ang.at(0);
+                    cam["pitch"]=ang.at(1);
+                    cam["roll"]=0.;
+                }
+            }
             cam.erase("distance");
             if (ortho(cam)) cam.erase("fov");
             else {

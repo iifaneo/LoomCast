@@ -914,10 +914,11 @@ struct Window {
         DestroyMenu(popup);
         if (number<=0 || number>int(options.size()) || bridge.active()) return;
         auto &value=options[number-1];
-        if (value==selected) return;
+        if (id!=Panel::Lens && value==selected) return;
         if (id==Panel::Lens) {
             Json next=stage.state;
             if (!controls.orbit({{"lens",value}},next)) return;
+            if (next.at("scene").at("camera")==stage.camera()) return;
             stage.state=std::move(next);
             stage.changed();
             render();

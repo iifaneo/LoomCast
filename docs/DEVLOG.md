@@ -15,6 +15,12 @@
 
 ---
 
+## v0.4.3 控制台 14 种镜头预设修复（2026-12-31）
+
+- **修复控制台 14 种镜头预设切换无反应**：在 Python 状态层（`StageManager._apply_delta_to_scene_locked`）、原生 Win32 画布控制层（`Controls::orbit`）与打包目录（`controls.json` 新增 `lens_angles`）中同步应用所选镜头预设的默认方位角/俯仰角并重置滚转角（保留当前 `target` 与 `extent`），彻底修复 9 套标准 34° 透视预设及 `平行`/`等距` 之间切换不生效的问题。
+- **支持重选当前镜头预设复位**：Qt 控制台镜头下拉框改为监听 `textActivated` 信号，原生 Win32 `Window::choose` 允许重选当前镜头预设并在角度偏离默认值时立即复位重绘。
+- **补充全量回归测试**：新增覆盖全部 14 种镜头预设与重选复位的状态层/UI 测试，并通过原生 `LoomCast.exe --inspect-controls` 与 Python 状态一致校验。
+
 ## v0.4.2 图文指南、内置拟合 Skill 与发厚区间校准（2026-12-30）
 
 - **在线图文教程（`https://iifaneo.github.io/LoomCast/`）**：整合原 `TUTORIAL.md` 与 `ARTIST_GUIDE.md`，以在线交互网页（部署于 `gh-pages` 分支）覆盖窗口手势、控制台、分软件导出、头颈 DNA 拟合与 MCP 一句话遥控；仓库主分支与安装包内仅保留在线链接。
